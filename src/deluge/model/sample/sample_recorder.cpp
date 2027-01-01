@@ -98,6 +98,16 @@ SampleRecorder::~SampleRecorder() {
 	}
 }
 
+void SampleRecorder::letGoOfTake() {
+	if (sample != nullptr) {
+		detachSample();
+		sample = nullptr;
+	}
+	if (outputRecordingFrom != nullptr) {
+		outputRecordingFrom->removeRecorder();
+	}
+}
+
 // This can be called when this SampleRecorder is destructed routinely - or earlier if we've aborted and the sample file
 // is being deleted IMPORTANT!!!! You have to set sample to NULL after calling this, if not destructing
 void SampleRecorder::detachSample() {

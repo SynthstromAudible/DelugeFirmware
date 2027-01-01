@@ -97,6 +97,10 @@ public:
 		outputRecordingFrom = nullptr;
 	};
 	void abort();
+	/// @brief [interaction] Let go of the sample and the output a discarded take holds, as freeing it does, while it
+	///        waits for the render to let go of it. Only for a settled recorder, which the render no longer feeds, and
+	///        with the render held out.
+	void letGoOfTake();
 
 	/// This recorder's places in AudioEngine::recorders: the roster and the render's feed list.
 	AudioEngine::RecorderLinks<SampleRecorder> links;

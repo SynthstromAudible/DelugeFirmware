@@ -2308,6 +2308,18 @@ bool freeOnceDetached(SampleRecorder& recorder) {
 	delugeDealloc(&recorder);
 	return true;
 }
+
+/// [interaction] Discard @p recorder, a settled one: it lets go of its sample and output at once, as freeing it did,
+/// and only its place on the render's list waits for the render. Holds the render out, so a render on another thread
+/// is not part way through a block that read its output's recorder or its sample.
+void discard(SampleRecorder& recorder) {
+	if (recorder.discardWanted) {
+		return;
+	}
+	recorder.discardWanted = true;
+	AudioExcludedSection section;
+	recorder.letGoOfTake();
+}
 } // namespace
 
 void doRecorderCardRoutines() {
@@ -2333,7 +2345,7 @@ void doRecorderCardRoutines() {
 			// If complete, discard it
 			if (recorder->status == RecorderStatus::AWAITING_DELETION) {
 				audio_log::debug("deleting recorder"_f);
-				recorder->discardWanted = true;
+				discard(*recorder);
 			}
 		}
 		// Freed once the render has let go of it; until then each pass asks again
@@ -2522,7 +2534,7 @@ errorAfterAllocation:
 // Free only a settled recorder (SampleRecorder::settled): a cluster write still out borrows its buffer. Freed at once
 // when the render has let go of it, else by the card routine once it has.
 void discardRecorder(SampleRecorder* recorder) {
-	recorder->discardWanted = true;
+	discard(*recorder);
 	(void)freeOnceDetached(*recorder);
 }
 
