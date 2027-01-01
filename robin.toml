@@ -396,6 +396,12 @@ platform = "native"
 profile = "app"
 options = { sink = "host", log_floor = "trace", stacktrace = "on", renderer = "on", with_app = "yes", version = "project" }
 
+# The simulator with that app, which Cargo links with the list `host_app`.
+[product.simulator]
+only = ["host-app"]
+run = ["{python}", "robin/simulator.py", "{host_app}", "{out}"]
+outputs = ["golden_vt_render"]
+
 [build.host-app-arm]
 platform = "arm"
 profile = "app"

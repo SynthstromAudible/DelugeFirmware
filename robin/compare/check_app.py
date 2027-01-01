@@ -17,6 +17,9 @@ from pathlib import Path
 import common
 from common import ROOT, need
 
+sys.path.insert(0, str(ROOT / "robin"))
+import simulator
+
 # For each build, the simulator that test_builds.py makes with CMake's of the same name, where that is, and the
 # README's tables of its flags. The last is only built: running it takes a Rust standard library with ThreadSanitizer.
 SIMDE = ["For the app", "For the app with SIMDe"]
@@ -48,33 +51,6 @@ def place_objects(build):
         name = path.name.replace("__", "/").removeprefix("src/deluge/")
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
         path.rename(folder / name)
-
-
-def link(build, product):
-    """Builds golden_vt_render with Cargo, as test_builds.py does but with Robin's libraries. Returns where it is."""
-    sys.path.insert(0, str(ROOT / "scripts/tasks"))
-    import test_builds
-
-    simulator = test_builds.products(ROOT)[product]
-    environment = {
-        **os.environ,
-        "CARGO_TARGET_DIR": str(ROOT / test_builds.SHARED_TARGET_SUBDIR),
-        "DELUGE_HOSTAPP_LINK_LIST": str(
-            ROOT / ".robin/out" / build / "host_app.link.json"
-        ),
-    }
-    for step in simulator.steps(ROOT):
-        done = subprocess.run(
-            step.argv,
-            cwd=step.cwd,
-            env=environment | step.env,
-            capture_output=True,
-            text=True,
-            errors="replace",
-            check=False,
-        )
-        need(done.returncode == 0, f"{' '.join(step.argv)}:\n{done.stderr[-8000:]}")
-    return simulator.outputs(ROOT)[0]
 
 
 def run_gates(product, names, jobs, log):
@@ -194,7 +170,13 @@ def main():
     build = options.build
     product, cmake_folder, headings = BUILDS[build]
     robin = common.Robin(options)
-    robin.build(f"{build}:host_app")
+    # Whatever fails now, nothing is left that looks like a result.
+    log = options.scratch.resolve() / f"{build}-gates.log"
+    log.unlink(missing_ok=True)
+    if product:
+        simulator.program(product).unlink(missing_ok=True)
+    # The others are linked below, each with arguments of its own.
+    robin.build(f"{build}:{'simulator' if build == 'host-app' else 'host_app'}")
     print(f"{build} builds")
     if not options.no_cmake:
         cmake = (options.cmake or ROOT / cmake_folder).resolve()
@@ -206,7 +188,9 @@ def main():
         common.compare_generated(cmake, targets)
     if product:
         place_objects(build)
-        program = link(build, product)
+        program = simulator.program(product)
+        if build != "host-app":
+            simulator.link(ROOT / ".robin/out" / build / "host_app.link.json", product)
         print("golden_vt_render links")
         if build == "host-app-cov":
             measure(program)
@@ -215,7 +199,7 @@ def main():
                 product,
                 options.gates,
                 options.jobs,
-                options.scratch.resolve() / f"{build}-gates.log",
+                log,
             )
     print("all checks passed")
 

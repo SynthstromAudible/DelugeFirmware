@@ -91,16 +91,21 @@ CMake's `DELUGE_ANALYZER` has no counterpart, and the runtimes are always the `l
 ## The app and the plugins
 
 `host-app` is the whole app with the scenarios that drive it, and `host-app-arm`, `-asan`, `-cov` and `-tsan` are the
-same for the device's processor, with sanitizers or with coverage. Cargo links it into a simulator from Robin's list:
+same for the device's processor, with sanitizers or with coverage. Cargo links it into a simulator from Robin's list.
+For `host-app`, the product `simulator` does that:
 
 ```sh
-robin build host-app:host_app
-DELUGE_HOSTAPP_LINK_LIST=$PWD/.robin/out/host-app/host_app.link.json cargo build -p golden_vt_render --profile harness
+robin build host-app:simulator                             # .robin/out/host-app/golden_vt_render
 robin build clap:deluge-modern clap:deluge-fx              # .robin/out/clap/deluge-modern.clap and deluge-fx.clap
 ```
 
-The other builds take more, with Cargo's link list from their own folder in `.robin/out`. `scripts/tasks/test_builds.py`
-does the same for `./dbt test`:
+For the others, build the list, as in `robin build host-app-asan:host_app`, and run Cargo with it:
+
+```sh
+DELUGE_HOSTAPP_LINK_LIST=$PWD/.robin/out/<build>/host_app.link.json cargo build -p golden_vt_render --profile harness
+```
+
+Each takes more than that. `scripts/tasks/test_builds.py` does the same for `./dbt test`:
 
 | Build | More arguments for Cargo | More variables |
 |---|---|---|
