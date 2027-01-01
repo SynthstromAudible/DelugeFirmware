@@ -252,6 +252,16 @@ impl ChunkSlot {
     }
 }
 
+/// What one pick of [`Manager::loader_next`] found.
+enum LoaderPick {
+    /// No queued, leased chunk, or the pick changed under the scan.
+    Empty,
+    /// The pick was ready, so its entry was dropped rather than served.
+    Filled,
+    /// The popped chunk's backing.
+    Served(*mut u8),
+}
+
 // The audio sample timer, provided by the C++ side, for the loader-latency fields of `Stats`.
 unsafe extern "C" {
     pub fn deluge_debug_now_frames() -> u32;
@@ -1115,7 +1125,24 @@ impl Manager {
     /// is still reading into the chunk. So a popped chunk always holds the queue-owned lease, taken
     /// here if `loader_enqueue_owned` did not take it, and the caller must release it with
     /// `loader_release_owned` on every terminal path. Visits only queued slots.
+    ///
+    /// A chunk that is ready is never served: its fill has completed since it was queued (a reader
+    /// that missed it mid-fill requested it again, or requested it as it became ready). Another fill
+    /// would write the card's bytes over a chunk readers may be reading, so its entry goes, with the
+    /// lease the queue took for it, and the pick moves on.
     pub(crate) fn loader_next(&self) -> *mut u8 {
+        loop {
+            match self.loader_pick() {
+                LoaderPick::Empty => return ptr::null_mut(),
+                LoaderPick::Filled => {}
+                LoaderPick::Served(backing) => return backing,
+            }
+        }
+    }
+
+    /// One pick of [`Manager::loader_next`]: the most urgent queued, leased chunk, popped unless
+    /// it is ready, in which case its entry is dropped instead.
+    fn loader_pick(&self) -> LoaderPick {
         // The pick is re-validated under the mask below.
         let mut best: Option<usize> = None;
         let mut best_pri = u32::MAX;
@@ -1138,14 +1165,25 @@ impl Manager {
             }
         });
         let Some(i) = best else {
-            return ptr::null_mut();
+            return LoaderPick::Empty;
         };
         let mut waited_for_stats: Option<u64> = None;
         // Commit in one masked window: it may have been released or evicted since the scan.
         let _m = Masked::enter();
         let mut s = self.chunks[i].get();
         if !s.queued || s.backing.is_null() || s.leases == 0 {
-            return ptr::null_mut(); // changed under us — caller retries next poll
+            return LoaderPick::Empty; // changed under us — caller retries next poll
+        }
+        if s.ready {
+            s.queued = false;
+            s.queued_at = 0;
+            if s.queue_leased {
+                s.queue_leased = false;
+                s.leases -= 1;
+            }
+            self.chunks[i].set(s);
+            self.heap_sync(i);
+            return LoaderPick::Filled;
         }
         // Queue wait ends here; re-stamp so `mark_ready` measures the fill through the same field.
         if s.queued_at != 0 {
@@ -1172,7 +1210,7 @@ impl Manager {
                 add_latency(&mut st.queue_wait_buckets, waited);
             });
         }
-        s.backing
+        LoaderPick::Served(s.backing)
     }
 
     /// Returns whether any queued, leased chunk sits at the least urgent priority (`u32::MAX`);
