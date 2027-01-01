@@ -1022,7 +1022,7 @@ void AudioClip::posReachedEnd(ModelStackWithTimelineCounter* modelStack) {
 		newClip->setSection(255);
 
 		// Pending until the next commit hands it to the model (room checked above)
-		(void)deluge::channel::note_made_clip(*newClip, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+		(void)deluge::channel::note_made_clip(*newClip, deluge::model::ClipList::ArrangementOnly, 0,
 		                                      deluge::channel::MadeKind::TAKE);
 
 		// The next take's instance begins here, closing the one being recorded to (room checked above)

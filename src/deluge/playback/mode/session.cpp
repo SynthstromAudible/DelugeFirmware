@@ -20,7 +20,7 @@
 #include "base/notify/outcome.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "io/midi/midi_follow.h"
+#include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
@@ -169,7 +169,12 @@ void Session::armAllClipsToStop(int32_t afterNumRepeats) {
 	}
 }
 
-void Session::armNextSection(int32_t oldSection, int32_t numRepetitions) {
+void Session::armNextSectionRendered(int32_t oldSection, int32_t numRepetitions) {
+	armNextSectionOn<true>(oldSection, numRepetitions);
+}
+
+template <bool kRendered>
+void Session::armNextSectionOn(int32_t oldSection, int32_t numRepetitions) {
 	if (numRepetitions <= -1) {
 		numRepetitions = currentSong->project.arrangement.sections[oldSection].num_repetitions;
 	}
@@ -185,7 +190,8 @@ void Session::armNextSection(int32_t oldSection, int32_t numRepetitions) {
 					newSection = tempSection;
 				}
 				if (clip->section() == oldSection && newSection != SECTION_OUT_OF_RANGE) {
-					userWantsToArmClipsToStartOrSolo(newSection, nullptr, true, false, false, numRepetitions, false);
+					armClipsToStartOrSoloOn<kRendered>(newSection, nullptr, true, false, false, numRepetitions, false,
+					                                   ArmState::ON_NORMAL);
 					lastSectionArmed = newSection;
 					return;
 				}
@@ -203,7 +209,8 @@ void Session::armNextSection(int32_t oldSection, int32_t numRepetitions) {
 				}
 			}
 			if (newSection != SECTION_OUT_OF_RANGE) {
-				userWantsToArmClipsToStartOrSolo(newSection, nullptr, true, false, false, numRepetitions, false);
+				armClipsToStartOrSoloOn<kRendered>(newSection, nullptr, true, false, false, numRepetitions, false,
+				                                   ArmState::ON_NORMAL);
 				lastSectionArmed = newSection;
 			}
 			return;
@@ -217,6 +224,11 @@ void Session::armNextSection(int32_t oldSection, int32_t numRepetitions) {
 
 // Returns whether it began
 bool Session::giveClipOpportunityToBeginLinearRecording(Clip* clip, int32_t clipIndex, int32_t buttonPressLatency) {
+	return giveClipOpportunityOn<false>(clip, clipIndex, buttonPressLatency);
+}
+
+template <bool kRendered>
+bool Session::giveClipOpportunityOn(Clip* clip, int32_t clipIndex, int32_t buttonPressLatency) {
 
 	if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
 		return false; // Not allowed if recording to arranger
@@ -231,6 +243,12 @@ bool Session::giveClipOpportunityToBeginLinearRecording(Clip* clip, int32_t clip
 	bool newOutputCreated;
 	// May create new Output
 	bool begun = clip->opportunityToBeginSessionLinearRecording(modelStack, &newOutputCreated, buttonPressLatency);
+	if constexpr (!kRendered) {
+		if (begun && !deluge::memory::onRenderTier()) {
+			// After what the render changed before it; no clip is handed in, as a caller may be walking the lists
+			deluge::channel::record_take(*currentSong);
+		}
+	}
 
 	if (begun) {
 
@@ -245,7 +263,13 @@ bool Session::giveClipOpportunityToBeginLinearRecording(Clip* clip, int32_t clip
 			if (clip->getCurrentlyRecordingLinearly() && clip->overdubNature == OverDubType::ContinuousLayering) {
 				// Create new clip if we're continuous-layering
 				// Make it spawn more too
-				currentSong->createPendingNextOverdubBelowClip(clip, clipIndex, OverDubType::ContinuousLayering);
+				if constexpr (kRendered) {
+					currentSong->createPendingNextOverdubBelowClipRendered(clip, clipIndex,
+					                                                       OverDubType::ContinuousLayering);
+				}
+				else {
+					currentSong->createPendingNextOverdubBelowClip(clip, clipIndex, OverDubType::ContinuousLayering);
+				}
 			}
 		}
 	}
@@ -385,7 +409,7 @@ void Session::doLaunch(bool isFillLaunch) {
 		// The session clips the render made since the last commit, at the places they will take
 		const deluge::channel::PendingMadeClips& pending = pending_at_launch;
 		for (std::size_t i = pending.count; i > 0; i--) {
-			if (pending.lists[i - 1] == deluge::model::ClipList::SESSION
+			if (pending.lists[i - 1] == deluge::model::ClipList::Session
 			    && !deluge::channel::dropped(*pending.clips[i - 1])
 			    && !std::ranges::contains(currentSong->live.clips.session_clips, pending.clips[i - 1])) {
 				gather(pending.clips[i - 1], pending.indexes[i - 1]);
@@ -447,7 +471,7 @@ void Session::doLaunch(bool isFillLaunch) {
 				clip->setArmState(ArmState::OFF);
 				clip->setPos(modelStackWithTimelineCounter, 0, false);
 
-				giveClipOpportunityToBeginLinearRecording(clip, c, 0);
+				giveClipOpportunityOn<true>(clip, c, 0); // a launch: the render's
 
 				// If that caused it to be armed *again*...
 				if (clip->armState == ArmState::ON_NORMAL) {
@@ -565,7 +589,7 @@ stopOnlyIfOutputTaken:
 		// The session clips the render made since the last commit, at the places they will take
 		const deluge::channel::PendingMadeClips& pending = pending_at_launch;
 		for (std::size_t i = pending.count; i > 0; i--) {
-			if (pending.lists[i - 1] == deluge::model::ClipList::SESSION
+			if (pending.lists[i - 1] == deluge::model::ClipList::Session
 			    && !deluge::channel::dropped(*pending.clips[i - 1])
 			    && !std::ranges::contains(currentSong->live.clips.session_clips, pending.clips[i - 1])) {
 				action_playing(pending.clips[i - 1], pending.indexes[i - 1]);
@@ -643,7 +667,7 @@ doNormalLaunch:
 
 					clip->setPos(modelStackWithTimelineCounter, 0, false);
 
-					giveClipOpportunityToBeginLinearRecording(clip, c, 0);
+					giveClipOpportunityOn<true>(clip, c, 0);
 					output = clip->output; // A new Output may have been created as recording began
 
 					// If that caused it to be armed *again*...
@@ -658,13 +682,10 @@ doNormalLaunch:
 
 					// Must be after giveClipOpportunityToBeginLinearRecording(),
 					// cos this call clears any recorded-early notes
-					bool activeClipChanged = output->setActiveClip(modelStackWithTimelineCounter);
-					if (activeClipChanged) {
-						// a new clip has been launched in song view for the current output selected
-						// that new clip is now the active clip for that output
-						// send updated feedback so that midi controller has the latest values for
-						// the current clip selected for midi follow control
-						deluge::midi::follow::send_feedback();
+					// A launched clip now its output's active one: MIDI follow's controller takes its values, sent
+					// by the interaction tier (a launch runs on the render)
+					if (output->setActiveClip(modelStackWithTimelineCounter)) {
+						deluge::base::notify::raise(deluge::base::notify::Dirty::FollowFeedback);
 					}
 
 					if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
@@ -701,7 +722,7 @@ doNormalLaunch:
 		// The session clips the render made since the last commit, at the places they will take
 		const deluge::channel::PendingMadeClips& pending = pending_at_launch;
 		for (std::size_t i = pending.count; i > 0; i--) {
-			if (pending.lists[i - 1] == deluge::model::ClipList::SESSION
+			if (pending.lists[i - 1] == deluge::model::ClipList::Session
 			    && !deluge::channel::dropped(*pending.clips[i - 1])
 			    && !std::ranges::contains(currentSong->live.clips.session_clips, pending.clips[i - 1])) {
 				launch(pending.clips[i - 1], pending.indexes[i - 1]);
@@ -715,7 +736,7 @@ doNormalLaunch:
 		// If some Clips are playing and they're all in the same section, we want to arm the next section
 		if (sectionWasJustLaunched
 		    && currentSong->project.arrangement.sections[lastSectionArmed].num_repetitions >= 1) {
-			armNextSection(lastSectionArmed);
+			armNextSectionRendered(lastSectionArmed);
 		}
 
 		// Otherwise...
@@ -733,7 +754,7 @@ doNormalLaunch:
 
 					// If user is stopping resampling...
 					if (playbackHandler.stopOutputRecordingAtLoopEnd) {
-						playbackHandler.endPlayback();
+						playbackHandler.endPlaybackRendered();
 					}
 
 					// Or if the action was to manually stop all sections, which could happen if the last section in the
@@ -741,7 +762,7 @@ doNormalLaunch:
 					else if (sectionManuallyStopped) {
 
 						// Stop playback entirely
-						playbackHandler.endPlayback();
+						playbackHandler.endPlaybackRendered();
 
 						int32_t sectionToArm;
 						// And re-activate the first section
@@ -1449,6 +1470,17 @@ void Session::armClipsAlongWithExistingLaunching(ArmState armState, uint8_t sect
 	}
 }
 
+void Session::restartPlaybackOnSection(uint8_t section, int32_t repeats) {
+	// Asked for by the launch tick a job ago: only if the session still plays on its own clock
+	if (currentPlaybackMode != &session || !playbackHandler.isInternalClockActive()) {
+		return;
+	}
+	// The launch is investigated again: a clip launched since gives the section something to sync to, and then it is
+	// armed to that, not restarted
+	userWantsToArmClipsToStartOrSolo(section, nullptr, true, false, false, repeats, false);
+	armingChanged();
+}
+
 void Session::armClipsWithNothingToSyncTo(uint8_t section, Clip* clip) {
 	playbackHandler.endPlayback();
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
@@ -1477,13 +1509,25 @@ void Session::armClipsWithNothingToSyncTo(uint8_t section, Clip* clip) {
 void Session::userWantsToArmClipsToStartOrSolo(uint8_t section, Clip* clip, bool stopAllOtherClips, bool forceLateStart,
                                                bool allowLateStart, int32_t newNumRepeatsTilLaunch,
                                                bool allowSubdividedQuantization, ArmState armState) {
+	armClipsToStartOrSoloOn<false>(section, clip, stopAllOtherClips, forceLateStart, allowLateStart,
+	                               newNumRepeatsTilLaunch, allowSubdividedQuantization, armState);
+}
+
+template <bool kRendered>
+void Session::armClipsToStartOrSoloOn(uint8_t section, Clip* clip, bool stopAllOtherClips, bool forceLateStart,
+                                      bool allowLateStart, int32_t newNumRepeatsTilLaunch,
+                                      bool allowSubdividedQuantization, ArmState armState) {
+	// The render arms only sections (the next one, as a section's repeats run out): it has no clip
+	if constexpr (kRendered) {
+		clip = nullptr;
+	}
 
 	// Find longest starting Clip length, and what Clip we're waiting on
 	uint32_t longestStartingClipLength;
 	Clip* waitForClip;
 
 	// ... if launching just a Clip
-	if (clip) {
+	if (!kRendered && clip) {
 
 		// Now (Nov 2020), we're going to call getLongestActiveClipWithMultipleOrFactorLength() for all launching of a
 		// Clip (not a section). It seems that for the past several years(?) this was broken and would always just wait
@@ -1533,7 +1577,13 @@ void Session::userWantsToArmClipsToStartOrSolo(uint8_t section, Clip* clip, bool
 
 	// If nothing to sync to, which means no other Clips playing...
 	if (launchStatus == LaunchStatus::NOTHING_TO_SYNC_TO) {
-		armClipsWithNothingToSyncTo(section, clip);
+		// Restarting playback is the interaction tier's: the render posts it, to run before that tier's next job
+		if constexpr (kRendered) {
+			deluge::playback::sectionRestartWantedRendered(section, newNumRepeatsTilLaunch);
+		}
+		else {
+			armClipsWithNothingToSyncTo(section, clip);
+		}
 	}
 
 	// This case, too, can only actually happen if no Clips are playing
@@ -1542,11 +1592,11 @@ void Session::userWantsToArmClipsToStartOrSolo(uint8_t section, Clip* clip, bool
 	}
 
 	else { // LaunchStatus::LAUNCH_USING_QUANTIZATION
-		armClipsToStartOrSoloWithQuantization(currentPosWithinQuantization, quantization, section, stopAllOtherClips,
-		                                      clip, forceLateStart, allowLateStart, newNumRepeatsTilLaunch, armState,
-		                                      posReadAtTick);
+		armWithQuantizationOn<kRendered>(currentPosWithinQuantization, quantization, section, stopAllOtherClips, clip,
+		                                 forceLateStart, allowLateStart, newNumRepeatsTilLaunch, armState,
+		                                 posReadAtTick);
 
-		if (clip) {
+		if (!kRendered && clip) {
 			scheduleFillClip(clip);
 		}
 		else {
@@ -1701,6 +1751,14 @@ void Session::armClipsToStartOrSoloWithQuantization(uint32_t pos, uint32_t quant
                                                     bool stopAllOtherClips, Clip* clip, bool forceLateStart,
                                                     bool allowLateStart, int32_t newNumRepeatsTilLaunch,
                                                     ArmState armState, int64_t posReadAtTick) {
+	armWithQuantizationOn<false>(pos, quantization, section, stopAllOtherClips, clip, forceLateStart, allowLateStart,
+	                             newNumRepeatsTilLaunch, armState, posReadAtTick);
+}
+
+template <bool kRendered>
+void Session::armWithQuantizationOn(uint32_t pos, uint32_t quantization, uint8_t section, bool stopAllOtherClips,
+                                    Clip* clip, bool forceLateStart, bool allowLateStart,
+                                    int32_t newNumRepeatsTilLaunch, ArmState armState, int64_t posReadAtTick) {
 
 	// We want to allow the launch point to be a point "within" the longest Clip, at multiple lengths of our shortest
 	// launching Clip
@@ -1708,19 +1766,22 @@ void Session::armClipsToStartOrSoloWithQuantization(uint32_t pos, uint32_t quant
 
 	bool doLateStart = forceLateStart;
 
-	// If we were doing this just for one Clip (so a late-start might be allowed too)...
+	// If we were doing this just for one Clip (so a late-start might be allowed too)... The render's form arms only
+	// sections, so the late start (and the launch scheduling it may cancel) is compiled out of it.
 	if (clip) {
-		if (clip->launchStyle() == LaunchStyle::DEFAULT || !doLateStart) {
-			if (!doLateStart && allowLateStart) { // Reminder - late start is never allowed for sections - just cos it's
-			                                      // not that useful, and tricky to implement
+		if constexpr (!kRendered) {
+			if (clip->launchStyle() == LaunchStyle::DEFAULT || !doLateStart) {
+				if (!doLateStart && allowLateStart) { // Reminder - late start is never allowed for sections - just cos
+				                                      // it's not that useful, and tricky to implement
 
-				// See if that given point was only just reached a few milliseconds ago - in which case we'll do a "late
-				// start"
-				uint32_t timeAgo = pos * playbackHandler.getTimePerInternalTick(); // Accurate enough
-				doLateStart = (timeAgo < kAmountNoteOnLatenessAllowed);
+					// See if that given point was only just reached a few milliseconds ago - in which case we'll do a
+					// "late start"
+					uint32_t timeAgo = pos * playbackHandler.getTimePerInternalTick(); // Accurate enough
+					doLateStart = (timeAgo < kAmountNoteOnLatenessAllowed);
+				}
+
+				armClipToStartOrSoloUsingQuantization(clip, doLateStart, pos, armState, true, posReadAtTick);
 			}
-
-			armClipToStartOrSoloUsingQuantization(clip, doLateStart, pos, armState, true, posReadAtTick);
 		}
 	}
 
@@ -2111,7 +2172,15 @@ void Session::armClipLowLevel(Clip* clipToArm, ArmState armState, bool mustUnarm
 }
 
 int32_t Session::userWantsToArmNextSection(int32_t numRepetitions) {
+	return userWantsToArmNextSectionOn<false>(numRepetitions);
+}
 
+int32_t Session::userWantsToArmNextSectionRendered(int32_t numRepetitions) {
+	return userWantsToArmNextSectionOn<true>(numRepetitions);
+}
+
+template <bool kRendered>
+int32_t Session::userWantsToArmNextSectionOn(int32_t numRepetitions) {
 	int32_t currentSection = getCurrentSection();
 	if (currentSection < SECTION_OUT_OF_RANGE) {
 		if (numRepetitions <= -1) {
@@ -2119,7 +2188,7 @@ int32_t Session::userWantsToArmNextSection(int32_t numRepetitions) {
 		}
 
 		if (numRepetitions >= 1) {
-			armNextSection(currentSection, numRepetitions);
+			armNextSectionOn<kRendered>(currentSection, numRepetitions);
 			armingChanged();
 		}
 	}
@@ -2225,9 +2294,24 @@ void Session::setupPlayback() {
 
 // Returns whether to do an instant song swap
 bool Session::endPlayback() {
+	return endPlaybackOn<false>();
+}
+
+bool Session::endPlaybackRendered() {
+	return endPlaybackOn<true>();
+}
+
+template <bool kRendered>
+bool Session::endPlaybackOn() {
 	lastSectionArmed = REALLY_OUT_OF_RANGE;
 
-	bool anyClipsRemoved = currentSong->deletePendingOverdubs();
+	bool anyClipsRemoved;
+	if constexpr (kRendered) {
+		anyClipsRemoved = currentSong->deletePendingOverdubsRendered();
+	}
+	else {
+		anyClipsRemoved = currentSong->deletePendingOverdubs();
+	}
 
 	for (int32_t c = 0; c < std::ssize(currentSong->live.clips.session_clips); c++) {
 		Clip* clip = currentSong->live.clips.session_clips[c];
@@ -2315,7 +2399,16 @@ void Session::resetPlayPos(int32_t newPos, bool doingComplete, int32_t buttonPre
 		moveToPos(newPos, doingComplete);
 	}
 	deluge::playback::injectRenderAt(deluge::playback::InjectAt::AfterMove);
-	afterMoveToPos(newPos, doingComplete, buttonPressLatency);
+	afterMoveToPos<false>(newPos, doingComplete, buttonPressLatency);
+}
+
+void Session::resetPlayPosRendered(int32_t newPos, bool doingComplete, int32_t buttonPressLatency) {
+	{
+		deluge::playback::MoveSection section{"Session::moveToPos"};
+		moveToPos(newPos, doingComplete);
+	}
+	deluge::playback::injectRenderAt(deluge::playback::InjectAt::AfterMove);
+	afterMoveToPos<true>(newPos, doingComplete, buttonPressLatency);
 }
 
 void Session::moveToPos(int32_t newPos, bool doingComplete) {
@@ -2372,6 +2465,7 @@ yeahNahItsOn:
 	}
 }
 
+template <bool kRendered>
 void Session::afterMoveToPos(int32_t newPos, bool doingComplete, int32_t buttonPressLatency) {
 	// This may begin a tempoless record - but it doesn't actually know or need to know whether that's the resulting
 	// outcome
@@ -2389,7 +2483,7 @@ void Session::afterMoveToPos(int32_t newPos, bool doingComplete, int32_t buttonP
 				continue;
 			}
 
-			giveClipOpportunityToBeginLinearRecording(clip, c, buttonPressLatency);
+			giveClipOpportunityOn<kRendered>(clip, c, buttonPressLatency);
 
 			if (clip->armState == ArmState::ON_NORMAL) { // Rohan: What's this for again? Auto arming of
 			                                             // sections? I think not linear recording...
@@ -2492,7 +2586,7 @@ bool Session::considerLaunchEvent(int32_t numTicksBeingIncremented) {
 			if (preLoadedSongIsComplete.load(std::memory_order_acquire) && preLoadedSong != nullptr) {
 				cancelAllLaunchScheduling();
 				lastSectionArmed = REALLY_OUT_OF_RANGE;
-				playbackHandler.doSongSwap();
+				playbackHandler.doSongSwapRendered();
 				swappedSong = true;
 
 				// If new song has us in arrangement...
@@ -2500,8 +2594,8 @@ bool Session::considerLaunchEvent(int32_t numTicksBeingIncremented) {
 					return swappedSong;
 				}
 
-				currentPlaybackMode->resetPlayPos(0); // activeClips have been set up already / PGMs have been sent.
-				                                      // Calling this will resync arpeggiators though...
+				currentPlaybackMode->resetPlayPosRendered(0); // activeClips have been set up already / PGMs have been
+				                                              // sent. Calling this will resync arpeggiators though...
 				// If switching to arranger, that'll happen as part of doSongSwap(), above
 
 				enforceSettingUpArming = true;
@@ -2509,7 +2603,7 @@ bool Session::considerLaunchEvent(int32_t numTicksBeingIncremented) {
 
 			// Or if switching to arrangement...
 			else if (switchToArrangementAtLaunchEvent) {
-				playbackHandler.switchToArrangement();
+				playbackHandler.switchToArrangementRendered();
 				return swappedSong;
 			}
 
@@ -2534,13 +2628,13 @@ bool Session::considerLaunchEvent(int32_t numTicksBeingIncremented) {
 		else {
 
 			launchEventAtSwungTickCount = playbackHandler.lastSwungTickActioned + currentArmedLaunchLengthForOneRepeat;
-			deluge::playback::launchRepeatCounted();
+			deluge::playback::launchRepeatCountedRendered();
 		}
 	}
 
 	// If this is the first tick, we have to do some stuff to arm the first song-section change
 	if (playbackHandler.lastSwungTickActioned == 0 || enforceSettingUpArming) {
-		int32_t currentSection = userWantsToArmNextSection();
+		int32_t currentSection = userWantsToArmNextSectionRendered();
 
 		if (currentSection < SECTION_OUT_OF_RANGE && currentSong->areAllClipsInSectionPlaying(currentSection)) {
 			currentSong->sectionToReturnToAfterSongEnd = currentSection;

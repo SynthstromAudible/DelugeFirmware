@@ -1,6 +1,7 @@
 #pragma once
 #include "definitions_cxx.hpp"
 
+#include "processing/engines/sample_clock.h"
 #include <cstdint>
 #include <format>
 #include <functional>
@@ -25,11 +26,10 @@ import deluge.midi.device;
 /// and that table odr-uses every scene -- the whole `deluge_ui_scenes` closure this suite does
 /// not build. The fake returns an empty registry, so that host is inert; every example
 /// builds its own `Guest` over its own table.
-/// @brief Legacy's audio-sample counter, which `deluge::app::UiHost::now_ms()` reads at 44 samples a millisecond.
-/// Defined
+/// @brief The render's sample clock, which `deluge::app::UiHost::now_ms()` reads at 44 samples a millisecond. Defined
 ///        here, as the engine that counts it is not built: a spec sets it, and `reset()` puts it back to 0.
 namespace AudioEngine {
-extern uint32_t audioSampleTimer;
+extern SampleClock audioSampleTimer;
 } // namespace AudioEngine
 
 namespace fake_guest_ports {

@@ -7,6 +7,7 @@
 /// The writes are observed from outside: the undo log lists each param written, every value is read back through the
 /// param's address, and a feedback CC leaves the sample time it was sent at in `MidiFollow::timeLastCCSent`.
 
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "instruments/classic/cables.h"
 #include "io/midi/learned_midi.h"
@@ -37,10 +38,12 @@
 #include "playback/playback_handler.h"
 #include "plugin/types/plugin_id.h"
 #include "ports/host_ports.h"
+#include "ports/notify_drain.h"
 #include "ports/session_root.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/edit_keep_alive.h"
 #include "project/midi_settings.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
@@ -548,6 +551,19 @@ describe midi_follow_feedback("the feedback scan sends the CCs of the params the
 		expect(Scanned::sentAt(kCc)).to_equal(1234u);
 		expect(Scanned::sentAt(kOtherCc)).to_equal(1234u);
 		expect(Scanned::sentAt(7)).to_equal(0u);
+	});
+
+	it("sends every followed param when the drain takes the fact a clip becoming its output's active one raises", _ {
+		Scanned w;
+		project::edit_keep_alive().publish(std::nullopt, w.s.synth.clip->id(), std::nullopt, nullptr); // on the clip
+		(void)deluge::base::notify::dirty().drain();
+		apply_drained_facts(deluge::base::notify::dirty().drain());
+		expect(Scanned::sentAt(kCc)).to_equal(0u);
+		deluge::base::notify::raise(deluge::base::notify::Dirty::FollowFeedback);
+		apply_drained_facts(deluge::base::notify::dirty().drain());
+		const std::pair sent{Scanned::sentAt(kCc), Scanned::sentAt(kOtherCc)};
+		project::edit_keep_alive().forget_all();
+		expect(sent).to_equal(std::pair{1234u, 1234u});
 	});
 
 	it("sends only the automated params for the automation feedback", _ {

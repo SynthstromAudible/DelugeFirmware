@@ -935,18 +935,16 @@ std::string sessionOrderLeg(Stage& s) {
 		return "a learn was refused";
 	}
 	std::string what;
-	clips.swapClips(0, last);
-	deluge::model::clip_writes::adopt(s.song, *clips[0]);
-	deluge::model::clip_writes::adopt(s.song, *clips[last]);
+	// Moved through its place record, which the session list follows
+	const deluge::project::ClipId moved{clips[0]->id()};
+	deluge::model::clip_writes::move_session(s.song, moved, last);
 	refresh(what);
 	const std::optional<Hit> hit = hitOn(commandHits(*s.cables[0], 12, 66), mute.target);
 	if (what.empty() && (!hit || hit->ordinal != static_cast<uint32_t>(last))) {
 		what = "the moved clip's mute is offered at " + (hit ? std::to_string(hit->ordinal) : std::string{"no place"})
 		       + ", not its session index " + std::to_string(last);
 	}
-	clips.swapClips(0, last);
-	deluge::model::clip_writes::adopt(s.song, *clips[0]);
-	deluge::model::clip_writes::adopt(s.song, *clips[last]);
+	deluge::model::clip_writes::move_session(s.song, moved, 0);
 	refresh(what);
 	return what;
 }

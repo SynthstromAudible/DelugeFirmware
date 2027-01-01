@@ -1,10 +1,11 @@
-#include "instruments/classic/audio/sources/sample/time_stretch_adjust.h"
-
+#include <algorithm>
+#include <array>
 #include <cstdint>
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.fixed.tables;
+import deluge.dsp.fixed.timestretch;
 import deluge.dsp.fixed.osc;
 import deluge.base.numeric.small_tables;
 
@@ -24,11 +25,12 @@ constexpr uint32_t fingerprint(const Array& table) {
 	return h;
 }
 
-// Recorded from the app's tables these replace (sineWaveSmall, decayTableSmall4/8, timeStretchAdjustTable).
+// Recorded from the app's tables these replace (sineWaveSmall, decayTableSmall4/8).
 constexpr uint32_t kSineSmallFingerprint = 0x5b634410;
 constexpr uint32_t kDecaySmall4Fingerprint = 0x67b60de0;
 constexpr uint32_t kDecaySmall8Fingerprint = 0xfe5011a2;
-constexpr uint32_t kTimeStretchAdjustFingerprint = 0x35988bd8;
+// Recorded from the app's timeStretchAdjustTable: the manual time-stretch factors for amounts -48 to +48.
+constexpr uint32_t kManualStretchFingerprint = 0x0beafbd8;
 } // namespace
 
 static_assert(tables::kSineSmall[0] == 0 && tables::kSineSmall[64] == 32767); // a quarter turn is +1.0
@@ -41,7 +43,13 @@ describe dsp_tables("the DSP library's lookup tables", ${
 		expect(fingerprint(tables::kSineSmall)).to_equal(kSineSmallFingerprint);
 		expect(fingerprint(tables::kDecaySmall4)).to_equal(kDecaySmall4Fingerprint);
 		expect(fingerprint(tables::kDecaySmall8)).to_equal(kDecaySmall8Fingerprint);
-		expect(fingerprint(deluge::synth::kTimeStretchAdjust)).to_equal(kTimeStretchAdjustFingerprint);
+	});
+
+	it("hold the manual time-stretch factors the sample source was recorded with", _ {
+		std::array<int32_t, 97> factors{};
+		std::ranges::transform(deluge::dsp::fixed::timestretch::kManualStretch, factors.begin(),
+		                       [](deluge::dsp::fixed::timestretch::Ratio factor) { return static_cast<int32_t>(factor.raw()); });
+		expect(fingerprint(factors)).to_equal(kManualStretchFingerprint);
 	});
 
 	it("read sine through base's reader exactly as through kSineTable", _ {

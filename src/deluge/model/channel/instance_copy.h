@@ -176,8 +176,7 @@ void forget_recording_start(const Clip& clip);
 void forget_recording_starts();
 
 /// @brief [interaction] Records each noted recording start into its pass's RECORD step, at its oldest end, by id: a
-/// clip's
-///        begin; an overdub's play state, then its existence (the RemoveClip inverse, oldest); an overdub that made an
+///        clip's begin; an overdub's play state, then its listing (edits::listing_of, oldest); an overdub that made an
 ///        output, a clip the model does not hold, or more starts than were noted, break the history. Only where no
 ///        gesture holds a step: the commit before every job, and an undo's or redo's.
 void record_recording_starts(::Song& song);

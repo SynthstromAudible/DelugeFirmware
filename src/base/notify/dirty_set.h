@@ -39,6 +39,8 @@ enum class Dirty : uint8_t {
 	TransportLeds,      ///< the state PLAY, RECORD or TAP TEMPO stand on moved (recording toggled, the metronome, a tap
 	                    ///< run's start or end): the shell derives its LEDs on its next tick; nothing is redrawn
 	BatteryLed,         ///< the battery's level moved: the shell derives its LEDs on its next tick; nothing is redrawn
+	FollowFeedback,     ///< a clip became its output's active one as the song played (a launch, or an arrangement
+	                    ///< instance's start): MIDI follow's feedback goes out again; nothing is redrawn
 	Count
 };
 static_assert(std::to_underlying(Dirty::Count) <= 32);

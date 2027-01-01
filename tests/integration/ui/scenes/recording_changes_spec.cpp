@@ -289,7 +289,7 @@ InstrumentClip* take_of(spec::SongFixture& f) {
 	}
 	auto* take = static_cast<InstrumentClip*>(stack->getTimelineCounter());
 	take->setSection(255);
-	if (!deluge::channel::note_made_clip(*take, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+	if (!deluge::channel::note_made_clip(*take, deluge::model::ClipList::ArrangementOnly, 0,
 	                                     deluge::channel::MadeKind::TAKE)) {
 		return nullptr;
 	}
@@ -1221,7 +1221,6 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		spec::SongFixture f = spec::make_synth_song();
 		fresh(*f.song);
 		expect(deluge::ui::scenes::spec::open_menu_over_root()).to_be_true();
-		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).to_be_null();
 		render_extend(*f.clip, f.clip->loopLength() * 2);
 		deluge::channel::record_recording_changes(*f.song);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();

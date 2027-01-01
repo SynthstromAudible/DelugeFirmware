@@ -28,7 +28,6 @@ import deluge.instruments.classic.audio.backend;
 import deluge.instruments.classic.audio.modulation;
 import deluge.instruments.classic.audio.sources;
 import deluge.instruments.classic.audio.ports;
-#include "instruments/classic/audio/sources/sample/sample_source.h"
 import deluge.instruments.classic.audio.voicing;
 #include "instruments/classic/audio/voice/voice_inputs.h"
 #include "modulation/params/param.h"
@@ -297,10 +296,10 @@ void Voice::dx7_op_levels(instruments::classic::types::SynthMode mode, std::span
 }
 
 float Voice::sample_play_fraction() {
-	instruments::classic::audio::backend::Source* source =
-	    unison_parts[0].slots[0].source_for(instruments::classic::types::OscType::Sample);
+	// A slot playing a sample plays it through its sample source
+	instruments::classic::audio::sources::SourceSlot& slot = unison_parts[0].slots[0];
 	const instruments::classic::audio::ports::SamplePlaybackPort* port =
-	    source != nullptr ? static_cast<SampleSource*>(source)->port() : nullptr;
+	    slot.source_for(instruments::classic::types::OscType::Sample) != nullptr ? slot.sample().port() : nullptr;
 	return port != nullptr ? port->play_fraction() : std::numeric_limits<float>::quiet_NaN();
 }
 

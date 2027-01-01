@@ -12,7 +12,7 @@ several Edits (e.g. `NOTE_EDIT` → add / remove / nudge / …); those land acro
 | ActionType | Edit(s) | Addressed target | Phase | Status |
 |---|---|---|---|---|
 | `PARAM_UNAUTOMATED_VALUE_CHANGE` | `SetParamValue` | param lane (`ParamAddress`) | M1b/M1c | **landed** |
-| `AUTOMATION_DELETE` | `DeleteParamAutomation` | param lane | coda | **landed** |
+| `AUTOMATION_DELETE` | `delete_param_automation` (`DeleteLaneAutomation`) | param lane | coda | **landed** |
 | `AUTOMATION_PASTE` | `PasteParamAutomation` | param lane | coda | **landed** |
 | `PARAM_UNAUTOMATED_VALUE_CHANGE` (clip value) | `SetClipValue` | param lane | P5-5 L3-a | **pairs** — the step's lane pairs and, for a route a turn makes or takes out, its manager's pair; a write no step holds is `apply_unheld` |
 | `PARAM_UNAUTOMATED_VALUE_CHANGE` (Track Link) | `SetBaseline` | owner baseline | P5-5 L3-a | **pairs** — the owner's baselines pair, and for a route's clear its manager and lane pairs; an undo that would overfill a set refuses with "too many patch cables" |

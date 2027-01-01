@@ -522,6 +522,9 @@ public:
 	                                                         char const* errorMessageHibernating);
 	Error placeFirstInstancesOfActiveClips(int32_t pos);
 	void endInstancesOfActiveClips(int32_t pos, bool detachClipsToo = false);
+	/// @brief [render] endInstancesOfActiveClips() as the render runs it (PlaybackHandler::endPlaybackRendered()): the
+	///        take's instances end here, and the next commit finishes the take (channel::arm_or_end_instance_copies()).
+	void endInstancesOfActiveClipsRendered(int32_t pos, bool detachClipsToo = false);
 	void clearArrangementBeyondPos(int32_t pos, Action* action);
 	void deletingClipInstanceForClip(Output* output, Clip* clip, Action* action, bool shouldPickNewActiveClip);
 	bool arrangementHasAnyClipInstances();
@@ -576,9 +579,15 @@ public:
 	                       bool undoable = false);
 	bool deletePendingOverdubs(Output* onlyWithOutput = nullptr, int32_t* originalClipIndex = nullptr,
 	                           bool createConsequencesForOtherLinearlyRecordingClips = false);
+	/// @brief [render] deletePendingOverdubs() as the render runs it (Session::endPlaybackRendered()): each overdub it
+	///        drops is disarmed and noted for the next commit, which removes it; nothing is written or freed here.
+	bool deletePendingOverdubsRendered();
 	Clip* getPendingOverdubWithOutput(Output* output);
 	Clip* getClipWithOutputAboutToBeginLinearRecording(Output* output);
 	Clip* createPendingNextOverdubBelowClip(Clip* clip, int32_t clipIndex, OverDubType newOverdubNature);
+	/// @brief [render] createPendingNextOverdubBelowClip() as a launch runs it: the overdub is the clip's staged spare,
+	///        noted for the next commit; nothing is cloned, freed or handed in here.
+	Clip* createPendingNextOverdubBelowClipRendered(Clip* clip, int32_t clipIndex, OverDubType newOverdubNature);
 	/// @brief [interaction] Keeps a next overdub staged for each pending continuous-layering overdub, listed or made
 	///        since the last commit, and drops the staged one of a clip no longer pending: the render takes it when the
 	///        clip begins recording (createPendingNextOverdubBelowClip), and never clones. Every job's end.
@@ -594,8 +603,6 @@ public:
 	/// @brief The arrangement's rows after the track at @p outputIndex left the list: the scroll moves a row where the
 	///        track sat nearer the bottom of what the rows show, so the tracks nearer the edge stay still.
 	void scrollArrangementAfterTrackLeft(int32_t outputIndex);
-	void swapClips(Clip* newClip, Clip* oldClip, int32_t clipIndex);
-	Clip* replaceInstrumentClipWithAudioClip(Clip* oldClip, int32_t clipIndex);
 	/// @brief An audio clip made from @p oldClip (its timing, colour and, with @p copyMute, mute command), on @p
 	/// output,
 	///        listed nowhere: not active while playing when @p oldClip plays. Null when there is no room for it.
@@ -678,6 +685,12 @@ public:
 	ThresholdRecordingMode thresholdRecordingMode;
 
 private:
+	/// The body of deletePendingOverdubs(): @p kRendered for deletePendingOverdubsRendered(), which only notes.
+	template <bool kRendered>
+	bool deletePendingOverdubsOn(Output* onlyWithOutput, int32_t* originalClipIndex);
+	/// The body of createPendingNextOverdubBelowClip(): @p kRendered for the render's form.
+	template <bool kRendered>
+	Clip* createPendingNextOverdubOn(Clip* clip, int32_t clipIndex, OverDubType newOverdubNature);
 	uint32_t colourSeed_{};
 	void changeRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjustingScrollFor,
 	                    InstrumentClip* clipEnteringScaleMode);

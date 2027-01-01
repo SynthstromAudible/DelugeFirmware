@@ -237,6 +237,9 @@ Error loadSong(::Song& song, Deserializer& in) {
 		return layers->failure;
 	}
 	resolveMacros(song.project.arrangement, legacy, song);
+	// The song's macros are its own record: the read's go there, leaving the arrangement's empty
+	song.project.session_macros.write(deluge::edits::sink<deluge::project::SessionMacrosRecord>(song.project))->slots =
+	    std::exchange(song.project.arrangement.session_macros, {});
 	recordLoadedMappings(song);
 	deluge::midi::rebuildMappingIndex(song); // a song loaded as the current one; any other is indexed once current
 	refreshControls(song);

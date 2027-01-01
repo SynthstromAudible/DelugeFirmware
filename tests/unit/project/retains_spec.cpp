@@ -9,10 +9,15 @@
 #include <cppspec.hpp>
 
 import std;
+import deluge.project.clip_places;
 import deluge.project.retains;
 import deluge.project.step_retain;
 
 using deluge::project::CapturedVersions;
+using deluge::project::ClipId;
+using deluge::project::ClipList;
+using deluge::project::ClipPlace;
+using deluge::project::ClipPlaceRecords;
 using deluge::project::KitRowId;
 using deluge::project::RetainCounts;
 using deluge::project::Shared;
@@ -63,7 +68,7 @@ CapturedVersions kit_gains(std::initializer_list<KitRowId> rows) {
 } // namespace
 
 // clang-format off
-describe retains("store retains that keep a step's drums and outputs alive", ${
+describe retains("store retains that keep a step's drums, outputs and clips alive", ${
 	it("retains a key until its last release", _ {
 		RetainCounts<KitRowId> table;
 		Releases releases;
@@ -142,6 +147,50 @@ describe retains("store retains that keep a step's drums and outputs alive", ${
 		const StepRetain step{song, pairs};
 		expect(std::pair{step.tracks().size(), song.tracks.retained(kTrack)})
 		    .to_equal(std::pair{std::size_t{1}, true});
+	});
+
+	it("retains the clip of a place pair made or erased, and no clip a pair moves", _ {
+		StoreRetains song;
+		const auto place = [](uint64_t rank) {
+			return Shared<ClipPlace>::make(ClipPlace{.list = ClipList::Session, .rank = rank, .track = kTrack});
+		};
+		CapturedVersions pairs;
+		pairs.of<ClipPlaceRecords>().push_back({.key = ClipId{3}, .before = place(1), .after = {}});
+		pairs.of<ClipPlaceRecords>().push_back({.key = ClipId{4}, .before = {}, .after = place(2)});
+		pairs.of<ClipPlaceRecords>().push_back({.key = ClipId{5}, .before = place(1), .after = place(2)});
+		const StepRetain step{song, pairs};
+		expect(std::vector(std::from_range, step.clips())).to_equal(std::vector{ClipId{3}, ClipId{4}});
+		expect(std::tuple{song.clips.retained(ClipId{3}), song.clips.retained(ClipId{4}), song.clips.retained(ClipId{5})})
+		    .to_equal(std::tuple{true, true, false});
+	});
+
+	it("lets go of a clip when the last step naming it goes", _ {
+		StoreRetains song;
+		std::vector<ClipId> released;
+		const auto follower = [&](ClipId key) { released.push_back(key); };
+		song.clips.on_released(follower);
+		CapturedVersions pairs;
+		pairs.of<ClipPlaceRecords>().push_back(
+		    {.key = ClipId{3}, .before = Shared<ClipPlace>::make(ClipPlace{}), .after = {}});
+		std::optional<StepRetain> first{std::in_place, song, pairs};
+		std::optional<StepRetain> second{std::in_place, song, pairs};
+		first.reset();
+		expect(released.empty()).to_be_true();
+		second.reset();
+		expect(released).to_equal(std::vector{ClipId{3}});
+	});
+
+	it("keeps a clip both retains name across a fold", _ {
+		StoreRetains song;
+		std::vector<ClipId> released;
+		const auto follower = [&](ClipId key) { released.push_back(key); };
+		song.clips.on_released(follower);
+		CapturedVersions pairs;
+		pairs.of<ClipPlaceRecords>().push_back(
+		    {.key = ClipId{3}, .before = Shared<ClipPlace>::make(ClipPlace{}), .after = {}});
+		StepRetain step{song, pairs};
+		step.take(StepRetain{song, pairs});
+		expect(std::pair{released.size(), song.clips.retained(ClipId{3})}).to_equal(std::pair{std::size_t{0}, true});
 	});
 
 	it("keeps a drum both retains name across a fold", _ {

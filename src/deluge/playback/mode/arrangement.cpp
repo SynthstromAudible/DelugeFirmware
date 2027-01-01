@@ -19,7 +19,6 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
-#include "io/midi/midi_follow.h"
 #include "model/channel/instance_copy.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
@@ -88,6 +87,15 @@ void Arrangement::setupPlayback() {
 
 // Returns whether to do an instant song swap
 bool Arrangement::endPlayback() {
+	return endPlaybackOn<false>();
+}
+
+bool Arrangement::endPlaybackRendered() {
+	return endPlaybackOn<true>();
+}
+
+template <bool kRendered>
+bool Arrangement::endPlaybackOn() {
 	uint32_t timeRemainder;
 	int32_t actualPos = getLivePos(&timeRemainder);
 
@@ -97,7 +105,12 @@ bool Arrangement::endPlayback() {
 			return;
 		}
 
-		output->endArrangementPlayback(currentSong, actualPos, timeRemainder);
+		if constexpr (kRendered) {
+			output->endArrangementPlaybackRendered(currentSong, actualPos, timeRemainder);
+		}
+		else {
+			output->endArrangementPlayback(currentSong, actualPos, timeRemainder);
+		}
 	});
 
 	currentSong->restoreClipStatesBeforeArrangementPlay();
@@ -152,7 +165,7 @@ void Arrangement::doTickForward(int32_t posIncrement) {
 
 					// If it starts right now...
 					if (!ticksTilStart) {
-						output->endAnyArrangementRecording(currentSong, lastProcessedPos, 0);
+						output->endAnyArrangementRecordingRendered(currentSong, lastProcessedPos, 0);
 						goto notRecording;
 					}
 
@@ -265,12 +278,10 @@ notRecording:
 							// Rohan: used to call assertActiveness(), but that's actually
 							// unnecessary - because we're playing in arrangement,
 							// setActiveClip() is actually the only relevant bit
-							bool activeClipChanged = output->setActiveClip(modelStackWithTimelineCounter);
-							if (activeClipChanged) {
-								// the play cursor has selected a new active clip for the current output
-								// send updated feedback so that midi controller has the latest values for
-								// the current clip selected for midi follow control
-								deluge::midi::follow::send_feedback();
+							// A new active clip for the output: MIDI follow's controller takes its values, sent by
+							// the interaction tier (the feedback is no render work)
+							if (output->setActiveClip(modelStackWithTimelineCounter)) {
+								deluge::base::notify::raise(deluge::base::notify::Dirty::FollowFeedback);
 							}
 						}
 
@@ -325,7 +336,7 @@ justDoArp:
 			deluge::recording::endRecordingSoon();
 		}
 
-		playbackHandler.endPlayback();
+		playbackHandler.endPlaybackRendered();
 	}
 
 	// Make sure we come back at right time for any song-level param automation. Must only do these after checking above
@@ -342,7 +353,15 @@ void Arrangement::resetPlayPos(int32_t newPos, bool doingComplete, int32_t butto
 		deluge::playback::MoveSection section{"Arrangement::moveToPos"};
 		moveToPos(newPos, doingComplete);
 	}
-	afterMoveToPos(newPos, doingComplete, buttonPressLatency);
+	afterMoveToPos<false>(newPos, doingComplete, buttonPressLatency);
+}
+
+void Arrangement::resetPlayPosRendered(int32_t newPos, bool doingComplete, int32_t buttonPressLatency) {
+	{
+		deluge::playback::MoveSection section{"Arrangement::moveToPos"};
+		moveToPos(newPos, doingComplete);
+	}
+	afterMoveToPos<true>(newPos, doingComplete, buttonPressLatency);
 }
 
 /// @return The instance of @p output playing at @p pos, or nullopt.
@@ -384,6 +403,7 @@ void Arrangement::moveToPos(int32_t newPos, bool doingComplete) {
 	});
 }
 
+template <bool kRendered>
 void Arrangement::afterMoveToPos(int32_t newPos, bool doingComplete, [[maybe_unused]] int32_t buttonPressLatency) {
 	if (!doingComplete || playbackHandler.recording == RecordingMode::OFF) {
 		return;
@@ -397,7 +417,13 @@ void Arrangement::afterMoveToPos(int32_t newPos, bool doingComplete, [[maybe_unu
 			continue;
 		}
 		// The take's instance reaches the store at the next commit, which tells the arranger where it went in
-		Error error = output->possiblyBeginArrangementRecording(currentSong, newPos);
+		Error error;
+		if constexpr (kRendered) {
+			error = output->possiblyBeginArrangementRecordingRendered(currentSong, newPos);
+		}
+		else {
+			error = output->possiblyBeginArrangementRecording(currentSong, newPos);
+		}
 		if (error != Error::NONE) {
 			deluge::base::notify::notice(error);
 		}
@@ -589,8 +615,8 @@ Error Arrangement::doUniqueCloneOnClipInstance(Output& output, deluge::project::
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
 	const std::expected<deluge::project::ClipId, Error> handed =
 	    *step == nullptr && opening
-	        ? deluge::edits::hand_in(ctx, *newClip, deluge::model::ClipList::ARRANGEMENT_ONLY, 0, *opening, step)
-	        : deluge::edits::hand_in(ctx, *newClip, deluge::model::ClipList::ARRANGEMENT_ONLY, 0, *step);
+	        ? deluge::edits::hand_in(ctx, *newClip, deluge::model::ClipList::ArrangementOnly, 0, *opening, step)
+	        : deluge::edits::hand_in(ctx, *newClip, deluge::model::ClipList::ArrangementOnly, 0, *step);
 	if (!handed) {
 		return handed.error();
 	}
