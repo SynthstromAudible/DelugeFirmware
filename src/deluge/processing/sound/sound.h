@@ -78,9 +78,9 @@ struct ParamLPF {
  * Drum - one of the many items in a Kit, normally associated with a row of notes.
  */
 
-/// The version a warble LFO saves with (warbleVersion). One read with less, or none, was saved before the warble got
-/// stronger.
-constexpr int32_t kWarbleVersion = 2;
+/// The version a warble LFO saves with (warbleVersion). One read with less, or none, has its cables'
+/// depths scaled when loaded. At 0 none are.
+constexpr int32_t kWarbleVersion = 0;
 
 /// The default volume every Sound gets from Sound::initParams(), as a user value (0-50).
 constexpr int32_t kDefaultSoundVolumeUserValue = 40;
