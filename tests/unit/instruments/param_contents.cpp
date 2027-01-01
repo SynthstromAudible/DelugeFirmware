@@ -197,26 +197,61 @@ void addRoute(ParamManager& manager, PatchSource source, int32_t param) {
 
 // Automates a parameter over a step of a clip, as the automation editor writes a pad's step.
 void automate(ModelStackWithAutoParam* stack, int32_t value, int32_t pos) {
-	CHECK(stack->autoParam != nullptr);
+	if (stack->autoParam == nullptr) {
+		FAIL("no parameter to automate");
+		return;
+	}
 	stack->autoParam->setLiveValuePossiblyForRegion(value, stack, pos, 12);
 }
 
-void automateAll(ModelStackWithThreeMainThings* stack, uint32_t& next, int32_t length) {
-	int32_t step = 0;
-	// Automates one parameter: from the start, then a ramp to a node a third of the way, then a step two thirds of the
-	// way, each node's place moved along a little for each parameter.
-	auto automateOne = [&](ParamCollection* collection, ParamCollectionSummary* summary, int32_t id,
-	                       std::array<int32_t, 3> values) {
+namespace {
+// Automates one parameter after another: from the start, then a ramp to a node a third of the way, then a step two
+// thirds of the way, each node's place moved along a little for each parameter.
+class Automator {
+public:
+	Automator(ModelStackWithThreeMainThings* stack, int32_t length) : stack_(stack), length_(length) {}
+
+	void automate(ParamCollection* collection, ParamCollectionSummary* summary, int32_t id,
+	              std::array<int32_t, 3> values) {
 		ModelStackWithAutoParam* param =
-		    collection->getAutoParamFromId(stack->addParamCollectionAndId(collection, summary, id), true);
-		CHECK(param->autoParam != nullptr);
-		int32_t old_value = param->autoParam->getCurrentValue();
-		int32_t shift = step++ % (length / 6);
+		    collection->getAutoParamFromId(stack_->addParamCollectionAndId(collection, summary, id), true);
+		if (param == nullptr || param->autoParam == nullptr) {
+			FAIL("no parameter to automate");
+			return;
+		}
+		const int32_t old_value = param->autoParam->getCurrentValue();
+		const int32_t shift = step_++ % (length_ / 6);
 		CHECK(param->autoParam->setNodeAtPos(0, values[0], false) >= 0);
-		CHECK(param->autoParam->setNodeAtPos(length / 3 + shift, values[1], true) >= 0);
-		CHECK(param->autoParam->setNodeAtPos(2 * length / 3 + shift, values[2], false) >= 0);
+		CHECK(param->autoParam->setNodeAtPos((length_ / 3) + shift, values[1], true) >= 0);
+		CHECK(param->autoParam->setNodeAtPos((2 * length_ / 3) + shift, values[2], false) >= 0);
 		collection->notifyParamModifiedInSomeWay(param, old_value, true, false, true);
-	};
+	}
+
+	// Automates every parameter of a set that isn't fixed.
+	void automateSet(ParamCollection* collection, ParamCollectionSummary* summary, uint32_t& next) {
+		auto* set = static_cast<ParamSet*>(collection);
+		for (int32_t p = 0; p < usedParams(*set); ++p) {
+			// The song's tempo is automated in hundredths of a BPM (playback/tempo.h).
+			if (set->getParamKind() == params::Kind::UNPATCHED_GLOBAL && p == params::UNPATCHED_TEMPO) {
+				if (stack_->modControllable == &stack_->song->globalEffectable) {
+					automate(collection, summary, p, {12000, 13725, 9050});
+				}
+			}
+			else if (!isFixed(*set, p)) {
+				automate(collection, summary, p, {distinct(next), distinct(next), distinct(next)});
+			}
+		}
+	}
+
+private:
+	ModelStackWithThreeMainThings* stack_;
+	int32_t length_;
+	int32_t step_ = 0;
+};
+} // namespace
+
+void automateAll(ModelStackWithThreeMainThings* stack, uint32_t& next, int32_t length) {
+	Automator automator(stack, length);
 	ParamManager* manager = stack->paramManager;
 	for (int32_t i = 0; i < PARAM_COLLECTIONS_STORAGE_NUM && manager->summaries[i].paramCollection != nullptr; ++i) {
 		ParamCollectionSummary* summary = &manager->summaries[i];
@@ -230,30 +265,18 @@ void automateAll(ModelStackWithThreeMainThings* stack, uint32_t& next, int32_t l
 				ParamDescriptor route;
 				route.setToHaveParamAndSource(cable.destinationParamDescriptor.getJustTheParam(), cable.from);
 				// A route's strength is within +-2^30.
-				automateOne(collection, summary, static_cast<int32_t>(route.data),
-				            {distinct(next) >> 2, distinct(next) >> 2, distinct(next) >> 2});
+				automator.automate(collection, summary, static_cast<int32_t>(route.data),
+				                   {distinct(next) >> 2, distinct(next) >> 2, distinct(next) >> 2});
 			}
 			break;
 		}
 		case params::Kind::MIDI:
 			for (int32_t cc = 0; cc < kNumRealCCNumbers; ++cc) {
-				automateOne(collection, summary, cc, {distinct(next), distinct(next), distinct(next)});
+				automator.automate(collection, summary, cc, {distinct(next), distinct(next), distinct(next)});
 			}
 			break;
-		default: {
-			auto* set = static_cast<ParamSet*>(collection);
-			for (int32_t p = 0; p < usedParams(*set); ++p) {
-				// The song's tempo is automated in hundredths of a BPM (playback/tempo.h).
-				if (set->getParamKind() == params::Kind::UNPATCHED_GLOBAL && p == params::UNPATCHED_TEMPO) {
-					if (stack->modControllable == &stack->song->globalEffectable) {
-						automateOne(collection, summary, p, {12000, 13725, 9050});
-					}
-				}
-				else if (!isFixed(*set, p)) {
-					automateOne(collection, summary, p, {distinct(next), distinct(next), distinct(next)});
-				}
-			}
-		}
+		default:
+			automator.automateSet(collection, summary, next);
 		}
 	}
 }
