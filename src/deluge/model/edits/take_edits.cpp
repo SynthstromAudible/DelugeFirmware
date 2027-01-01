@@ -29,6 +29,7 @@
 #include "playback/recording_pass.h"
 #include "project/capture_stores.h"
 #include "project/lane_write_scope.h"
+#include "project/shared.h"
 
 import std.compat;
 import deluge.base.contract;
@@ -50,6 +51,18 @@ std::expected<Inverse, Error> MarkTake::apply(Context& ctx) {
 	}
 	if (const project::TakeMark* now = takes.find(key_); now == nullptr || *now != *mark_) {
 		*takes.write(key_, sink<project::TakeRecords>(ctx.model)) = *mark_;
+	}
+	return Inverse{};
+}
+
+std::expected<Inverse, Error> ClaimListing::apply(Context& ctx) {
+	if (!ctx.model.clip_places.holds(clip_)) {
+		return std::unexpected(Error::BUG);
+	}
+	// Noted as if the place were made now: the step's pair lists the clip on redo, and takes it out on undo
+	const project::ClipPlaceRecords::Noted noted = sink<project::ClipPlaceRecords>(ctx.model);
+	if (noted.note != nullptr) {
+		noted.note(clip_, project::Shared<project::ClipPlace>{}, noted.context);
 	}
 	return Inverse{};
 }

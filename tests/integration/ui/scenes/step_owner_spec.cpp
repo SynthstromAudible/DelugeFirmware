@@ -12,8 +12,8 @@
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
 #include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/take_edits.h"
-#include "model/edits/take_facts.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "playback/recording_pass.h"
@@ -53,11 +53,20 @@ std::size_t undo_steps() {
 	return steps;
 }
 
-/// Gives @p step a take's start, so no rule takes it for an empty step.
-void fill(Action* step, const Clip& clip) {
-	if (step != nullptr) {
-		(void)step->add_fact(deluge::edits::TakeBegan{deluge::project::ClipId{clip.id()}});
+/// Gives @p step a take record of @p clip, a new mark each time, so no rule takes it for an empty step.
+void fill(Action* step, deluge::project::ClipId clip) {
+	static uint32_t serial = 0;
+	if (step != nullptr && currentSong != nullptr) {
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		deluge::edits::MarkTake mark{{.kind = deluge::project::TakeKind::Overdub, .clip = clip},
+		                             deluge::project::TakeMark{.serial = ++serial}};
+		(void)deluge::edits::apply(ctx, mark, step);
 	}
+}
+
+/// Gives @p step a take record of @p clip.
+void fill(Action* step, const Clip& clip) {
+	fill(step, deluge::project::ClipId{clip.id()});
 }
 
 /// @return Whether @p song's take record of @p clip's take is there.
@@ -261,14 +270,72 @@ describe step_owner("an undo step found by its owner", ${
 		fresh();
 	});
 
+	it("leaves the budget a pass's step the drain closed until the next step opens, its run ended", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		expect(mark_take(*f.song, *f.clip, deluge::playback::current_pass())).to_equal(deluge::Error::NONE);
+		deluge::playback::begin_pass();
+		fill(step_of(deluge::playback::current_pass()), *f.clip);
+		actionLogger.set_budget_for_test(1);
+		deluge::channel::record_take(*f.song);
+		expect(deluge::model::pass_runs_open()).to_equal(std::size_t{0});
+		expect(undo_steps()).to_equal(std::size_t{2}); // as after any drain: the budget drops it at the next opening
+		fresh();
+	});
+
+	it("drops a take's step when its abort leaves only its take record", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		expect(mark_take(*f.song, *f.clip, deluge::playback::current_pass())).to_equal(deluge::Error::NONE);
+		expect(undo_steps()).to_equal(std::size_t{1});
+		actionLogger.drop_step_of_start_only(deluge::project::ClipId{f.clip->id()});
+		expect(undo_steps()).to_equal(std::size_t{0});
+		expect(take_marked(*f.song, *f.clip)).to_be_false(); // the mark it wrote goes with it
+		fresh();
+	});
+
+	it("undoes an older take of a clip after a newer take's step was dropped", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		const RecordingPass first = deluge::playback::current_pass();
+		expect(mark_take(*f.song, *f.clip, first)).to_equal(deluge::Error::NONE);
+		fill(step_of(first), *f.clip); // more than its take: the abort leaves it
+		deluge::playback::begin_pass();
+		expect(mark_take(*f.song, *f.clip, deluge::playback::current_pass())).to_equal(deluge::Error::NONE);
+		expect(undo_steps()).to_equal(std::size_t{2});
+		actionLogger.drop_step_of_start_only(deluge::project::ClipId{f.clip->id()});
+		expect(undo_steps()).to_equal(std::size_t{1});
+		expect(take_marked(*f.song, *f.clip)).to_be_true(); // the older take's mark, back
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(take_marked(*f.song, *f.clip)).to_be_false();
+		fresh();
+	});
+
+	it("keeps next's redo when a pass records behind an undo", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		const RecordingPass first = deluge::playback::current_pass();
+		fill(step_of(first), *f.clip);
+		deluge::playback::begin_pass();
+		fill(step_of(deluge::playback::current_pass()), *f.clip);
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(actionLogger.firstAction[AFTER]).not_().to_be_null();
+		expect(mark_take(*f.song, *f.clip, first)).to_equal(deluge::Error::NONE);
+		expect(actionLogger.firstAction[AFTER]).to_be_null(); // a change recorded ends what there was to redo
+		expect(actionLogger.revert(AFTER, false, false)).to_be_false();
+		expect(undo_steps()).to_equal(std::size_t{2}); // the undo closed its step: the write opens one of its own
+		fresh();
+	});
+
 	it("drops an aborted take's start-only step that is not the newest", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		fresh();
 		Action* const aborted = step_of(deluge::playback::current_pass());
-		fill(aborted, *f.clip);
+		expect(mark_take(*f.song, *f.clip, deluge::playback::current_pass())).to_equal(deluge::Error::NONE);
 		deluge::playback::begin_pass();
 		Action* const later = step_of(deluge::playback::current_pass());
-		expect(later->add_fact(deluge::edits::TakeBegan{deluge::project::ClipId{f.clip->id() + 1}})).to_be_true();
+		fill(later, deluge::project::ClipId{f.clip->id() + 1});
+		expect(later->empty()).to_be_false();
 		actionLogger.drop_step_of_start_only(deluge::project::ClipId{f.clip->id()});
 		expect(undo_steps()).to_equal(std::size_t{1});
 		expect(actionLogger.firstAction[BEFORE]).to_equal(later);

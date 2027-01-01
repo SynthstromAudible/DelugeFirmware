@@ -55,6 +55,7 @@
 #include "model/edits/paste_note_row.h"
 #include "model/edits/record_expression_value.h"
 #include "model/edits/record_note.h"
+#include "model/edits/record_pairs.h"
 #include "model/edits/remove_note.h"
 #include "model/edits/repeat_note_edit.h"
 #include "model/edits/resize_audio_clip.h"
@@ -70,7 +71,7 @@
 #include "model/edits/shift_clip.h"
 #include "model/edits/shift_note_row.h"
 #include "model/edits/square.h"
-#include "model/edits/take_facts.h"
+#include "model/edits/take_edits.h"
 #include "model/edits/track_edits.h"
 #include "model/edits/write_recorder.h"
 #include "model/fx/chain_params.h"
@@ -3933,11 +3934,13 @@ void passAbortTarget(Song* song) {
 	actionLogger.deleteAllLogs();
 	const auto start_step = [](Clip& clip) {
 		deluge::playback::begin_pass(); // each start its own pass
-		Action* step = actionLogger.step_for(ActionType::RECORD, StepOwner{deluge::playback::current_pass()});
-		if (step != nullptr) {
-			(void)step->add_fact(deluge::edits::TakeBegan{deluge::project::ClipId{clip.id()}});
-		}
-		return step;
+		const deluge::playback::RecordingPass pass = deluge::playback::current_pass();
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		deluge::edits::MarkTake began{
+		    {.kind = deluge::project::TakeKind::Take, .clip = deluge::project::ClipId{clip.id()}},
+		    deluge::project::TakeMark{.serial = std::to_underlying(pass)}};
+		(void)deluge::edits::apply_in_pass(ctx, began, pass);
+		return actionLogger.open_step_of(StepOwner{pass});
 	};
 	const Action* aborted_step = start_step(*aborted);
 	const Action* later_step = start_step(*later_clip);
@@ -6470,26 +6473,10 @@ void recordingStartTarget(Song* song) {
 		}
 		return found;
 	};
-	// Whether the newest step holds @p fact's kind for its clip
-	const auto began = [](const deluge::edits::TakeFact& fact) {
+	// Whether the newest step holds the take record @p key
+	const auto began = [](const deluge::project::TakeKey& key) {
 		const Action* step = actionLogger.firstAction[BEFORE];
-		if (step == nullptr) {
-			return false;
-		}
-		return std::ranges::any_of(step->facts(), [&](const deluge::edits::TakeFact& held) {
-			if (held.index() != fact.index()) {
-				return false;
-			}
-			const auto clip_of = [](const auto& f) -> std::optional<deluge::project::ClipId> {
-				if constexpr (requires { f.clip; }) {
-					return f.clip;
-				}
-				else {
-					return std::nullopt;
-				}
-			};
-			return std::visit(clip_of, held) == std::visit(clip_of, fact);
-		});
+		return step != nullptr && deluge::edits::take_pair_of(*step, key) != nullptr;
 	};
 	const auto stop = [] {
 		if (playbackHandler.playbackState) {
@@ -6521,10 +6508,11 @@ void recordingStartTarget(Song* song) {
 			return;
 		}
 		const std::vector<int> found = kinds();
-		// Other clips that began recording at the same start share the step: the overdub's start is a fact on it,
-		// and its existence the oldest record
-		const bool overdubStep = std::ranges::contains(found, static_cast<int>(Consequence::CONSEQUENCE_EDIT))
-		                         && began(deluge::edits::OverdubBegan{deluge::project::ClipId{id}});
+		// Other clips that began recording at the same start share the step: the overdub's start and its listing are
+		// its pass's records
+		const bool overdubStep =
+		    std::ranges::contains(found, static_cast<int>(Consequence::CONSEQUENCE_EDIT))
+		    && began({.kind = deluge::project::TakeKind::Overdub, .clip = deluge::project::ClipId{id}});
 		check(overdubStep, "recording-start: the overdub's step holds its start and its existence, by id");
 		if (!overdubStep) {
 			std::fprintf(io.err, "recording-start: the overdub's step:");
@@ -6563,7 +6551,8 @@ void recordingStartTarget(Song* song) {
 		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		if (empty->getCurrentlyRecordingLinearly()) {
 			const std::vector<int> found = kinds();
-			const bool clipStep = began(deluge::edits::TakeBegan{deluge::project::ClipId{empty->id()}});
+			const bool clipStep =
+			    began({.kind = deluge::project::TakeKind::Take, .clip = deluge::project::ClipId{empty->id()}});
 			check(clipStep, "recording-start: the clip's step holds its begin, by id");
 			if (!clipStep) {
 				std::fprintf(io.err, "recording-start: the clip's step:");

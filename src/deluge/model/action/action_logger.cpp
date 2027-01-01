@@ -53,9 +53,11 @@
 #include "playback/playhead_checks.h"
 #include "playback/recording_pass.h"
 #include "processing/engines/audio_engine.h"
+#include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
 #include "util/notify.h"
 import std.compat;
+import deluge.project.takes;
 
 using namespace deluge::log::literals;
 using deluge::model::model_log;
@@ -837,7 +839,13 @@ void ActionLogger::drop_step_of_start_only(deluge::project::ClipId clip) {
 	for (Action** link = &firstAction[BEFORE]; *link != nullptr; link = &(*link)->nextAction) {
 		Action* const step = *link;
 		if (step->type == ActionType::RECORD) {
-			if (step->sole_take_began() == clip) {
+			if (const auto* const take = deluge::edits::sole_take_of(*step, clip); take != nullptr) {
+				// The store holds the mark the step wrote: what it replaced goes back unfollowed (the take is aborted
+				// already), so an older step's pair of the clip still finds the version it left
+				if (currentSong != nullptr) {
+					const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Undo};
+					currentSong->project.takes.restore(take->key, take->before, {});
+				}
 				delete_step(link);
 				return;
 			}

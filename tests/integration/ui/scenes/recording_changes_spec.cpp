@@ -2,11 +2,13 @@
 // the take's RECORD step where no gesture holds one, as exact inverses; a note that waits for its row is made then.
 
 #include "app/hosts.h"
+#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/action/step_owner.h"
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
 #include "model/channel/take_repeats.h"
@@ -22,7 +24,7 @@
 #include "model/edits/record_note.h"
 #include "model/edits/record_pairs.h"
 #include "model/edits/reversible_edit.h"
-#include "model/edits/take_facts.h"
+#include "model/edits/take_edits.h"
 #include "model/edits/take_writes.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/melodic_instrument.h"
@@ -85,8 +87,12 @@
 using namespace deluge::ui::scenes;
 using deluge::channel::RecordingChange;
 using Kind = deluge::channel::RecordingChange::Kind;
+using deluge::playback::RecordingPass;
 using deluge::project::ClipId;
 using deluge::project::NoteRowAddress;
+using deluge::project::TakeKey;
+using deluge::project::TakeKind;
+using deluge::project::TakeMark;
 
 namespace {
 
@@ -1161,7 +1167,51 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		    .to_equal(std::to_underlying(deluge::playback::current_pass()));
 		const Action* older = newest != nullptr ? newest->nextAction : nullptr;
 		expect(older).not_().to_be_null();
-		expect(older != nullptr ? older->sole_take_began() : std::nullopt).to_equal(std::optional{id_of(*f.clip)});
+		if (older != nullptr) {
+			expect(deluge::edits::sole_take_of(*older, id_of(*f.clip))).not_().to_be_null();
+		}
+		fresh(*f.song);
+	});
+
+	it("records an overdub's start and clip into its pass's step, behind a newer step", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh(*f.song);
+		const auto record_note = [&](int32_t pos) { return spec::record_live_note(*f.song, *f.clip, 60, pos); };
+		const RecordingPass first = deluge::playback::current_pass();
+		Action* const first_step = actionLogger.step_for(ActionType::RECORD, StepOwner{first});
+		expect(record_note(24)).not_().to_equal(0); // the pass recorded something before the drain
+		deluge::channel::record_recording_changes(*f.song);
+		deluge::channel::note_recording_start(*f.clip, deluge::channel::RecordingStart::OVERDUB);
+		deluge::playback::begin_pass();
+		expect(record_note(36)).not_().to_equal(0); // the next pass's
+		deluge::channel::record_take(*f.song);
+		const Action* const newest = actionLogger.firstAction[BEFORE];
+		expect(newest).not_().to_equal(static_cast<const Action*>(first_step));
+		expect(newest != nullptr ? newest->nextAction : nullptr).to_equal(static_cast<const Action*>(first_step));
+		if (first_step != nullptr) {
+			expect(deluge::edits::take_pair_of(*first_step, TakeKey{.kind = TakeKind::Overdub, .clip = id_of(*f.clip)}))
+			    .not_()
+			    .to_be_null();
+		}
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(f.song->project.clip_places.holds(id_of(*f.clip))).to_be_false(); // the overdub's listing went back
+		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
+		expect(f.song->project.clip_places.holds(id_of(*f.clip))).to_be_true();
+		fresh(*f.song);
+	});
+
+	it("holds no take fact in a pass's step", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh(*f.song);
+		deluge::channel::note_recording_start(*f.clip, deluge::channel::RecordingStart::CLIP);
+		deluge::channel::record_take(*f.song);
+		const Action* const step = actionLogger.firstAction[BEFORE];
+		expect(step).not_().to_be_null();
+		if (step != nullptr) {
+			expect(step->holds_facts()).to_be_false();
+			expect(deluge::edits::sole_take_of(*step, id_of(*f.clip))).not_().to_be_null();
+		}
 		fresh(*f.song);
 	});
 
@@ -1244,8 +1294,9 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 	it("drops a step holding only an aborted take's start", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		fresh(*f.song);
-		Action* step = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::NOT_ALLOWED);
-		expect(step->add_fact(deluge::edits::TakeBegan{id_of(*f.clip)})).to_be_true();
+		deluge::channel::note_recording_start(*f.clip, deluge::channel::RecordingStart::CLIP);
+		deluge::channel::record_take(*f.song);
+		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
 		deluge::channel::note_recording_change({.kind = Kind::TAKE_ABORTED, .clip = id_of(*f.clip)});
 		deluge::channel::record_recording_changes(*f.song);
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
@@ -1300,9 +1351,13 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		deluge::channel::record_recording_changes(*f.song);
 		Action* const step = actionLogger.firstAction[BEFORE];
 		expect(step).not_().to_be_null();
-		// The take's start, oldest in its step, as the drain records it
-		if (step != nullptr) {
-			expect(step->add_fact_oldest(deluge::edits::TakeBegan{id_of(*f.clip)})).to_be_true();
+		// The take's start in its step, as the drain records it
+		if (step != nullptr && step->owner) {
+			deluge::edits::Context ctx{*f.song, f.song->project};
+			const RecordingPass pass = std::get<RecordingPass>(*step->owner);
+			deluge::edits::MarkTake began{{.kind = TakeKind::Take, .clip = id_of(*f.clip)},
+			                              TakeMark{.serial = std::to_underlying(pass)}};
+			expect(deluge::edits::apply_in_pass(ctx, began, pass)).to_equal(deluge::Error::NONE);
 		}
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		expect(std::pair{f.song->isClipActive(f.clip), f.clip->sampleHolder.audioFile})

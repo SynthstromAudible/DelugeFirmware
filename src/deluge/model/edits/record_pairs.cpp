@@ -813,6 +813,49 @@ void for_each_row_pair(
 	}
 }
 
+const project::PairsOf<project::TakeRecords>::value_type* take_pair_of(const Action& step,
+                                                                       const project::TakeKey& key) {
+	for (const Consequence* c = step.firstConsequence; c != nullptr; c = c->next) {
+		if (c->type != Consequence::CONSEQUENCE_EDIT) {
+			continue;
+		}
+		const ReversibleEdit* inverse = static_cast<const ConsequenceEdit*>(c)->inverse();
+		if (inverse == nullptr || inverse->merge_key() != MergeKey::RECORD_PAIRS) {
+			continue;
+		}
+		const project::PairsOf<project::TakeRecords>& takes =
+		    static_cast<const RecordPairs*>(inverse)->pairs().of<project::TakeRecords>();
+		if (const auto it = std::ranges::find(takes, key, [](const auto& pair) { return pair.key; });
+		    it != takes.end()) {
+			return &*it;
+		}
+	}
+	return nullptr;
+}
+
+const project::PairsOf<project::TakeRecords>::value_type* sole_take_of(const Action& step, project::ClipId clip) {
+	const Consequence* const only = step.firstConsequence;
+	if (only == nullptr || only->next != nullptr || only->type != Consequence::CONSEQUENCE_EDIT) {
+		return nullptr;
+	}
+	const ReversibleEdit* inverse = static_cast<const ConsequenceEdit*>(only)->inverse();
+	if (inverse == nullptr || inverse->merge_key() != MergeKey::RECORD_PAIRS) {
+		return nullptr;
+	}
+	const project::CapturedVersions& pairs = static_cast<const RecordPairs*>(inverse)->pairs();
+	const project::PairsOf<project::TakeRecords>& takes = pairs.of<project::TakeRecords>();
+	if (takes.size() != 1 || takes.front().key != project::TakeKey{.kind = project::TakeKind::Take, .clip = clip}) {
+		return nullptr;
+	}
+	bool alone = true;
+	project::for_each_store(project::CapturedStores{}, [&]<class S>(S /*store*/) {
+		if constexpr (!std::is_same_v<S, project::TakeRecords>) {
+			alone = alone && pairs.of<S>().empty();
+		}
+	});
+	return alone ? &takes.front() : nullptr;
+}
+
 void drop_pairs_of_clips(Action& step, std::span<const project::ClipId> clips) {
 	for (Consequence* c = step.firstConsequence; c != nullptr; c = c->next) {
 		if (c->type != Consequence::CONSEQUENCE_EDIT) {

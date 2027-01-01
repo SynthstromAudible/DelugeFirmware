@@ -129,7 +129,11 @@ commands::RunState LoggerSteps::begin_run(bool records_behind) {
 
 void LoggerSteps::end_run(commands::RunState& run) noexcept {
 	if (run.records_behind) {
-		actionLogger.close_pass(pass_of(run));
+		// A pass the drain closed already (close_passes_before) has nothing left to close: the budget drops its step
+		// at the next opening, as after any drain
+		if (actionLogger.open_step_of(StepOwner{pass_of(run)}) != nullptr) {
+			actionLogger.close_pass(pass_of(run));
+		}
 		return;
 	}
 	if (run.step != commands::kNoStep) {

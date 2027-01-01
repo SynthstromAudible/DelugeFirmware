@@ -16,6 +16,7 @@
  */
 
 #include "playback/playback_handler.h"
+#include "base/error.h"
 #include "base/function_ref.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/message.h"
@@ -49,7 +50,7 @@
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_song_settings.h"
 #include "model/edits/setting_edit.h"
-#include "model/edits/take_facts.h"
+#include "model/edits/take_edits.h"
 #include "model/edits/write_recorder.h"
 #include "model/instrument/kit.h"
 #include "model/mod_controllable/delay_type.h"
@@ -116,6 +117,7 @@ import deluge.dsp.core;
 import deluge.base.contract;
 import deluge.base.text.number_format;
 import deluge.host.midi.control;
+import deluge.project.takes;
 
 using namespace deluge::site::literals;
 
@@ -2831,8 +2833,14 @@ void PlaybackHandler::finishTempolessRecording(bool shouldStartPlaybackAgain, in
 
 		// And remember that this tempoless-record Action included beginning playback, so undoing / redoing it later
 		// will stop and start playback respectively
-		if (action != nullptr && !action->add_fact(deluge::edits::PlaybackBegan{})) {
-			actionLogger.note_record_failed();
+		if (action != nullptr) {
+			deluge::edits::Context ctx{*currentSong, currentSong->project};
+			deluge::edits::MarkTake began{
+			    {.kind = deluge::project::TakeKind::Playback},
+			    deluge::project::TakeMark{.serial = std::to_underlying(deluge::playback::current_pass())}};
+			if (deluge::edits::apply_in_pass(ctx, began, deluge::playback::current_pass()) != deluge::Error::NONE) {
+				actionLogger.note_record_failed();
+			}
 		}
 
 		// 0 for the latency: another tempoless record is not about to begin, as one just finished

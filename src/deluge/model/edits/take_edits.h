@@ -21,6 +21,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "playback/recording_pass.h"
+#include "project/topology/ids.h"
 
 import std.compat;
 import deluge.project.takes;
@@ -43,6 +44,23 @@ public:
 private:
 	project::TakeKey key_;
 	std::optional<project::TakeMark> mark_;
+};
+
+/// @brief Claims a made clip's listing as the step's own: its place pair, with no place before. A clip a recording
+///        made is listed where no record writes it (its hand-in, behind the runtime); the pass that made it claims
+///        the listing. Undone, the clip leaves its list, kept while the record names it; redone, it is listed where it
+///        was.
+class ClaimListing final : public ReversibleEdit {
+public:
+	explicit ClaimListing(project::ClipId clip) : clip_{clip} {}
+
+	/// @return No inverse: its undo is the place's pair; Error::BUG when no place of the clip is there to claim.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	project::ClipId clip_;
 };
 
 /// @brief [interaction] Applies @p edit, versioned, into recording pass @p pass's step through the pass's run

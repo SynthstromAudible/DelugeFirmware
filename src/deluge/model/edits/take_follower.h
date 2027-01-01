@@ -60,6 +60,8 @@ public:
 
 /// @brief Installs @p actions as what every song's take records put back do; null installs none.
 void set_take_actions(TakeActions* actions) noexcept;
+/// @return The installed take actions, or null.
+[[nodiscard]] TakeActions* take_actions() noexcept;
 
 /// @brief [interaction] The follower of one song's take records. A restore's pairs are followed once every other
 ///        record of its step is back (the store is the feed's last): an undo hands each launch back, then stops

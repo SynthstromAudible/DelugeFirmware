@@ -39,6 +39,10 @@ void set_take_actions(TakeActions* actions) noexcept {
 	g_actions = actions;
 }
 
+TakeActions* take_actions() noexcept {
+	return g_actions;
+}
+
 void TakeFollower::follow_on(::Song& song, project::ChangeFeed& feed) {
 	song_ = &song;
 	feed.follow<project::TakeRecords>(*this);
