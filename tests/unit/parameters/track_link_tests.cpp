@@ -198,7 +198,7 @@ public:
 	InstrumentClip& b = addClip(output);
 	InstrumentClip& c = addClip(output);
 
-	LinkedWorld() { output.trackLink = true; }
+	LinkedWorld() { output.setTrackLink(true); }
 
 	void makeActive(Clip* clip) { ::makeActive(song, output, clip); }
 	// Whether the sound has recalculated its patching to the route's destination, which marks the destination's
@@ -327,7 +327,7 @@ TEST(TrackLinkTests, LinkedEditCreatesTheRouteInEveryClip) {
 // with every slot used, the edit shows too many patch cables and creates nothing.
 TEST(TrackLinkTests, AnEditCreatingARouteInAFullClipShowsTooManyPatchCables) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.fill(world.a);
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
 	firmware_host::shownError() = Error::NONE;
@@ -366,7 +366,7 @@ TEST(TrackLinkTests, AControlOfAMissingRouteLeavesItToTheLinkedEdit) {
 	CHECK(Output::linkedEditCreatesRoute(world.stack(memory, world.b, kRoute), false));
 	// A region edit stays in its clip, and without Track Link the clip's own route is edited.
 	CHECK_FALSE(Output::linkedEditCreatesRoute(world.stack(memory, world.b, kRoute), true));
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	CHECK_FALSE(Output::linkedEditCreatesRoute(world.stack(memory, world.b, kRoute), false));
 }
 
@@ -949,7 +949,7 @@ TEST(TrackLinkTests, ALinkedMidiEditWithoutMemoryKeepsTheRedoHistory) {
 	Song& song = firmware.song;
 	MIDIInstrument& owner = firmware.addMidi();
 	MIDIInstrument& output = owner;
-	output.trackLink = true;
+	output.setTrackLink(true);
 	InstrumentClip& a = firmware.addClip(output);
 	InstrumentClip& b = firmware.addClip(output);
 	CHECK(a.paramManager.getMIDIParamCollection()->params.getOrCreateParamFromCC(1) != nullptr);
@@ -974,7 +974,7 @@ TEST(TrackLinkTests, ALinkedMidiEditWithoutMemoryKeepsTheRedoHistory) {
 // which left the route with no effect, so it was deleted.
 TEST(TrackLinkTests, AFullLoopEditOfAnAutomatedRouteAutomatesItAndLeavesOtherRoutes) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.a.loopLength = 12;
 	const int32_t velocity = routeId(PatchSource::VELOCITY, params::LOCAL_LPF_FREQ);
 	world.addRoute(world.a, kRoute, 0);
@@ -1045,7 +1045,7 @@ TEST(TrackLinkTests, ARouteAClipCreatesFollowsTheBaselineOnlyWithTrackLink) {
 	CHECK(world.setLinked(kRoute, kStrength) == Error::NONE);
 	world.deleteRoute(world.b, kRoute);
 	world.deleteRoute(world.c, kRoute);
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
 	CHECK(LinkedWorld::cables(world.b.paramManager)
 	          .getAutoParamFromId(world.stack(memory, world.b, kRoute), true)
@@ -1053,7 +1053,7 @@ TEST(TrackLinkTests, ARouteAClipCreatesFollowsTheBaselineOnlyWithTrackLink) {
 	      != nullptr);
 	CHECK_EQUAL(0, LinkedWorld::cables(world.b.paramManager).getClipValueStorage(kRoute)->getValue());
 
-	world.output.trackLink = true;
+	world.output.setTrackLink(true);
 	CHECK(LinkedWorld::cables(world.c.paramManager)
 	          .getAutoParamFromId(world.stack(memory, world.c, kRoute), true)
 	          ->autoParam
@@ -1249,7 +1249,7 @@ TEST(TrackLinkTests, RedoingAResetRecreatesARouteAtItsBaseline) {
 	CHECK(world.setLinked(kRoute, kStrength) == Error::NONE);
 	world.deleteRoute(world.b, kRoute);
 	LinkedWorld::forgetUndo();
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 
 	actionLogger.closeAction(ActionType::MISC);
 	Action* action =
@@ -1370,7 +1370,7 @@ TEST(TrackLinkTests, UndoingALinkedEditAfterAFailedBindRestoresTheClipValue) {
 	Song& song = firmware.song;
 	SoundInstrument& owner = firmware.addSynth();
 	SoundInstrument& output = owner;
-	output.trackLink = true;
+	output.setTrackLink(true);
 	auto& clip = firmware.addLooseClip();
 	clip.output = &output;
 	CHECK(clip.paramManager.setupWithPatching() == Error::NONE);
@@ -1448,7 +1448,7 @@ TEST(TrackLinkTests, UndoingAResetWithoutMemoryRemovesTheRouteOrFails) {
 		CHECK(world.setLinked(kRoute, kStrength) == Error::NONE);
 		world.deleteRoute(world.b, kRoute);
 		LinkedWorld::forgetUndo();
-		world.output.trackLink = false;
+		world.output.setTrackLink(false);
 		Action* action =
 		    actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED, ActionOrigin::RESET_PARAM_VALUES);
 		if (action == nullptr) {
@@ -1476,7 +1476,7 @@ TEST(TrackLinkTests, UndoingAResetWithoutMemoryRemovesTheRouteOrFails) {
 TEST(TrackLinkTests, UndoingAResetWithoutMemoryRestoresADeletedRouteOrFails) {
 	for (size_t attempts = 0; attempts < 40; ++attempts) {
 		LinkedWorld world;
-		world.output.trackLink = false;
+		world.output.setTrackLink(false);
 		world.addRoute(world.b, kRoute, kStrength);
 		LinkedWorld::forgetUndo();
 		Action* action =
@@ -1511,7 +1511,7 @@ TEST(TrackLinkTests, UndoingAResetWithoutASlotForADeletedRouteIsRefused) {
 	for (int32_t i = 0; i < kMaxNumPatchCables - 1; ++i) {
 		CHECK(world.setLinked(otherRoute(i), kStrength) == Error::NONE);
 	}
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.addRoute(world.a, kRoute, kStrength);
 	const int32_t lost = routeId(PatchSource::LFO_GLOBAL_1, params::LOCAL_LPF_RESONANCE);
 	world.addRoute(world.b, lost, kStrength);
@@ -1573,7 +1573,7 @@ TEST(TrackLinkTests, UndoingAResetWhichExchangedRoutesInAFullClip) {
 		CHECK(world.setLinked(otherRoute(i), kStrength) == Error::NONE);
 	}
 	CHECK(world.setLinked(kRoute, kStrength) == Error::NONE);
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.deleteRoute(world.b, kRoute);
 	const int32_t own = routeId(PatchSource::LFO_GLOBAL_1, params::LOCAL_LPF_RESONANCE);
 	world.addRoute(world.b, own, kStrength);
@@ -1598,7 +1598,7 @@ TEST(TrackLinkTests, UndoingAResetWhichExchangedRoutesInAFullClip) {
 TEST(TrackLinkTests, RedoingAResetWithoutMemoryDeletesTheRouteOrFails) {
 	for (size_t attempts = 0; attempts < 40; ++attempts) {
 		LinkedWorld world;
-		world.output.trackLink = false;
+		world.output.setTrackLink(false);
 		world.addRoute(world.b, kRoute, kStrength);
 		LinkedWorld::forgetUndo();
 		resetClip(world, world.b);
@@ -1624,7 +1624,7 @@ TEST(TrackLinkTests, RedoingAResetWithoutASlotForTheRouteIsRefused) {
 		CHECK(world.setLinked(otherRoute(i), kStrength) == Error::NONE);
 	}
 	CHECK(world.setLinked(kRoute, kStrength) == Error::NONE);
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.deleteRoute(world.b, kRoute);
 	world.deleteRoute(world.a, kRoute);
 	const int32_t own = routeId(PatchSource::LFO_GLOBAL_1, params::LOCAL_LPF_RESONANCE);
@@ -1675,7 +1675,7 @@ TEST(TrackLinkTests, TemplateRoutesMustAllFitInEveryLinkedClip) {
 		PatchingReservation reservation;
 		CHECK(Output::linkedRoutesFit(stack, ids, emptied, reservation) == Error::TOO_MANY_PATCH_CABLES);
 	}
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	PatchingReservation reservation;
 	CHECK(Output::linkedRoutesFit(stack, ids, emptied, reservation) == Error::NONE);
 }
@@ -1843,7 +1843,7 @@ int32_t strengthPosition(LinkedWorld& world, int32_t strength) {
 // the route stays. It set the clip value to zero, which left the route with no effect, so it was deleted.
 TEST(TrackLinkTests, WritingZeroOverTheWholeLoopAutomatesTheRoute) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.a.loopLength = 12;
 	const int32_t velocity = routeId(PatchSource::VELOCITY, params::LOCAL_LPF_FREQ);
 	world.addRoute(world.a, kRoute, kStrength);
@@ -1868,7 +1868,7 @@ TEST(TrackLinkTests, WritingZeroOverTheWholeLoopAutomatesTheRoute) {
 // place before the deletion is notified, so a route left without effect can't move another cable under it.
 TEST(TrackLinkTests, RecordingIntoAShortLoopLeavesOtherRoutes) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.a.loopLength = 3;
 	world.a.armedForRecording = true;
 	const int32_t velocity = routeId(PatchSource::VELOCITY, params::LOCAL_LPF_FREQ);
@@ -1899,7 +1899,7 @@ TEST(TrackLinkTests, RecordingIntoAShortLoopLeavesOtherRoutes) {
 // through copy and paste into a clip with the same clip value.
 TEST(TrackLinkTests, PastingACurvePastTheRangeKeepsItsShape) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	// The synth's volume, which a new synth starts at zero (Sound::initParams()).
 	constexpr int32_t p = params::LOCAL_VOLUME;
 	constexpr int32_t high = INT32_MAX - (1 << 28);
@@ -2017,7 +2017,7 @@ TEST(TrackLinkTests, LoadingSynthBaselinesWithoutMemoryFails) {
 // succeeds even with no memory left.
 TEST(TrackLinkTests, DeletingCablesWithReservedPatchingCantFail) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.fill(world.a);
 	PatchCableSet& cables = LinkedWorld::cables(world.a.paramManager);
 	auto stack = [&](std::array<char, MODEL_STACK_MAX_SIZE>& memory) {
@@ -2046,7 +2046,7 @@ TEST(TrackLinkTests, DeletingCablesWithReservedPatchingCantFail) {
 // clip value which had taken them past the parameter's range brings them back as they were.
 TEST(TrackLinkTests, HoldingARegionKeepsItsValuePastTheRange) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	// The synth's volume, which a new synth starts at zero (Sound::initParams()).
 	constexpr int32_t p = params::LOCAL_VOLUME;
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
@@ -2069,7 +2069,7 @@ TEST(TrackLinkTests, HoldingARegionKeepsItsValuePastTheRange) {
 // matching the stored step when the clip value comes back down.
 TEST(TrackLinkTests, HoldingARegionKeepsTheLiveValuePastTheRange) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	// The synth's volume, which a new synth starts at zero (Sound::initParams()).
 	constexpr int32_t p = params::LOCAL_VOLUME;
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
@@ -2098,7 +2098,7 @@ TEST(TrackLinkTests, HoldingARegionKeepsTheLiveValuePastTheRange) {
 TEST(TrackLinkTests, ARegionWriteRampsOnlyWhenAsked) {
 	for (bool asked : {false, true}) {
 		LinkedWorld world;
-		world.output.trackLink = false;
+		world.output.setTrackLink(false);
 		constexpr int32_t p = params::LOCAL_OSC_A_VOLUME;
 		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
 		auto* lane = patchedLane(memory, world, world.a, p);
@@ -2126,7 +2126,7 @@ TEST(TrackLinkTests, ARegionWriteRampsOnlyWhenAsked) {
 // rather than the clip value from before the curve taking over.
 TEST(TrackLinkTests, TrimmingACurveToOneNodeKeepsItsValue) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	// The synth's volume, which a new synth starts at zero (Sound::initParams()).
 	constexpr int32_t p = params::LOCAL_VOLUME;
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
@@ -2156,7 +2156,7 @@ TEST(TrackLinkTests, TrimmingACurveToOneNodeKeepsItsValue) {
 // exceeds.
 TEST(TrackLinkTests, ARoutesKnobShowsTheStrengthPlayed) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.addRoute(world.a, kRoute, kStrength);
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
 	auto* lane = routeLane(memory, world, world.a, kRoute);
@@ -2173,7 +2173,7 @@ TEST(TrackLinkTests, ARoutesKnobShowsTheStrengthPlayed) {
 // routes controlling its depth keep their curves when the song loads.
 TEST(TrackLinkTests, ARouteClearedDuringASongSaveKeepsItsDepthRoutes) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.addRoute(world.a, kRoute, kStrength);
 	ParamDescriptor depth_destination;
 	depth_destination.setToHaveParamAndSource(params::LOCAL_LPF_FREQ, PatchSource::LFO_GLOBAL_2);
@@ -2241,7 +2241,7 @@ TEST(TrackLinkTests, DuplicatingAClipKeepsTheDepthCurveOfAClearedRoute) {
 // saved: written from what was taken before, it would load without its curve.
 TEST(TrackLinkTests, ADepthRouteDeletedDuringASongSaveIsntSaved) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.addRoute(world.a, kRoute, kStrength);
 	ParamDescriptor depth_destination;
 	depth_destination.setToHaveParamAndSource(params::LOCAL_LPF_FREQ, PatchSource::LFO_GLOBAL_2);
@@ -2347,7 +2347,7 @@ TEST(TrackLinkTests, RestoringARouteDuringPlaybackPlaysItsDepthAutomation) {
 // curve pasted back onto itself plays as it did.
 TEST(TrackLinkTests, PastingOverEveryNodeKeepsTheCurrentValue) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	constexpr int32_t p = params::LOCAL_OSC_A_VOLUME;
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
 	auto* lane = patchedLane(memory, world, world.a, p);
@@ -2660,9 +2660,9 @@ TEST(TrackLinkTests, ALinkedClearWithoutMemoryDeletesTheRouteEverywhereOrNowhere
 // gives it a baseline slot and binds it there, so it moves with the edit, keeping its local offset.
 TEST(TrackLinkTests, TheFirstLinkedEditMovesARouteAClipCreatedOnItsOwn) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.addRoute(world.a, kRoute, kStrength);
-	world.output.trackLink = true;
+	world.output.setTrackLink(true);
 	CHECK(world.setLinked(kRoute, 2 * kStrength) == Error::NONE);
 	CHECK_EQUAL(2 * kStrength, world.linkedValue(kRoute));
 	CHECK_EQUAL(2 * kStrength, LinkedWorld::cables(world.b.paramManager).getClipValueStorage(kRoute)->getValue());
@@ -2927,7 +2927,7 @@ TEST(TrackLinkTests, ResetRecreatesARouteWithThePolarityThePresetSaved) {
 	CHECK(LinkedWorld::hasRoute(world.b.paramManager, kRoute));
 	LinkedWorld::setPolarity(world.a.paramManager, kRoute, saved_polarity);
 	save();
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.deleteRoute(world.b, kRoute);
 	CHECK(resetClip(world, world.b) != nullptr);
 	CHECK_EQUAL(kStrength, LinkedWorld::cables(world.b.paramManager).getClipValueStorage(kRoute)->getValue());
@@ -2941,7 +2941,7 @@ TEST(TrackLinkTests, RedoLeavesARouteAFailedResetNeverCreated) {
 	CHECK(world.setLinked(kRoute, kStrength) == Error::NONE);
 	world.deleteRoute(world.b, kRoute);
 	LinkedWorld::forgetUndo();
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	auto* action =
 	    actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED, ActionOrigin::RESET_PARAM_VALUES);
 	CHECK(action != nullptr);
@@ -2967,7 +2967,7 @@ TEST(TrackLinkTests, RedoLeavesARouteAFailedResetNeverCreated) {
 // deleted, after the default changed.
 TEST(TrackLinkTests, ResetUndoRestoresADeletedRoutesPolarityAfterTheDefaultChanges) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.addRoute(world.b, kRoute, kStrength);
 	const Polarity initial = FlashStorage::defaultPatchCablePolarity;
 	CHECK(LinkedWorld::polarity(world.b.paramManager, kRoute) == initial);
@@ -2989,7 +2989,7 @@ TEST(TrackLinkTests, SampleTemplateFitCountsTheRoutesALateBindCaptures) {
 	LinkedWorld world;
 	SoundInstrument& owner = world.addSynth();
 	SoundInstrument& output = owner;
-	output.trackLink = true;
+	output.setTrackLink(true);
 	world.fill(world.a);
 	world.a.output = &output;
 	auto& manager = world.a.paramManager;
@@ -3016,7 +3016,7 @@ TEST(TrackLinkTests, ResetRedoRecreatesARouteWithThePolarityTheResetGaveIt) {
 	LinkedWorld world;
 	const Polarity initial = FlashStorage::defaultPatchCablePolarity;
 	CHECK(world.setLinked(kRoute, kStrength) == Error::NONE);
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.deleteRoute(world.b, kRoute);
 	LinkedWorld::forgetUndo();
 	CHECK(resetClip(world, world.b) != nullptr);
@@ -3119,7 +3119,7 @@ TEST(TrackLinkTests, AnAutomatedArrangementRepeatTakesTheValueAnUnautomatedSourc
 // nothing changed rather than zeroing a route it then can't delete, which would keep its slot playing nothing.
 TEST(TrackLinkTests, ResetWithoutMemoryToRemoveARouteChangesNothing) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.addRoute(world.b, kRoute, kStrength);
 	auto* action =
 	    actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED, ActionOrigin::RESET_PARAM_VALUES);
@@ -3149,7 +3149,7 @@ TEST(TrackLinkTests, ATemplateAddingNoRoutesBindsTheBaselinesItsEditsNeed) {
 	LinkedWorld world;
 	SoundInstrument& owner = world.addSynth();
 	SoundInstrument& output = owner;
-	output.trackLink = true;
+	output.setTrackLink(true);
 	world.a.output = &output;
 	auto& manager = world.a.paramManager;
 	parameter_test::failAllocationAfter(0);
@@ -3183,7 +3183,7 @@ TEST(TrackLinkTests, ResetRecreatesALinkedMenuRouteWithTheMenusPolarity) {
 	for (auto* clip : world.clips()) {
 		CHECK(LinkedWorld::polarity(clip->paramManager, kRoute) == selected);
 	}
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.deleteRoute(world.b, kRoute);
 	CHECK(resetClip(world, world.b) != nullptr);
 	CHECK(LinkedWorld::polarity(world.b.paramManager, kRoute) == selected);
@@ -3214,7 +3214,7 @@ TEST(TrackLinkTests, ALinkedEditRecreatesARouteWithItsBaselinesPolarity) {
 // its snapshot alone would delete it again, as a route without automation, offset or baseline. Redo deletes it again.
 TEST(TrackLinkTests, ResetUndoRestoresAZeroStrengthRouteItDeleted) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.addRoute(world.b, kRoute, 0);
 	const Polarity kept = PatchCable::getDefaultPolarity(PatchSource::LFO_GLOBAL_2) == Polarity::BIPOLAR
 	                          ? Polarity::UNIPOLAR
@@ -3248,7 +3248,7 @@ TEST(TrackLinkTests, AResetWhichFailsBeforeChangingAnythingKeepsTheRedoHistory) 
 	    == Error::NONE);
 	LinkedWorld::undo();
 	CHECK(actionLogger.firstAction[AFTER] != nullptr);
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	actionLogger.closeAction(ActionType::MISC);
 	auto* action =
 	    actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED, ActionOrigin::RESET_PARAM_VALUES);
@@ -3277,7 +3277,7 @@ TEST(TrackLinkTests, ASongKeepsThePolarityOfEachRoutesBaseline) {
 	std::string json;
 	{
 		LinkedWorld before;
-		before.output.trackLink = false;
+		before.output.setTrackLink(false);
 		before.addRoute(before.a, kRoute, kStrength);
 		LinkedWorld::setPolarity(before.a.paramManager, kRoute, saved_polarity);
 		{
@@ -3294,7 +3294,7 @@ TEST(TrackLinkTests, ASongKeepsThePolarityOfEachRoutesBaseline) {
 		json = "{" + writer.bytes + "}";
 	}
 	LinkedWorld after;
-	after.output.trackLink = false;
+	after.output.setTrackLink(false);
 	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
 	JsonDeserializer reader(reinterpret_cast<uint8_t*>(json.data()), json.size());
 	CHECK(reader.match('{'));
@@ -3324,7 +3324,7 @@ bool newestActionSnapshotsAParameter() {
 // under the same curve.
 TEST(TrackLinkTests, AResetRecordsAnAutomatedParametersClipValueAlone) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.addRoute(world.b, kRoute, kStrength);
 	auto& cables = LinkedWorld::cables(world.b.paramManager);
 	CHECK(cables.getParam(kRoute)->setNodeAtPos(8, 0, false) >= 0);
@@ -3364,7 +3364,7 @@ TEST(TrackLinkTests, AResetRecordsAnAutomatedParametersClipValueAlone) {
 // value alone, with no copy of the nodes, and undo gives back the value under the same curve.
 TEST(TrackLinkTests, AClipValueEditRecordsTheValueAlone) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.addRoute(world.b, kRoute, kStrength);
 	auto& cables = LinkedWorld::cables(world.b.paramManager);
 	CHECK(cables.getParam(kRoute)->setNodeAtPos(8, 0, false) >= 0);
@@ -3434,7 +3434,7 @@ TEST(TrackLinkTests, UndoingAResetOfTheAutomatedSongTempoKeepsItsTempos) {
 TEST(TrackLinkTests, APresetSaveShiftsAnEarlierClipValueEditsRecord) {
 	LinkedWorld world;
 	CHECK(world.setLinked(kRoute, kStrength) == Error::NONE);
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	LinkedWorld::forgetUndo();
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
 	LinkedWorld::cables(world.b.paramManager).setValueFromControl(2 * kStrength, world.stack(memory, world.b, kRoute));
@@ -3454,7 +3454,7 @@ TEST(TrackLinkTests, APresetSaveShiftsAnEarlierClipValueEditsRecord) {
 // value alone recreates it at the value it had.
 TEST(TrackLinkTests, UndoingAClipValueEditWhichDeletedARouteRecreatesIt) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.addRoute(world.b, kRoute, kStrength);
 	LinkedWorld::forgetUndo();
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
@@ -3546,7 +3546,7 @@ TEST(TrackLinkTests, UndoingALinkedEditRestoresTheBaselinePolarity) {
 	LinkedWorld::undo();
 	CHECK_EQUAL(kStrength, world.linkedValue(kRoute));
 	CHECK_FALSE(LinkedWorld::hasRoute(world.b.paramManager, kRoute));
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	CHECK(resetClip(world, world.b) != nullptr);
 	CHECK(LinkedWorld::polarity(world.b.paramManager, kRoute) == Polarity::UNIPOLAR);
 }
@@ -3607,7 +3607,7 @@ TEST(TrackLinkTests, ASongSaveKeepsEachRoutesStrengthAndPolarityTogether) {
 // not its source's default.
 TEST(TrackLinkTests, UndoingAnEditWhichDeletedARouteRestoresItsPolarity) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.addRoute(world.b, kRoute, kStrength);
 	const auto original = PatchCable::getDefaultPolarity(PatchSource::LFO_GLOBAL_2) == Polarity::BIPOLAR
 	                          ? Polarity::UNIPOLAR
@@ -3632,7 +3632,7 @@ TEST(TrackLinkTests, AResetChangingNoRouteNeedsNoPatchingMemory) {
 		if (has_route) {
 			CHECK(world.setLinked(kRoute, kStrength) == Error::NONE);
 		}
-		world.output.trackLink = false;
+		world.output.setTrackLink(false);
 		LinkedWorld::forgetUndo();
 		constexpr auto id = params::LOCAL_ENV_0_ATTACK;
 		auto* attack = world.b.paramManager.getPatchedParamSet()->getClipValueStorage(id);
@@ -3698,7 +3698,7 @@ TEST(TrackLinkTests, ReorderedBaselineFieldsKeepRoutePolarities) {
 // clips, which may be on other tracks, don't resolve all of theirs again.
 TEST(TrackLinkTests, ALiveInputUpdatesOnlyItsOwnResolvedValue) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	constexpr int32_t p = params::LOCAL_OSC_A_VOLUME;
 	static_cast<void>(world.a.paramManager.patchedRenderValues());
 	static_cast<void>(world.b.paramManager.patchedRenderValues());
@@ -3729,7 +3729,7 @@ TEST(TrackLinkTests, ALiveInputUpdatesOnlyItsOwnResolvedValue) {
 // A live input to a route's strength updates only the strength its set resolved for that cable.
 TEST(TrackLinkTests, ALiveInputToARouteUpdatesOnlyItsOwnResolvedStrength) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.addRoute(world.a, kRoute, kStrength);
 	static_cast<void>(world.b.paramManager.patchedRenderValues());
 	auto& cables = LinkedWorld::cables(world.a.paramManager);
@@ -3751,7 +3751,7 @@ TEST(TrackLinkTests, ALiveInputToARouteUpdatesOnlyItsOwnResolvedStrength) {
 // as it was. Only a zero-strength route, which restoring its value would delete again, needs an entry of its own.
 TEST(TrackLinkTests, AResetDeletingARouteRecordsOnlyItsValue) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.addRoute(world.b, kRoute, kStrength);
 	const auto original = PatchCable::getDefaultPolarity(PatchSource::LFO_GLOBAL_2) == Polarity::BIPOLAR
 	                          ? Polarity::UNIPOLAR
@@ -3795,7 +3795,7 @@ TEST(TrackLinkTests, UndoingAStrengthEditLeavesAPolaritySavedSince) {
 	CHECK(world.sound.getPresetPatchCableValues().polarity(kRoute) == Polarity::BIPOLAR);
 	LinkedWorld::undo();
 	CHECK_EQUAL(kStrength, world.linkedValue(kRoute));
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.deleteRoute(world.b, kRoute);
 	CHECK(resetClip(world, world.b) != nullptr);
 	CHECK(LinkedWorld::polarity(world.b.paramManager, kRoute) == Polarity::BIPOLAR);
@@ -3846,7 +3846,7 @@ ModelStackWithAutoParam* automatedFilter(std::array<char, MODEL_STACK_MAX_SIZE>&
 // parameter's value playing, so a controller ring or motorised fader follows the automation.
 TEST(TrackLinkTests, MidiFollowTracksTheValuePlayingDuringPlayback) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
 	auto* lane = automatedFilter(memory, world, 16);
 	auto* filter = lane->paramCollection;
@@ -3864,7 +3864,7 @@ TEST(TrackLinkTests, MidiFollowTracksTheValuePlayingDuringPlayback) {
 // its pickup works from where it shows the parameter.
 TEST(TrackLinkTests, AFollowingControllerMovesTheCurveByItsOwnMovement) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
 	auto* lane = automatedFilter(memory, world, 16);
 	auto* filter = lane->paramCollection;
@@ -3898,7 +3898,7 @@ TEST(TrackLinkTests, MidiFollowShowsTheSharedBaselineWithTrackLink) {
 // sets values, so needs no memory to rebuild its patching. One which drops a cable does.
 TEST(TrackLinkTests, ATemplateChangingNoCableNeedsNoPatchingMemory) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
 	auto* stack = setupModelStackWithThreeMainThingsButNoNoteRow(memory.data(), &world.song, &world.sound, &world.a,
 	                                                             &world.a.paramManager);
@@ -3925,7 +3925,7 @@ TEST(TrackLinkTests, ATemplateChangingNoCableNeedsNoPatchingMemory) {
 TEST(TrackLinkTests, ATemplateWithoutCableSlotsShowsTooManyPatchCables) {
 	for (bool linked : {false, true}) {
 		LinkedWorld world;
-		world.output.trackLink = linked;
+		world.output.setTrackLink(linked);
 		world.fill(world.a);
 		const std::vector<int32_t> before = LinkedWorld::routesOf(world.a.paramManager);
 		bool lacks = false;
@@ -3948,7 +3948,7 @@ TEST(TrackLinkTests, ATemplateWithoutCableSlotsShowsTooManyPatchCables) {
 // memory to rebuild patching.
 TEST(TrackLinkTests, ATemplateWhoseCablesAreAllThereNeedsNoPatchingMemory) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	for (auto [source, p, user_amount] : deluge::defaultExpressionCables(SynthMode::SUBTRACTIVE)) {
 		world.addRoute(world.a, routeId(source, p), kStrength);
 	}
@@ -4017,7 +4017,7 @@ TEST(TrackLinkTests, PhysicalRoutesGoInEveryLinkedClip) {
 // Without Track Link, the edited clip alone gets them, unipolar too.
 TEST(TrackLinkTests, PhysicalRoutesAreUnipolarWithoutTrackLink) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	CHECK(switchToPhysical(world) == Error::NONE);
 	for (int32_t id : kPhysicalRoutes) {
 		CHECK(LinkedWorld::hasRoute(world.a.paramManager, id));
@@ -4033,7 +4033,7 @@ TEST(TrackLinkTests, PhysicalResonatorsStartUndampedAtFullLevel) {
 	constexpr std::array kLevel{params::LOCAL_MODULATOR_0_VOLUME, params::LOCAL_MODULATOR_1_VOLUME};
 	for (const bool linked : {true, false}) {
 		LinkedWorld world;
-		world.output.trackLink = linked;
+		world.output.setTrackLink(linked);
 		CHECK(switchToPhysical(world) == Error::NONE);
 		for (InstrumentClip* clip : world.clips()) {
 			if (!linked && clip != &world.a) {
@@ -4060,7 +4060,7 @@ ModelStackWithThreeMainThings* stackForClipA(LinkedWorld& world, std::array<char
 // Sound::changeSynthMode() switches a sound into the physical mode and adds that mode's velocity cables, in one call.
 TEST(TrackLinkTests, ChangingIntoThePhysicalModeAddsItsVelocityCables) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	CHECK(world.sound.synthMode == SynthMode::SUBTRACTIVE);
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
 	auto* stack = stackForClipA(world, memory);
@@ -4074,7 +4074,7 @@ TEST(TrackLinkTests, ChangingIntoThePhysicalModeAddsItsVelocityCables) {
 // A sound with no params here, such as a kit drum with no row in the clip, gets the mode and no cables.
 TEST(TrackLinkTests, ChangingIntoThePhysicalModeWithNoParamsHereChangesOnlyTheMode) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	const std::vector<int32_t> before = LinkedWorld::routesOf(world.a.paramManager);
 	CHECK(world.sound.changeSynthMode(SynthMode::PHYSICAL, &world.song, nullptr) == Error::NONE);
 	CHECK(world.sound.synthMode == SynthMode::PHYSICAL);
@@ -4085,7 +4085,7 @@ TEST(TrackLinkTests, ChangingIntoThePhysicalModeWithNoParamsHereChangesOnlyTheMo
 // mode again doesn't bring them back.
 TEST(TrackLinkTests, ChangingFromThePhysicalModeToItselfAddsNothing) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	CHECK(switchToPhysical(world) == Error::NONE);
 	for (int32_t id : kPhysicalRoutes) {
 		world.deleteRoute(world.a, id);
@@ -4102,7 +4102,7 @@ TEST(TrackLinkTests, ChangingFromThePhysicalModeToItselfAddsNothing) {
 // Only entering the physical mode adds its cables: a switch into another mode leaves the routes as they were.
 TEST(TrackLinkTests, ChangingIntoAnotherModeAddsNoPhysicalCables) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	CHECK(world.sound.synthMode == SynthMode::SUBTRACTIVE);
 	const std::vector<int32_t> before = LinkedWorld::routesOf(world.a.paramManager);
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
@@ -4110,6 +4110,42 @@ TEST(TrackLinkTests, ChangingIntoAnotherModeAddsNoPhysicalCables) {
 	CHECK(world.sound.changeSynthMode(SynthMode::VIRTUAL_ANALOG, stack->song, stack) == Error::NONE);
 	CHECK(world.sound.synthMode == SynthMode::VIRTUAL_ANALOG);
 	CHECK(LinkedWorld::routesOf(world.a.paramManager) == before);
+}
+
+// Leaving the physical mode takes its cables and params with it, with Track Link in every clip sharing the sound, and
+// without it in the edited one: a resonator's full level would be full modulation in FM. The sound's other cables stay.
+TEST(TrackLinkTests, LeavingThePhysicalModeLeavesNoneOfItsPatching) {
+	// Linked on entering and not on leaving is as a preset saved in the physical mode, its cables being the preset's
+	for (const auto [linked_entering, linked_leaving] :
+	     {std::pair{true, true}, std::pair{false, false}, std::pair{true, false}}) {
+		for (const SynthMode next : {SynthMode::SUBTRACTIVE, SynthMode::FM, SynthMode::VIRTUAL_ANALOG}) {
+			LinkedWorld world;
+			world.output.setTrackLink(linked_entering);
+			world.addRoute(world.a, kRoute, kStrength);
+			const std::vector<int32_t> before = LinkedWorld::routesOf(world.a.paramManager);
+			std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+			auto* stack = stackForClipA(world, memory);
+			CHECK(world.sound.changeSynthMode(SynthMode::PHYSICAL, stack->song, stack) == Error::NONE);
+			world.output.setTrackLink(linked_leaving);
+			stack = stackForClipA(world, memory);
+			CHECK(world.sound.changeSynthMode(next, stack->song, stack) == Error::NONE);
+			CHECK(LinkedWorld::routesOf(world.a.paramManager) == before);
+			for (InstrumentClip* clip : world.clips()) {
+				if (clip != &world.a && !linked_leaving) {
+					continue;
+				}
+				for (int32_t id : kPhysicalRoutes) {
+					CHECK_FALSE(LinkedWorld::hasRoute(clip->paramManager, id));
+				}
+				for (const int32_t p : {params::LOCAL_MODULATOR_0_VOLUME, params::LOCAL_MODULATOR_1_VOLUME}) {
+					CHECK_EQUAL(std::numeric_limits<int32_t>::min(), clip->paramManager.getPatchedValueForRender(p));
+				}
+				for (const int32_t p : {params::LOCAL_MODULATOR_0_PHASE_WIDTH, params::LOCAL_MODULATOR_1_PHASE_WIDTH}) {
+					CHECK_EQUAL(0, clip->paramManager.getPatchedValueForRender(p));
+				}
+			}
+		}
+	}
 }
 
 // A physical sound's modulators are its resonators: their level, tone or structure, and pitch act at every value, so
@@ -4139,7 +4175,7 @@ TEST(TrackLinkTests, ASampleTemplateReservesThePatchingOfEveryClip) {
 	for (bool linked : {false, true}) {
 		for (size_t successful = 0;; ++successful) {
 			LinkedWorld world;
-			world.output.trackLink = linked;
+			world.output.setTrackLink(linked);
 			world.addRoute(world.b, routeId(PatchSource::LFO_GLOBAL_1, params::LOCAL_PAN), kStrength);
 			PatchCableSet& a = LinkedWorld::cables(world.a.paramManager);
 			PatchCableSet& b = LinkedWorld::cables(world.b.paramManager);
@@ -4196,7 +4232,7 @@ TEST(TrackLinkTests, AFailedLinkedEditShowsTheStrengthTheRouteHas) {
 // knob position is zero, not the value the automated cable now in its slot plays.
 TEST(TrackLinkTests, AnEditWhichDeletedARouteShowsZero) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	const int32_t other = otherRoute(0);
 	world.addRoute(world.a, kRoute, kStrength);
 	world.addRoute(world.a, other, 2 * kStrength);
@@ -4432,7 +4468,7 @@ TEST(TrackLinkTests, ASongSaveKeepsEachBaselineSlotsRoute) {
 // sending the same value again doesn't move it further.
 TEST(TrackLinkTests, AFollowingControllerSettingTheSameValueAgainChangesNothing) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
 	auto* lane = patchedLane(memory, world, world.a, params::LOCAL_LPF_FREQ);
 	auto* set = lane->paramCollection;
@@ -4462,7 +4498,7 @@ TEST(TrackLinkTests, AFollowingControllerSettingTheSameValueAgainChangesNothing)
 // curve last played.
 TEST(TrackLinkTests, MidiFollowShowsAClipNotPlayingAtItsClipValue) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.makeActive(&world.b);
 	world.a.activeIfNoSolo = false;
 	world.b.activeIfNoSolo = true;
@@ -4578,7 +4614,7 @@ TEST(TrackLinkTests, DeletingArrangerTimeThroughTheLastStepKeepsTheValueAfterThe
 // other collections of the song keep theirs, rather than every clip resolving all its values again on each event.
 TEST(TrackLinkTests, RecordingAutomationLeavesOtherCollectionsResolved) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.a.armedForRecording = true;
 	constexpr int32_t p = params::LOCAL_OSC_A_VOLUME;
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
@@ -4620,7 +4656,7 @@ TEST(TrackLinkTests, RecordingAutomationLeavesOtherCollectionsResolved) {
 // the step array came with the automation.
 TEST(TrackLinkTests, AHeldRampFollowsTheCurveThroughEditsWithoutAllocating) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	// The synth's volume, which a new synth starts at zero (Sound::initParams()).
 	constexpr int32_t p = params::LOCAL_VOLUME;
 	auto* patched = world.a.paramManager.getPatchedParamSet();
@@ -4714,7 +4750,7 @@ TEST(TrackLinkTests, AHeldRampFollowsTheCurveThroughEditsWithoutAllocating) {
 // when the array couldn't be allocated.
 TEST(TrackLinkTests, ARampWithoutAStepArrayPlaysWithoutAllocating) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	constexpr int32_t p = params::LOCAL_VOLUME;
 	auto* patched = world.a.paramManager.getPatchedParamSet();
 	CHECK(patched->params[p].setNodeAtPos(0, 0, true) >= 0);
@@ -4759,7 +4795,7 @@ TEST(TrackLinkTests, ARampWithoutAStepArrayPlaysWithoutAllocating) {
 // by another step is counted as a mismatch.
 TEST(TrackLinkTests, AVerifyBuildCatchesAHeldRampSteppingOffItsCurve) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	constexpr auto p = params::LOCAL_OSC_A_VOLUME;
 	auto& manager = world.a.paramManager;
 	auto* set = manager.getPatchedParamSet();
@@ -4803,7 +4839,7 @@ TEST(TrackLinkTests, AVerifyBuildCatchesAHeldRampSteppingOffItsCurve) {
 // doesn't allocate either.
 TEST(TrackLinkTests, ACloneOfAnAutomatedSetTicksWithoutAllocating) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	constexpr int32_t p = params::LOCAL_OSC_A_VOLUME;
 	auto* patched = world.a.paramManager.getPatchedParamSet();
 	CHECK(patched->params[p].setNodeAtPos(0, 0, true) >= 0);
@@ -4841,7 +4877,7 @@ TEST(TrackLinkTests, ACloneOfAnAutomatedSetTicksWithoutAllocating) {
 // is announced, which is when the curve takes it up.
 TEST(TrackLinkTests, ANodeEventLeavesTheBaselineUnread) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	// The synth's volume, which a new synth starts at zero (Sound::initParams()).
 	constexpr int32_t p = params::LOCAL_VOLUME;
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
@@ -4971,7 +5007,7 @@ TEST(TrackLinkTests, AMidiGoldKnobLeavesACcTheClipLacksToTheLinkedEdit) {
 	Song& song = firmware.song;
 	MIDIInstrument& owner = firmware.addMidi();
 	MIDIInstrument& output = owner;
-	output.trackLink = true;
+	output.setTrackLink(true);
 	InstrumentClip& a = firmware.addClip(output);
 	InstrumentClip& b = firmware.addClip(output);
 	// Clip b's CCs fill its memory, so another needs more.
@@ -5442,7 +5478,7 @@ TEST(TrackLinkTests, AClearSentDuringASongSaveAfterAFailedBindRemovesTheRoute) {
 		LinkedWorld world;
 		SoundInstrument& owner = world.addSynth();
 		SoundInstrument& output = owner;
-		output.trackLink = true;
+		output.setTrackLink(true);
 		auto& clip = world.addLooseClip();
 		clip.output = &output;
 		CHECK(clip.paramManager.setupWithPatching() == Error::NONE);
@@ -5582,7 +5618,7 @@ TEST(TrackLinkTests, ALinkedEditReachingTheSetterDuringASongSaveIsRefused) {
 // automation's value there.
 TEST(TrackLinkTests, EveryControlShowsWhatATurnEditsOrTheValuePlaying) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
 	auto* lane = automatedFilter(memory, world, 16);
 	auto* filter = lane->paramCollection;
@@ -5637,7 +5673,7 @@ TEST(TrackLinkTests, ShowingARouteTheClipLacksLeavesItsSlotFree) {
 // a copy taken before its first write, and records at the position it's made. A clip not recording waits.
 TEST(TrackLinkTests, AnEditRecordingAutomationDuringASongSaveAppliesAtOnce) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	world.a.activeIfNoSolo = true;
 	world.a.lastProcessedPos = 4;
 	std::array<bool, 2> handled_during_write{};
@@ -5673,7 +5709,7 @@ TEST(TrackLinkTests, AControllerRecordedDuringASongSaveKeepsItsTicks) {
 	};
 	auto record = [](bool save) {
 		LinkedWorld world;
-		world.output.trackLink = false;
+		world.output.setTrackLink(false);
 		world.a.armedForRecording = true;
 		constexpr int32_t p = params::LOCAL_OSC_A_VOLUME;
 		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
@@ -5721,7 +5757,7 @@ int32_t panOf(InstrumentClip& clip) {
 // again for the second mustn't reach the first, which would move it another step.
 TEST(TrackLinkTests, ARecordingClipsEditIsntMadeAgainOnceTheSongIsWritten) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	LearnedKnobs midi(world);
 	SoundInstrument& other_output = world.addSynth();
 	InstrumentClip& waiting = world.addClip(other_output);
@@ -5761,7 +5797,7 @@ TEST(TrackLinkTests, ARecordingClipsEditIsntMadeAgainOnceTheSongIsWritten) {
 TEST(TrackLinkTests, AnEditRecordedDuringASongSaveHasUndo) {
 	for (bool saving : {false, true}) {
 		LinkedWorld world;
-		world.output.trackLink = false;
+		world.output.setTrackLink(false);
 		LinkedWorld::forgetUndo();
 		LearnedKnobs midi(world);
 		midi.learnParam(41, params::UNPATCHED_START + params::UNPATCHED_PAN, true);
@@ -5827,7 +5863,7 @@ TEST(TrackLinkTests, ARecordedEditWithoutMemoryForItsAutomationSetsTheClipsValue
 	constexpr int32_t p = params::LOCAL_OSC_A_VOLUME;
 	for (bool linked : {false, true}) {
 		LinkedWorld world;
-		world.output.trackLink = linked;
+		world.output.setTrackLink(linked);
 		world.a.armedForRecording = true;
 		world.a.lastProcessedPos = 4;
 		auto* set = world.a.paramManager.getPatchedParamSet();
@@ -5868,7 +5904,7 @@ int32_t patchedValue(InstrumentClip& clip, int32_t param) {
 // on: the tests don't link what a command does.
 TEST(TrackLinkTests, ACCLearnedToACommandIsntOfferedToParameters) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	constexpr int32_t p = params::LOCAL_LPF_FREQ;
 	constexpr uint8_t cc = 9;
 	LearnedKnobs midi(world);
@@ -5898,7 +5934,7 @@ TEST(TrackLinkTests, ACCLearnedToACommandIsntOfferedToParameters) {
 // note, and offers it to no learned knob, so nothing waits for a song's write either.
 TEST(TrackLinkTests, AnMPEMemberChannelsCCIsntOfferedToLearnedParameters) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	constexpr int32_t p = params::LOCAL_LPF_FREQ;
 	constexpr uint8_t cc = 74;
 	constexpr uint8_t member = 2;
@@ -5929,7 +5965,7 @@ TEST(TrackLinkTests, AnMPEMemberChannelsCCIsntOfferedToLearnedParameters) {
 // edit waits, and is made once the song is written.
 TEST(TrackLinkTests, PitchBendLearnedToAParameterWaitsForASongWrite) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	constexpr int32_t p = params::LOCAL_LPF_FREQ;
 	LearnedKnobs midi(world);
 	midi.learnBend(p);
@@ -5950,7 +5986,7 @@ TEST(TrackLinkTests, PitchBendLearnedToAParameterWaitsForASongWrite) {
 // moved the first's parameter since, and the bend made again would put it back.
 TEST(TrackLinkTests, APitchBendARecordingClipTookIsntMadeAgainOnceTheSongIsWritten) {
 	LinkedWorld world;
-	world.output.trackLink = false;
+	world.output.setTrackLink(false);
 	constexpr int32_t p = params::LOCAL_LPF_FREQ;
 	LearnedKnobs midi(world);
 	SoundInstrument& other_output = world.addSynth();

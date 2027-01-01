@@ -23,6 +23,7 @@
 #include "model/output.h"
 #include "model/song/song.h"
 #include "modulation/params/param_collection.h"
+#include "modulation/params/param_value.h"
 #include <algorithm>
 #include <array>
 #include <bitset>
@@ -52,10 +53,19 @@ struct HeldInputs {
 	// made: recorded as it arrived, or made before the clip recorded a later message.
 	std::array<TimelineCounter const*, kMaxWaitingInputs> clips;
 	std::bitset<kMaxWaitingInputs> made;
+	// Baselines changed by held edits made as their clips began recording, with the values they had when the write
+	// began, which the song is written with, and the clip each was made for, which recorded against the new one.
+	struct KeptBaseline {
+		const int32_t* preset;
+		int32_t before;
+		TimelineCounter const* recorded;
+	};
+	std::array<KeptBaseline, 32> kept;
 };
 HeldInputs* held = nullptr;
 int32_t num_held = 0;
 int32_t num_clips = 0;
+int32_t num_kept = 0;
 bool held_overflowed = false;
 // The song written, which isn't a clip.
 Song const* held_song = nullptr;
@@ -76,7 +86,7 @@ HeldInput const* replayed = nullptr;
 TimelineCounter const* replayed_only = nullptr;
 
 // Whether timelineCounter is clip, or the take arrangement recording made of clip in recording it.
-bool isOrIsTakeOf(TimelineCounter const* timelineCounter, TimelineCounter const* clip) {
+PLACE_SDRAM_TEXT bool isOrIsTakeOf(TimelineCounter const* timelineCounter, TimelineCounter const* clip) {
 	return timelineCounter == clip
 	       || (timelineCounter != nullptr && timelineCounter != held_song && clip != held_song
 	           && static_cast<Clip const*>(timelineCounter)->beingRecordedFromClip == clip);
@@ -88,12 +98,14 @@ PLACE_SDRAM_TEXT Output::SongWrite::SongWrite(Song* song) {
 	held_song = song;
 	num_held = 0;
 	num_clips = 0;
+	num_kept = 0;
 	held_overflowed = false;
 }
 
 // NOLINTNEXTLINE(bugprone-exception-escape)
 PLACE_SDRAM_TEXT Output::SongWrite::~SongWrite() {
 	writing_song = nullptr;
+	num_kept = 0;
 	// Handled in the order received, as each was as it arrived. The save screen is still the current UI, so the
 	// action logger is told (replaying()) to take their undo records all the same.
 	for (int32_t i = 0; i < num_held; ++i) {
@@ -137,6 +149,41 @@ PLACE_SDRAM_TEXT void Output::SongWrite::makeHeldEditsFor(TimelineCounter const*
 			}
 		}
 	}
+}
+
+PLACE_SDRAM_TEXT bool Output::SongWrite::keepBaselineBeforeChange(const int32_t* preset) {
+	if (!replaying_ || replayed_only == nullptr || !writing()) {
+		return false;
+	}
+	std::span kept(held->kept.data(), num_kept);
+	if (std::ranges::any_of(kept, [&](const auto& entry) { return entry.preset == preset; })) {
+		// Changed already: the write still saves the value it had when it began.
+		return true;
+	}
+	if (num_kept == static_cast<int32_t>(held->kept.size())) {
+		return false;
+	}
+	held->kept[num_kept++] = {.preset = preset, .before = *preset, .recorded = replayed_only};
+	return true;
+}
+
+PLACE_SDRAM_TEXT int32_t Output::SongWrite::baselineToSave(const int32_t* preset) {
+	for (const auto& entry : std::span(held != nullptr ? held->kept.data() : nullptr, num_kept)) {
+		if (entry.preset == preset) {
+			return entry.before;
+		}
+	}
+	return *preset;
+}
+
+PLACE_SDRAM_TEXT int64_t Output::SongWrite::clipValueToSave(const ClipParamValue& clip) {
+	const int32_t* preset = clip.getPresetBinding();
+	for (const auto& entry : std::span(held != nullptr ? held->kept.data() : nullptr, num_kept)) {
+		if (entry.preset == preset && !isOrIsTakeOf(writing_clip, entry.recorded)) {
+			return int64_t{entry.before} + clip.getOffset();
+		}
+	}
+	return clip.getUnclampedValue();
 }
 
 PLACE_SDRAM_TEXT void Output::SongWrite::addArrangementOnlyClip(Song* song, Clip* clip) {

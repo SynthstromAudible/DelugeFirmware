@@ -92,13 +92,14 @@ Each oscillator's TYPE is SINE, SQUARE or SAW, and up to three settings change t
 - **COLOUR** (:key[Wavetable Pad]): Adds or takes away a smooth harmonic, changing the body of the sound without adding brightness
 - **SHAPE** (:key[Feedback Pad]): Bends the wave between its jumps
 
-Each modulator has a TYPE of OFF, FM, SYNC or RINGMOD, and these settings:
+Each modulator has a TYPE and these settings:
 
 - **RATIO** (:key[Pitch Pad]): the modulator's pitch as a multiple of its oscillator's. 1.00 is the same pitch, 2.00 an octave up and 1.50 a fifth up. Whole-number ratios give harmonic sounds, others give inharmonic, bell-like ones.
 - **Level** (:key[Level Pad]): how strongly the modulator works on its oscillator.
 - **SHAPE** (:key[Feedback Pad]): Same as for oscillators
+- **TIMBRE**: PHASE DIST only, its symmetry
 
-FM phase modulates the oscillator, adding harmonics as the level rises. SYNC is hard sync: the oscillator restarts at the note's pitch and RATIO sets how fast it runs in between, which gives the classic sync sweep when RATIO is modulated. RINGMOD multiplies the oscillator by a sine at RATIO times its pitch for metallic tones.
+FM phase modulates the oscillator, adding harmonics as the level rises. SYNC is hard sync: the oscillator restarts at the note's pitch and RATIO sets how fast it runs in between, which gives the classic sync sweep when RATIO is modulated. RINGMOD multiplies the oscillator by a sine at RATIO times its pitch for metallic tones. PHASE DIST bends the oscillator's phase smoothly, RATIO times a cycle: SHAPE is how sharp the bends are and TIMBRE makes the two halves of the cycle uneven.
 
 The OSCILLATOR SYNC pad isn't used in this mode: set a modulator to SYNC instead.
 

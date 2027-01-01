@@ -80,6 +80,8 @@ back up your SD card!
   - `LFO` shortcuts: cycles between LFO 1 and 3 (LFO1 shortcuts), and between LFO 2 and 4 (LFO2 shortcuts). This also applies to LFO modulator shortcuts.
   - `UNISON NUMBER`: cycles between `UNISON NUMBER` and `UNISON STEREO SPREAD`, in addition to the previous "press select when in `UNISON NUMBER` access mechanism for `UNISON STEREO SPREAD`.
   - `COMPRESSOR THRESHOLD`: cycles between `COMPRESSOR THRESHOLD` and `COMPRESSOR RATIO`
+  - `FM MOD1 PITCH` and `FM MOD2 PITCH`: in the complex and physical synth modes, cycle between the modulator's `RATIO`
+    and `DETUNE`
   - `STUTTER RATE`: cycles between `STUTTER RATE` and `STUTTER DIRECTION`
 
 ### 2.4 - Favourites <Badge text="c1.3" variant="tip" />
@@ -1453,7 +1455,7 @@ For a detailed description of this feature, please refer to the feature document
     - `COLOUR` (-25 to +25, sine 0 to 50, the `WAVE INDEX` shortcut) adds or takes away a smooth harmonic, changing
       the body of the sound without adding brightness.
     - `SHAPE` (0 to 50, the `FEEDBACK` shortcut) bends the wave between its jumps.
-  - Each modulator's `TYPE` is currently `OFF`, `FM`, `SYNC` or `RINGMOD`. Its `RATIO` (0.01 to 32.00, the `TRANSPOSE` shortcut)
+  - Each modulator's `TYPE` is currently `OFF`, `FM`, `SYNC`, `RINGMOD` or `PHASE DIST`. Its `RATIO` (0.01 to 32.00, the `TRANSPOSE` shortcut)
     is its pitch as a multiple of its oscillator's and its level (`OSC MIXER > MOD1 / MOD2 COLOUR`, 0 to 50) is the depth.
   - More oscillator and modulator types are planned for future releases.
   - Modulator 1 always works on oscillator 1 and modulator 2 on oscillator 2. This will expand in the future.
@@ -1701,6 +1703,15 @@ Note: these settings are saved to `SETTINGS/CommunityFeatures.XML` on your SD ca
   - When On, two pads (Red and Magenta) in the `GRID VIEW` sidebar will be illuminated and enable you to trigger the `LOOP` (Red) and `LAYERING LOOP` (Magenta) global MIDI commands to make it easier for you to loop in `GRID VIEW` without a MIDI controller.
 - `Loop Song (LPSG)` <Badge text="c1.3" variant="tip" />
   - When On, Loop Song is available in the Song menu and repeats the song in Session Grid and Arranger Views when enabled for that song. Turning this Off hides the menu item and disables looping without changing the saved per-song setting.
+- `Arranger Loop (ARLO)` <Badge text="c1.4" variant="tip" />
+  - When On, Arranger View shows a loop lane on the row below the bottom-most track, and playback goes round between its two markers, A (green) and B (red). As long as neither has been moved, that's the whole arrangement.
+    - To move a marker, press its pad so that it blinks, then press the pad it should go to. Press the blinking pad again to leave it where it is. B may be placed beyond the last clip.
+    - Moving A past B, or B before A, moves both, and the loop keeps its length where there's room.
+    - The loop lane's mute pad turns looping on and off for the current song.
+    - Hold a pad inside the loop and press :key[play] to start playback from A. If playback is started beyond B, it carries on to the end of the arrangement.
+    - There is no looping while recording, resampling or exporting stems.
+    - The markers and whether looping is on are saved with the song. Clearing the arrangement, or recording a new one from Song or Performance View, resets the markers, and undo doesn't bring them back.
+  - Turning this Off hides the loop lane and disables looping without changing what's saved with the song.
 - `Alternative Tap Tempo Behaviour (TAPT)` <Badge text="c1.3" variant="tip" />
   - When On, the number of `TAP TEMPO` button presses to engage :key[taptempo] is changed to `FOUR (4)` to avoid mistakingly changing tempo.
 - `Horizontal Menus` <Badge text="c1.3" variant="tip" />

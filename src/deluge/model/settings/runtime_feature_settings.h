@@ -77,6 +77,7 @@ enum RuntimeFeatureSettingType : uint32_t {
 	EnablePhysicalEngine,
 	MasterGlue,
 	MasterLimiter,
+	EnableArrangerLoop,
 	MaxElement // Keep as boundary
 };
 

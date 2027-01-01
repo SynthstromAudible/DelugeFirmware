@@ -18,6 +18,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "model/arranger_loop.h"
 #include "playback/mode/playback_mode.h"
 
 class ClipInstance;
@@ -52,9 +53,14 @@ public:
 	                                  bool shouldCloneRepeats = false);
 	int32_t getLivePos(uint32_t* timeRemainder = nullptr);
 	void endAnyLinearRecording();
+	/// The arranger loop, if playback is to go round it right now. Otherwise empty.
+	ArrangerLoop::Region getActiveLoop();
 
 	int32_t lastProcessedPos;
 	int32_t playbackStartedAtPos;
+
+private:
+	void jumpToLoopStart(int32_t newPos);
 };
 
 extern Arrangement arrangement;

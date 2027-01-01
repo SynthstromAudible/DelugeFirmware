@@ -1285,6 +1285,13 @@ weAreInArrangementEditorOrInClipInstance:
 	writer.writeAttribute("songGridScrollY", songGridScrollY);
 	writer.writeAttribute("sessionLayout", sessionLayout);
 	writer.writeAttribute("loopSong", loopSong);
+	if (arrangerLoop.start != 0 || arrangerLoop.end != 0) {
+		writer.writeAttribute("arrangerLoopStart", arrangerLoop.start);
+		writer.writeAttribute("arrangerLoopEnd", arrangerLoop.end);
+	}
+	if (!arrangerLoop.on) {
+		writer.writeAttribute("arrangerLoopOn", arrangerLoop.on);
+	}
 
 	writer.writeOpeningTagEnd();
 	// Attributes end
@@ -1704,6 +1711,18 @@ unknownTag:
 			else if (!strcmp(tagName, "loopSong")) {
 				loopSong = reader.readTagOrAttributeValueInt() != 0;
 				reader.exitTag("loopSong");
+			}
+			else if (!strcmp(tagName, "arrangerLoopStart")) {
+				arrangerLoop.start = std::clamp(reader.readTagOrAttributeValueInt(), 0_i32, kMaxSequenceLength);
+				reader.exitTag("arrangerLoopStart");
+			}
+			else if (!strcmp(tagName, "arrangerLoopEnd")) {
+				arrangerLoop.end = std::clamp(reader.readTagOrAttributeValueInt(), 0_i32, kMaxSequenceLength);
+				reader.exitTag("arrangerLoopEnd");
+			}
+			else if (!strcmp(tagName, "arrangerLoopOn")) {
+				arrangerLoop.on = reader.readTagOrAttributeValueInt() != 0;
+				reader.exitTag("arrangerLoopOn");
 			}
 
 			else if (!strcmp(tagName, "songGridScrollX")) {
@@ -2429,7 +2448,7 @@ skipInstance:
 	AudioEngine::logAction("aaa4.2");
 
 	resolveLoadedDistortionModes();
-	resolveLoadedWarbles();
+	convertLegacyParams();
 	setupPatchingForAllParamManagers();
 	AudioEngine::logAction("aaa4.3");
 
@@ -3717,8 +3736,7 @@ traverseClips:
 	newOutput->setUSBBus(oldOutput->getUSBBus());
 	oldOutput->setUSBBus(0);
 
-	newOutput->trackLink = oldOutput->trackLink;
-	oldOutput->trackLink = false;
+	newOutput->takeTrackLinkFrom(*oldOutput);
 
 	retargetRecordingFromReferences(oldOutput, newOutput);
 
@@ -3995,81 +4013,31 @@ void Song::setupPatchingForAllParamManagers() {
 	}
 }
 
-void Song::resolveLoadedDistortionModes(ModControllableAudio* only) {
-	// The backed up ParamManagers: instruments without a Clip, and a preset just read
-	for (int32_t i = 0; i < backedUpParamManagers.getNumElements(); i++) {
-		auto* backedUp = static_cast<BackedUpParamManager*>(backedUpParamManagers.getElementAddress(i));
-		if (only == nullptr || backedUp->modControllable == only) {
-			backedUp->modControllable->resolveLoadedDistortionMode(&backedUp->paramManager);
-		}
+namespace {
+/// An output's ModControllableAudio, or null if it isn't one that makes sound itself
+PLACE_SDRAM_TEXT ModControllableAudio* modControllableAudioOf(Output& output) {
+	if (output.type != OutputType::SYNTH && output.type != OutputType::KIT && output.type != OutputType::AUDIO) {
+		return nullptr;
 	}
-	if (only != nullptr) {
-		only->resolveLoadedDistortionMode(nullptr); // its clippingAmount and learned knobs, whatever was backed up
-		return;
-	}
-
-	globalEffectable.resolveLoadedDistortionMode(&paramManager);
-
-	auto audioOf = [](Output* output) -> ModControllableAudio* {
-		if (output->type != OutputType::SYNTH && output->type != OutputType::KIT && output->type != OutputType::AUDIO) {
-			return nullptr;
-		}
-		return static_cast<ModControllableAudio*>(output->toModControllable());
-	};
-
-	// Each Clip's ParamManager, and in a kit's Clips each row's
-	for (Clip* clip : AllClips::everywhere(this)) {
-		ModControllableAudio* modControllable = audioOf(clip->output);
-		if (modControllable == nullptr) {
-			continue;
-		}
-		modControllable->resolveLoadedDistortionMode(&clip->paramManager);
-		if (clip->output->type == OutputType::KIT) {
-			auto* instrumentClip = static_cast<InstrumentClip*>(clip);
-			for (int32_t i = 0; i < instrumentClip->noteRows.getNumElements(); i++) {
-				NoteRow* noteRow = instrumentClip->noteRows.getElement(i);
-				if (noteRow->drum != nullptr && noteRow->drum->type == DrumType::SOUND) {
-					static_cast<SoundDrum*>(noteRow->drum)->resolveLoadedDistortionMode(&noteRow->paramManager);
-				}
-			}
-		}
-	}
-
-	// And each one's clippingAmount and learned knobs, whatever ParamManagers it has
-	for (Output* list : {firstOutput, static_cast<Output*>(firstHibernatingInstrument)}) {
-		for (Output* output = list; output != nullptr; output = output->next) {
-			ModControllableAudio* modControllable = audioOf(output);
-			if (modControllable == nullptr) {
-				continue;
-			}
-			modControllable->resolveLoadedDistortionMode(nullptr);
-			if (output->type == OutputType::KIT) {
-				for (Drum* drum = static_cast<Kit*>(output)->firstDrum; drum != nullptr; drum = drum->next) {
-					if (drum->type == DrumType::SOUND) {
-						static_cast<SoundDrum*>(drum)->resolveLoadedDistortionMode(nullptr);
-					}
-				}
-			}
-		}
-	}
+	return static_cast<ModControllableAudio*>(output.toModControllable());
 }
 
-namespace {
-/// Calls visit(sound) for only, if it's a sound, or without only for every synth and kit row in the song
+/// Calls visit(owner) for only, or without only for every synth, kit, kit row's drum and audio output in the song. Not
+/// for the song's own GlobalEffectable
 template <typename Visit>
-PLACE_SDRAM_TEXT void visitSounds(Song& song, ModControllableAudio* only, Visit const& visit) {
+PLACE_SDRAM_TEXT void visitModControllables(Song& song, ModControllableAudio* only, Visit const& visit) {
 	if (only != nullptr) {
-		if (Sound* sound = only->asSound(); sound != nullptr) {
-			visit(*sound);
-		}
+		visit(*only);
 		return;
 	}
 	for (Output* list : {song.firstOutput, static_cast<Output*>(song.firstHibernatingInstrument)}) {
 		for (Output* output = list; output != nullptr; output = output->next) {
-			if (output->type == OutputType::SYNTH) {
-				visit(*static_cast<SoundInstrument*>(output));
+			ModControllableAudio* owner = modControllableAudioOf(*output);
+			if (owner == nullptr) {
+				continue;
 			}
-			else if (output->type == OutputType::KIT) {
+			visit(*owner);
+			if (output->type == OutputType::KIT) {
 				for (Drum* drum = static_cast<Kit*>(output)->firstDrum; drum != nullptr; drum = drum->next) {
 					if (drum->type == DrumType::SOUND) {
 						visit(*static_cast<SoundDrum*>(drum));
@@ -4080,36 +4048,40 @@ PLACE_SDRAM_TEXT void visitSounds(Song& song, ModControllableAudio* only, Visit 
 	}
 }
 
-/// Calls visit(sound, paramManager, effectiveLength) for every ParamManager of each sound visitSounds() visits which
-/// has old warbles: the backed up ones, and without only each Clip's and each kit row's
+/// Calls visit(owner, paramManager, effectiveLength) for every ParamManager of those visitModControllables() visits:
+/// the backed up ones, which instruments without a Clip and a preset just read have, and without only each Clip's and
+/// each kit row's
 template <typename Visit>
-PLACE_SDRAM_TEXT void visitLegacyWarbleParams(Song& song, ModControllableAudio* only, Visit const& visit) {
-	auto visitIfLegacy = [&](Sound* sound, ParamManager& paramManager, int32_t effectiveLength) {
-		if (sound != nullptr && sound->legacyWarbles != 0 && paramManager.containsAnyMainParamCollections()) {
-			visit(*sound, paramManager, effectiveLength);
+PLACE_SDRAM_TEXT void visitParamManagers(Song& song, ModControllableAudio* only, Visit const& visit) {
+	auto visitIfSetUp = [&](ModControllableAudio& owner, ParamManager& paramManager, int32_t effectiveLength) {
+		if (paramManager.containsAnyMainParamCollections()) {
+			visit(owner, paramManager, effectiveLength);
 		}
 	};
 	for (int32_t i = 0; i < song.backedUpParamManagers.getNumElements(); i++) {
 		auto* backedUp = static_cast<BackedUpParamManager*>(song.backedUpParamManagers.getElementAddress(i));
 		if (only == nullptr || backedUp->modControllable == only) {
-			visitIfLegacy(backedUp->modControllable->asSound(), backedUp->paramManager, kMaxSequenceLength);
+			visitIfSetUp(*backedUp->modControllable, backedUp->paramManager, kMaxSequenceLength);
 		}
 	}
 	// A preset just read has only backed up ones, and the Clip it's for may have no output yet
 	if (only != nullptr) {
 		return;
 	}
-	for (InstrumentClip* clip : InstrumentClips::everywhere(&song)) {
-		if (clip->output->type == OutputType::SYNTH) {
-			visitIfLegacy(static_cast<SoundInstrument*>(clip->output), clip->paramManager, clip->loopLength);
+	for (Clip* clip : AllClips::everywhere(&song)) {
+		ModControllableAudio* owner = modControllableAudioOf(*clip->output);
+		if (owner == nullptr) {
+			continue;
 		}
-		else if (clip->output->type == OutputType::KIT) {
-			for (int32_t i = 0; i < clip->noteRows.getNumElements(); i++) {
-				NoteRow* noteRow = clip->noteRows.getElement(i);
+		visitIfSetUp(*owner, clip->paramManager, clip->loopLength);
+		if (clip->output->type == OutputType::KIT) {
+			auto* instrumentClip = static_cast<InstrumentClip*>(clip);
+			for (int32_t i = 0; i < instrumentClip->noteRows.getNumElements(); i++) {
+				NoteRow* noteRow = instrumentClip->noteRows.getElement(i);
 				if (noteRow->drum != nullptr && noteRow->drum->type == DrumType::SOUND) {
-					visitIfLegacy(static_cast<SoundDrum*>(noteRow->drum), noteRow->paramManager,
-					              noteRow->loopLengthIfIndependent != 0 ? noteRow->loopLengthIfIndependent
-					                                                    : clip->loopLength);
+					visitIfSetUp(*static_cast<SoundDrum*>(noteRow->drum), noteRow->paramManager,
+					             noteRow->loopLengthIfIndependent != 0 ? noteRow->loopLengthIfIndependent
+					                                                   : clip->loopLength);
 				}
 			}
 		}
@@ -4117,24 +4089,53 @@ PLACE_SDRAM_TEXT void visitLegacyWarbleParams(Song& song, ModControllableAudio* 
 }
 } // namespace
 
-PLACE_SDRAM_TEXT void Song::resolveLoadedWarbles(ModControllableAudio* only) {
+void Song::resolveLoadedDistortionModes(ModControllableAudio* only) {
+	if (only == nullptr) {
+		globalEffectable.resolveLoadedDistortionMode(&paramManager);
+	}
+	visitParamManagers(*this, only, [](ModControllableAudio& owner, ParamManager& params, int32_t /*effectiveLength*/) {
+		owner.resolveLoadedDistortionMode(&params);
+	});
+	// And each one's clippingAmount and learned knobs, whatever ParamManagers it has
+	visitModControllables(*this, only, [](ModControllableAudio& owner) { owner.resolveLoadedDistortionMode(nullptr); });
+}
+
+PLACE_SDRAM_TEXT void Song::convertLegacyParams(ModControllableAudio* only) {
+	const uint32_t tickInverse = divideByTimePerTimerTick;
+	// The song's own values aren't bound to its baselines until the end of readFromFile(), which takes them from here
+	if (only == nullptr && globalEffectable.legacyConversions != 0) {
+		globalEffectable.convertLegacyParams(paramManager, tickInverse, kMaxSequenceLength);
+		globalEffectable.legacyConversions = 0;
+	}
+
 	bool anyLegacy = false;
-	visitSounds(*this, only, [&](Sound& sound) { anyLegacy |= sound.legacyWarbles != 0; });
+	visitModControllables(*this, only, [&](ModControllableAudio& owner) { anyLegacy |= owner.legacyConversions != 0; });
 	if (!anyLegacy) {
 		return;
 	}
-	const uint32_t tickInverse = divideByTimePerTimerTick;
+	auto visitLegacyParams = [&](auto const& visit) {
+		visitParamManagers(*this, only,
+		                   [&](ModControllableAudio& owner, ParamManager& params, int32_t effectiveLength) {
+			                   if (owner.legacyConversions != 0) {
+				                   visit(owner, params, effectiveLength);
+			                   }
+		                   });
+	};
 	// Clip values are offsets from the baselines, so they're all detached before any baseline changes, and bound again
 	// after, which gives a clip like the preset no offset again
-	visitLegacyWarbleParams(*this, only, [&](Sound& sound, ParamManager& paramManager, int32_t effectiveLength) {
-		ModControllableAudio::detachPresetValues(&paramManager);
-		sound.convertLegacyWarbles(paramManager, tickInverse, effectiveLength);
+	visitLegacyParams([&](ModControllableAudio& owner, ParamManager& params, int32_t effectiveLength) {
+		ModControllableAudio::detachPresetValues(&params);
+		owner.convertLegacyParams(params, tickInverse, effectiveLength);
 	});
-	visitSounds(*this, only, [&](Sound& sound) { sound.convertLegacyWarblePresets(tickInverse); });
-	visitLegacyWarbleParams(*this, only, [](Sound& sound, ParamManager& paramManager, int32_t /*effectiveLength*/) {
-		sound.bindPresetValues(&paramManager);
+	visitModControllables(*this, only, [&](ModControllableAudio& owner) {
+		if (owner.legacyConversions != 0) {
+			owner.convertLegacyPresets(tickInverse);
+		}
 	});
-	visitSounds(*this, only, [](Sound& sound) { sound.legacyWarbles = 0; });
+	visitLegacyParams([](ModControllableAudio& owner, ParamManager& params, int32_t /*effectiveLength*/) {
+		owner.bindPresetValues(&params);
+	});
+	visitModControllables(*this, only, [](ModControllableAudio& owner) { owner.legacyConversions = 0; });
 }
 
 // Returns NULL if couldn't find one.
@@ -5712,8 +5713,7 @@ void Song::replaceOutputLowLevel(Output* newOutput, Output* oldOutput) {
 	newOutput->setUSBBus(oldOutput->getUSBBus());
 	oldOutput->setUSBBus(0);
 
-	newOutput->trackLink = oldOutput->trackLink;
-	oldOutput->trackLink = false;
+	newOutput->takeTrackLinkFrom(*oldOutput);
 
 	retargetRecordingFromReferences(oldOutput, newOutput);
 

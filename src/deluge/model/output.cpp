@@ -288,7 +288,7 @@ bool Output::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, 
 		if (usbBus_ != 0) {
 			writer.writeAttribute("usbBus", usbBus_);
 		}
-		writer.writeAttribute("trackLink", static_cast<int32_t>(trackLink));
+		writer.writeAttribute("trackLink", static_cast<int32_t>(trackLink_));
 
 		if (clipInstances.getNumElements()) {
 			writer.insertCommaIfNeeded();
@@ -349,7 +349,7 @@ Error Output::readFromFile(Deserializer& reader, Song* song, Clip* clip, int32_t
 // If this returns false, the caller has to call reader.exitTag();
 bool Output::readTagFromFile(Deserializer& reader, char const* tagName) {
 	if (strcmp(tagName, "trackLink") == 0) {
-		trackLink = (reader.readTagOrAttributeValueInt() != 0);
+		trackLink_ = (reader.readTagOrAttributeValueInt() != 0);
 		reader.exitTag(tagName);
 		return true;
 	}

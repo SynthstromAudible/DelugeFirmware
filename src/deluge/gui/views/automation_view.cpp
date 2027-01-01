@@ -136,7 +136,7 @@ const uint32_t mutePadActionUIModes[] = {UI_MODE_NOTES_PRESSED, UI_MODE_AUDITION
 
 const uint32_t verticalScrollUIModes[] = {UI_MODE_NOTES_PRESSED, UI_MODE_AUDITIONING, UI_MODE_RECORD_COUNT_IN, 0};
 
-constexpr int32_t kNumNonGlobalParamsForAutomation = 84;
+constexpr int32_t kNumNonGlobalParamsForAutomation = 86;
 constexpr int32_t kNumGlobalParamsForAutomation = 40;
 
 // synth and kit rows FX - sorted in the order that Parameters are scrolled through on the display
@@ -183,13 +183,15 @@ const std::array<std::pair<params::Kind, ParamType>, kNumNonGlobalParamsForAutom
     {params::Kind::PATCHED, params::LOCAL_OSC_B_PHASE_WIDTH},
     {params::Kind::PATCHED, params::LOCAL_CARRIER_1_FEEDBACK},
     {params::Kind::PATCHED, params::LOCAL_OSC_B_WAVE_INDEX},
-    // FM Mod 1 Volume, Pitch, Feedback
+    // FM Mod 1 Volume, Pitch, Pulse Width, Feedback
     {params::Kind::PATCHED, params::LOCAL_MODULATOR_0_VOLUME},
     {params::Kind::PATCHED, params::LOCAL_MODULATOR_0_PITCH_ADJUST},
+    {params::Kind::PATCHED, params::LOCAL_MODULATOR_0_PHASE_WIDTH},
     {params::Kind::PATCHED, params::LOCAL_MODULATOR_0_FEEDBACK},
-    // FM Mod 2 Volume, Pitch, Feedback
+    // FM Mod 2 Volume, Pitch, Pulse Width, Feedback
     {params::Kind::PATCHED, params::LOCAL_MODULATOR_1_VOLUME},
     {params::Kind::PATCHED, params::LOCAL_MODULATOR_1_PITCH_ADJUST},
+    {params::Kind::PATCHED, params::LOCAL_MODULATOR_1_PHASE_WIDTH},
     {params::Kind::PATCHED, params::LOCAL_MODULATOR_1_FEEDBACK},
     // Env 1 ADSR
     {params::Kind::PATCHED, params::LOCAL_ENV_0_ATTACK},

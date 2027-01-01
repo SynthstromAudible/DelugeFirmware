@@ -1,5 +1,6 @@
 Makes a track's knobs and parameter menus edit every clip of the track at once. Found in the Actions menu of a sound,
-kit, kit row, audio clip or MIDI clip. Off by default.
+kit, kit row, audio clip or MIDI clip. On by default: every new track starts with it on, and so does every track of a
+song saved before Track Link existed.
 
 - With Track Link on, turning a knob or a learned MIDI controller, or editing a parameter, changes the track's shared
   value, which every clip of the track follows. A clip set differently from the others keeps its difference, and its

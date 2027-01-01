@@ -31,6 +31,14 @@ for i in range(2):
             title="STRING_FOR_FM_MOD_TRAN_MENU_TITLE",
         ),
         Menu(
+            "modulator::Detune",
+            f"modulator{i}DetuneMenu",
+            ["{name}", "{title}", f"{i}"],
+            "oscillator/modulator/detune.md",
+            name="STRING_FOR_UNISON_DETUNE",
+            title="STRING_FOR_MOD_DETUNE_MENU_TITLE",
+        ),
+        Menu(
             "source::patched_param::ModulatorFeedback",
             f"modulator{i}FeedbackMenu",
             ["{name}", "{title}", "params::LOCAL_MODULATOR_0_FEEDBACK", f"{i}"],

@@ -47,7 +47,8 @@ It used to. From the modulator's depth and pitch it worked out the fastest the p
 that couldn't reach an edge. That's very cheap when the bound is low. In deep FM the bound is so high that it could
 hardly skip, and it tested nearly every sample, one at a time, on the core.
 
-Finding and correcting the edges, skipping → testing every step:
+Finding and correcting the edges, skipping → testing every step. The level knob goes up to a swing of 0.625 cycles,
+and patch cables can take it further:
 
 | Swing, cycles | Saw, 55 Hz | Square, 55 Hz | Saw, 440 Hz | Square, 440 Hz | Square, 1760 Hz |
 | --- | --- | --- | --- | --- | --- |
@@ -55,8 +56,8 @@ Finding and correcting the edges, skipping → testing every step:
 | 0.25 | 135 → 592 | 256 → 770 | 594 → 701 | 1062 → 865 | 3456 → 1201 |
 | 0.5 | 429 → 695 | 645 → 851 | 1560 → 894 | 3022 → 1324 | 8915 → 2932 |
 | 1 | 392 → 695 | 964 → 873 | 2542 → 1098 | 4956 → 1728 | 12544 → 4508 |
-| 2 (knob at full) | 712 → 722 | 1675 → 1021 | 4082 → 1551 | 8074 → 2580 | 10198 → 3595 |
-| 8 (by patch cable) | 2284 → 1058 | 4770 → 1687 | 4238 → 1720 | 8648 → 3080 | 9026 → 3170 |
+| 2 | 712 → 722 | 1675 → 1021 | 4082 → 1551 | 8074 → 2580 | 10198 → 3595 |
+| 8 | 2284 → 1058 | 4770 → 1687 | 4238 → 1720 | 8648 → 3080 | 9026 → 3170 |
 
 So light FM on low notes costs more than it did, by up to about 600 cycles, or 11% of the FM'd oscillator. In return the
 worst cases of the correcting cost about a third of what they did. The worst case is what decides how many voices fit,
@@ -67,8 +68,8 @@ and the bound with it.
 
 ## Does the cost depend on depth?
 
-The search doesn't. The number of crossings does, so the correcting does. From no depth to the knob at full, the whole
-FM'd oscillator goes from 5280 to 6134 cycles for a saw at 440 Hz, where it went from 4965 to 8754.
+The search doesn't. The number of crossings does, so the correcting does. From no depth to a swing of 2 cycles, the
+whole FM'd oscillator goes from 5280 to 6134 cycles for a saw at 440 Hz, where it went from 4965 to 8754.
 
 ## Would a lower maximum depth make it faster?
 

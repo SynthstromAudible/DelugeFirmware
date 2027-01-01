@@ -22,9 +22,38 @@
 #include "modulation/params/param_manager.h"
 #include "processing/engines/audio_engine.h"
 #include "util/comparison.h"
+#include "util/fixedpoint.h"
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
+
+namespace {
+/// Chorus's volume, 1 / sqrt(2), as it adds the delayed sound to the dry one
+constexpr int32_t kChorusVolume = 1518500250;
+/// Warble's and dimension's volume, which play the delayed sound alone, at twice its level: 10^(1/20) / 2, so 1 dB up
+constexpr int32_t kWetOnlyVolume = 1204758142;
+
+/// How much of the output goes back in, from the feedback param
+int32_t feedbackAmount(int32_t param) {
+	int32_t a = param >> 1;
+	int32_t b = 2147483647 - ((a + 1073741824) >> 2) * 3;
+	int32_t c = multiply_32x32_rshift32(b, b);
+	int32_t d = multiply_32x32_rshift32(b, c);
+
+	return 2147483648 - (d << 2);
+}
+
+/// The volume which makes up for the flanger's and phaser's feedback
+int32_t feedbackVolume(int32_t feedback) {
+	int32_t squared = multiply_32x32_rshift32(feedback, feedback) << 1;
+	int32_t squared2 = multiply_32x32_rshift32(squared, squared) << 1;
+	squared2 = multiply_32x32_rshift32(squared2, squared) << 1;
+	squared2 = (multiply_32x32_rshift32(squared2, squared2) >> 4)
+	           * 23; // 22 // Make bigger to have more of a volume cut happen at high resonance
+	return 2147483647 - squared2;
+}
+} // namespace
 
 void ModFXProcessor::noteInput(bool anySoundComingIn, size_t numSamples) {
 	if (anySoundComingIn) {
@@ -112,32 +141,26 @@ void ModFXProcessor::setupChorus(const ModFXType& modFXType, int32_t modFXDepth,
 	thisModFXDelayDepth = multiply_32x32_rshift32(modFXDelayOffset, modFXDepth) << 2;
 	if (modFXType == ModFXType::DIMENSION) {
 		modFXLFOWaveType = LFOType::TRIANGLE;
+		*postFXVolume = multiply_32x32_rshift32(*postFXVolume, kWetOnlyVolume) << 1;
 	}
 	else {
 		modFXLFOWaveType = LFOType::SINE;
+		*postFXVolume = multiply_32x32_rshift32(*postFXVolume, kChorusVolume) << 1;
 	}
-
-	*postFXVolume = multiply_32x32_rshift32(*postFXVolume, 1518500250) << 1; // Divide by sqrt(2)
 }
 void ModFXProcessor::setupModFXWFeedback(const ModFXType& modFXType, int32_t modFXDepth, int32_t* postFXVolume,
                                          ParamManager* param_manager, LFOType& modFXLFOWaveType,
                                          int32_t& modFXDelayOffset, int32_t& thisModFXDelayDepth,
                                          int32_t& feedback) const {
-	int32_t a = param_manager->getUnpatchedValueForRender(deluge::modulation::params::UNPATCHED_MOD_FX_FEEDBACK) >> 1;
-	int32_t b = 2147483647 - ((a + 1073741824) >> 2) * 3;
-	int32_t c = multiply_32x32_rshift32(b, b);
-	int32_t d = multiply_32x32_rshift32(b, c);
-
-	feedback = 2147483648 - (d << 2);
-
-	// Adjust volume for flanger feedback
-	int32_t squared = multiply_32x32_rshift32(feedback, feedback) << 1;
-	int32_t squared2 = multiply_32x32_rshift32(squared, squared) << 1;
-	squared2 = multiply_32x32_rshift32(squared2, squared) << 1;
-	squared2 = (multiply_32x32_rshift32(squared2, squared2) >> 4)
-	           * 23; // 22 // Make bigger to have more of a volume cut happen at high resonance
-	//*postFXVolume = (multiply_32x32_rshift32(*postFXVolume, 2147483647 - squared2) >> 1) * 3;
-	*postFXVolume = multiply_32x32_rshift32(*postFXVolume, 2147483647 - squared2);
+	feedback = feedbackAmount(
+	    param_manager->getUnpatchedValueForRender(deluge::modulation::params::UNPATCHED_MOD_FX_FEEDBACK));
+	if (modFXType == ModFXType::WARBLE) {
+		// It feeds back too little to need a cut
+		*postFXVolume = multiply_32x32_rshift32(*postFXVolume, kWetOnlyVolume) << 1;
+	}
+	else {
+		*postFXVolume = multiply_32x32_rshift32(*postFXVolume, feedbackVolume(feedback));
+	}
 
 	if (modFXType == ModFXType::FLANGER) {
 		*postFXVolume <<= 1;
@@ -146,7 +169,6 @@ void ModFXProcessor::setupModFXWFeedback(const ModFXType& modFXType, int32_t mod
 		modFXLFOWaveType = LFOType::TRIANGLE;
 	}
 	else if (modFXType == ModFXType::WARBLE) {
-		*postFXVolume <<= 1;
 		modFXDelayOffset = kFlangerOffset;
 		modFXDelayOffset += multiply_32x32_rshift32(
 		    kFlangerOffset,
@@ -176,7 +198,7 @@ void ModFXProcessor::processModFXBuffer(std::span<StereoSample> buffer, int32_t 
 		sample = stereo ? processOneModFXSample<modFXType, true>(sample, modFXDelayOffset, thisModFXDelayDepth,
 		                                                         feedback, lfo1, lfo2)
 		                : processOneModFXSample<modFXType, false>(sample, modFXDelayOffset, thisModFXDelayDepth,
-		                                                          feedback, lfo1, -lfo1);
+		                                                          feedback, lfo1, subtract_saturate(0, lfo1));
 	}
 }
 
@@ -193,7 +215,7 @@ std::pair<int32_t, int32_t> ModFXProcessor::processModLFOs(int32_t modFXRate, LF
 		lfo2 = modFXLFOStereo.render(1, modFXLFOWaveType, multiply_32x32_rshift32(modFXRate, width) << 1);
 	}
 	else {
-		lfo2 = -lfo1;
+		lfo2 = subtract_saturate(0, lfo1); // An LFO can be at the minimum, which has no opposite
 	}
 	return {lfo1, lfo2};
 }
@@ -356,4 +378,15 @@ void ModFXProcessor::disableBuffer() {
 		delugeDealloc(modFXBuffer);
 		modFXBuffer = nullptr;
 	}
+}
+
+PLACE_SDRAM_TEXT float modfx::legacyLevelDB(ModFXType type, int32_t feedback) {
+	int32_t old_volume = kWetOnlyVolume;
+	if (type == ModFXType::WARBLE) {
+		old_volume = feedbackVolume(feedbackAmount(feedback)); // The flanger's
+	}
+	else if (type == ModFXType::DIMENSION) {
+		old_volume = kChorusVolume;
+	}
+	return 20.f * std::log10(static_cast<float>(old_volume) / static_cast<float>(kWetOnlyVolume));
 }
