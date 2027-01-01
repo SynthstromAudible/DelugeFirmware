@@ -76,6 +76,7 @@
 #include "processing/engines/cv_engine.h"
 #include "processing/engines/engine_watch.h"
 #include "processing/engines/input_monitor.h"
+#include "processing/engines/recorder_lists.h"
 #include "processing/engines/render_stats.h"
 #include "processing/engines/sample_clock.h"
 #include "processing/engines/voice_budget.h"
@@ -525,10 +526,10 @@ alignas(SoundDrum) PLACE_SDRAM_BSS char sampleForPreviewMemory[sizeof(SoundDrum)
 static_assert(__alignof__(paramManagerForSamplePreviewMemory) >= alignof(ParamManagerForTimeline));
 static_assert(__alignof__(sampleForPreviewMemory) >= alignof(SoundDrum));
 
-SampleRecorder* firstRecorder = nullptr;
+RecorderLists<SampleRecorder> recorders;
 
 bool isSampleBeingRecorded(Sample const* sample) {
-	for (SampleRecorder* recorder = firstRecorder; recorder != nullptr; recorder = recorder->next) {
+	for (SampleRecorder* recorder = recorders.roster(); recorder != nullptr; recorder = recorder->links.rosterNext) {
 		if (recorder->sample == sample) {
 			return true;
 		}
@@ -606,8 +607,26 @@ alignas(CACHE_LINE_SIZE) std::array<deluge::dsp::Q<31>, 2 * SSI_TX_BUFFER_NUM_SA
 // The reverb's own output, before it is mixed into renderingMemory, so the engine can tell when its tail has died away
 alignas(CACHE_LINE_SIZE) std::array<deluge::dsp::StereoSample, SSI_TX_BUFFER_NUM_SAMPLES> reverbOutputMemory;
 
+namespace {
+// [audio] The rendered window still to be output: the render's own cursor over renderingMemory. A recorder reads it
+// only as the render attaches it (startCursor()).
 StereoSample* renderingBufferOutputPos = renderingMemory.data();
 StereoSample* renderingBufferOutputEnd = renderingMemory.data();
+
+/// [audio] The render's cursor, for a recorder it attaches: the frames rendered and not yet output, and where the input
+/// the next frame output is paired with is in the input ring.
+RecorderStartCursor startCursor() {
+	return {.backlogFrames = static_cast<int32_t>(renderingBufferOutputEnd - renderingBufferOutputPos),
+	        .inputOffsetFrames = static_cast<uint32_t>((inputRingPos - reinterpret_cast<uintptr_t>(inputRing))
+	                                                   >> (NUM_MONO_INPUT_CHANNELS_MAGNITUDE + 2))};
+}
+
+/// [audio] Take the interaction tier's recorder requests: at a block's top, before the render feeds any recorder, or
+/// by a tier holding the render out.
+void takeRecorderRequests() {
+	recorders.take([](SampleRecorder& recorder) { recorder.startAt(startCursor()); });
+}
+} // namespace
 
 int32_t masterVolumeAdjustmentL;
 int32_t masterVolumeAdjustmentR;
@@ -650,8 +669,9 @@ void init() {
 
 	// Before the first render reads it.
 	voiceBudget.configure(deluge_cycle_hz(), DELUGE_VOICE_BUDGET_PERCENT);
-	deluge_audio_start();
+	// Before the render can run: its first block fills the ring from here
 	inputRingPos = (uintptr_t)inputRing;
+	deluge_audio_start();
 
 	VoicePool::get().repopulate();
 	VoiceSamplePool::get().repopulate();
@@ -1052,6 +1072,7 @@ extern "C" void deluge_app_render_skipped(void) noexcept {
 		deluge::playback::RenderBlockInteractionWatch interactionWatch;
 #endif
 		renderRetirementStep();
+		takeRecorderRequests();
 	} catch (...) {
 		// Nothing to report to: whatever this step did not let go of stays retired, and the next block's step takes it.
 	}
@@ -1118,6 +1139,8 @@ static void renderAppBlock(const DelugeStereoSample* in, DelugeStereoSample* out
 	// A new block: advance the lifetime epoch, then let go of everything retired since the last one -- before any
 	// walk below can reach it.
 	renderRetirementStep();
+	// The recorders the interaction tier has built or let go of since the last block, before any is fed
+	takeRecorderRequests();
 	// The last pass's batch, whole, before anything this block plays reads it: its rows, lists and tracks together
 	if (currentSong != nullptr) {
 		currentSong->live.rows.take(*currentSong);
@@ -1379,7 +1402,7 @@ WindowSinks stemExportSinks() {
 	    .before_measure =
 	        [](std::span<StereoSample> window) {
 		        SampleRecorder* recorder = foregroundRecorderPtr;
-		        if (recorder != nullptr
+		        if (recorder != nullptr && recorder->attached()
 		            && (recorder->mode == AudioInputChannel::OFFLINE_OUTPUT || recorder->mode == AudioInputChannel::MIX)
 		            // continue feeding audio if we're not finished recording
 		            && recorder->status < RecorderStatus::FINISHED_CAPTURING_BUT_STILL_WRITING) {
@@ -1786,6 +1809,12 @@ uint32_t routine() {
 				// The interaction tier runs this block's render work, as deluge_app_render's block holds it: the
 				// recorded values, the ticks and the render. It is the render tier while it does.
 				deluge::memory::RenderBlock renderBlock;
+				{
+					// The recorders built or let go of since the last block, as a live block takes them: the live
+					// render may run beside the export, so this holds it out while it does
+					AudioExcludedSection recorderRequests;
+					takeRecorderRequests();
+				}
 				if (currentSong != nullptr) {
 					currentSong->live.rows.take(
 					    *currentSong); // each offline block takes the last pass's batch, as a live one
@@ -1826,10 +1855,6 @@ uint32_t routine() {
 		}
 	}
 	return renders;
-}
-
-int32_t getNumSamplesLeftToOutputFromPreviousRender() {
-	return renderingBufferOutputEnd - renderingBufferOutputPos;
 }
 
 // Independent white-noise PRNG for the master output dither — deliberately separate from the synth-wide
@@ -1971,8 +1996,8 @@ static uint32_t outputStage(DelugeStereoSample* out, uint32_t produced, uint32_t
 
 		advanceInputRingPos(numSamplesOutputted);
 
-		// Go through each SampleRecorder, feeding them audio
-		for (SampleRecorder* recorder = firstRecorder; recorder != nullptr; recorder = recorder->next) {
+		// Go through each SampleRecorder the render has attached, feeding them audio
+		for (SampleRecorder* recorder = recorders.fed(); recorder != nullptr; recorder = recorder->links.feedNext) {
 
 			if (recorder->status >= RecorderStatus::FINISHED_CAPTURING_BUT_STILL_WRITING) {
 				continue;
@@ -2251,41 +2276,61 @@ deluge::dsp::fixed::timestretch::StretchContext stretchContext() {
 
 bool createdNewRecorder;
 
+namespace {
+/// [interaction] While the render is held, or has never run, take the recorder requests in its place: the render takes
+/// none until the hold ends, and a spec or the boot that holds it reads a recorder's start before it would.
+void takeRecorderRequestsWhileHeld() {
+	if (audioTicksHeld() || renderDomain().audio_epoch() == 0) {
+		AudioExcludedSection section;
+		takeRecorderRequests();
+	}
+}
+
+/// [interaction] Ask the render to let go of @p recorder, and free it once it has. Returns whether it was freed.
+bool freeOnceDetached(SampleRecorder& recorder) {
+	recorders.ask_detach(recorder);
+	takeRecorderRequestsWhileHeld();
+	if (!RecorderLists<SampleRecorder>::detached(recorder)) {
+		return false;
+	}
+	recorders.forget(recorder);
+	recorder.~SampleRecorder();
+	delugeDealloc(&recorder);
+	return true;
+}
+} // namespace
+
 void doRecorderCardRoutines() {
-
-	SampleRecorder** prevPointer = &firstRecorder;
 	int32_t count = 0;
-	while (true) {
+	SampleRecorder* recorder = recorders.roster();
+	while (recorder != nullptr) {
 		count++;
+		// Before the recorder can be freed below
+		SampleRecorder* const next = recorder->links.rosterNext;
 
-		SampleRecorder* recorder = *prevPointer;
-		if (!recorder) {
-			break;
-		}
+		if (!recorder->discardWanted) {
+			Error error = recorder->cardRoutine();
+			if (error != Error::NONE) {
+				deluge::base::notify::notice(error);
+			}
 
-		Error error = recorder->cardRoutine();
-		if (error != Error::NONE) {
-			deluge::base::notify::notice(error);
-		}
+			// If, while in the card routine, a new Recorder was added, then our linked list traversal state thing will
+			// be out of wack, so let's just get out and come back later
+			if (createdNewRecorder) {
+				break;
+			}
 
-		// If, while in the card routine, a new Recorder was added, then our linked list traversal state thing will
-		// be out of wack, so let's just get out and come back later
-		if (createdNewRecorder) {
-			break;
+			// If complete, discard it
+			if (recorder->status == RecorderStatus::AWAITING_DELETION) {
+				audio_log::debug("deleting recorder"_f);
+				recorder->discardWanted = true;
+			}
 		}
-
-		// If complete, discard it
-		if (recorder->status == RecorderStatus::AWAITING_DELETION) {
-			audio_log::debug("deleting recorder"_f);
-			*prevPointer = recorder->next;
-			recorder->~SampleRecorder();
-			delugeDealloc(recorder);
+		// Freed once the render has let go of it; until then each pass asks again
+		if (recorder->discardWanted) {
+			(void)freeOnceDetached(*recorder);
 		}
-
-		// Otherwise, move on
-		else {
-			prevPointer = &recorder->next;
-		}
+		recorder = next;
 	}
 
 	// Raised again only once its own popup has gone.
@@ -2366,6 +2411,23 @@ void slowRoutine() {
 	requestRecorderCardRoutines();
 }
 
+#ifdef DELUGE_HOST
+namespace {
+void (*recorderBuildInjection)() = nullptr;
+} // namespace
+
+void setRecorderBuildInjection(void (*hook)()) {
+	recorderBuildInjection = hook;
+}
+
+void hostSetRenderCursor(uint32_t inputOffsetFrames, uint32_t backlogFrames) {
+	inputRingPos = reinterpret_cast<uintptr_t>(
+	    inputRing + (inputOffsetFrames % SSI_RX_BUFFER_NUM_SAMPLES) * NUM_MONO_INPUT_CHANNELS);
+	renderingBufferOutputPos = renderingMemory.data();
+	renderingBufferOutputEnd = renderingMemory.data() + std::min<uint32_t>(backlogFrames, renderingMemory.size());
+}
+#endif
+
 // will need to take in the config argument
 SampleRecorder* getNewRecorder(int32_t numChannels, AudioRecordingFolder folderID, AudioInputChannel mode,
                                bool keepFirstReasons, bool writeLoopPoints, int32_t buttonPressLatency,
@@ -2387,6 +2449,12 @@ errorAfterAllocation:
 		return nullptr;
 	}
 
+#ifdef DELUGE_HOST
+	if (auto* hook = std::exchange(recorderBuildInjection, nullptr)) {
+		hook();
+	}
+#endif
+
 	if (mode == AudioInputChannel::SPECIFIC_OUTPUT) {
 		if (!outputRecordingFrom) {
 			audio_log::debug("Specific output recorder with no output provided"_f);
@@ -2399,8 +2467,19 @@ errorAfterAllocation:
 		}
 	}
 
-	newRecorder->next = firstRecorder;
-	firstRecorder = newRecorder;
+	// The render attaches the recorder, working out its start from its own cursor: at once when the render built it,
+	// else at its next block's top
+	if (deluge::memory::onRenderTier()
+	        ? !recorders.attach_now(*newRecorder, [](SampleRecorder& recorder) { recorder.startAt(startCursor()); })
+			: !recorders.add(*newRecorder)) {
+		if (mode == AudioInputChannel::SPECIFIC_OUTPUT) {
+			outputRecordingFrom->removeRecorder();
+		}
+		goto errorAfterAllocation;
+	}
+	if (!deluge::memory::onRenderTier()) {
+		takeRecorderRequestsWhileHeld();
+	}
 
 	createdNewRecorder = true;
 
@@ -2412,28 +2491,15 @@ errorAfterAllocation:
 	return newRecorder;
 }
 
-// Free only a settled recorder (SampleRecorder::settled): a cluster write still out borrows its buffer.
+// Free only a settled recorder (SampleRecorder::settled): a cluster write still out borrows its buffer. Freed at once
+// when the render has let go of it, else by the card routine once it has.
 void discardRecorder(SampleRecorder* recorder) {
-
-	int32_t count = 0;
-	SampleRecorder** prevPointer = &firstRecorder;
-	while (*prevPointer) {
-
-		count++;
-		if (*prevPointer == recorder) {
-			*prevPointer = recorder->next;
-			break;
-		}
-
-		prevPointer = &(*prevPointer)->next;
-	}
-
-	recorder->~SampleRecorder();
-	delugeDealloc(recorder);
+	recorder->discardWanted = true;
+	(void)freeOnceDetached(*recorder);
 }
 
 bool isAnyInternalRecordingHappening() {
-	for (SampleRecorder* recorder = firstRecorder; recorder; recorder = recorder->next) {
+	for (SampleRecorder* recorder = recorders.roster(); recorder; recorder = recorder->links.rosterNext) {
 		if (recorder->mode >= AUDIO_INPUT_CHANNEL_FIRST_INTERNAL_OPTION) {
 			return true;
 		}

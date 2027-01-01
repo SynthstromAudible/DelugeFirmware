@@ -23,6 +23,7 @@
 #include "model/sample/recorder_create_policy.h"
 #include "model/sample/recorder_finalize_policy.h"
 #include "model/sample/recorder_write_policy.h"
+#include "processing/engines/recorder_lists.h"
 
 #include "definitions_cxx.hpp"
 #include "io/stream.hpp"
@@ -62,6 +63,15 @@ struct RecorderConfig {
 /// A take's peaks between clusters (`deluge_storage_sample_peaks.h`).
 struct DelugePeaksTake;
 
+/// @brief [audio] The render's cursor as it attaches a recorder (SampleRecorder::startAt()).
+struct RecorderStartCursor {
+	/// The frames the render has rendered and not yet output.
+	int32_t backlogFrames = 0;
+	/// Where the input ring's read cursor is, in frames from the ring's start: the input paired with the next frame
+	/// output.
+	uint32_t inputOffsetFrames = 0;
+};
+
 class SampleRecorder {
 public:
 	SampleRecorder() = default;
@@ -70,6 +80,11 @@ public:
 	            bool shouldRecordExtraMargins, AudioRecordingFolder newFolderID, int32_t buttonPressLatency,
 	            Output* outputRecordingFrom, RecorderConfig config = {});
 	void setRecordingThreshold(RecorderConfig config);
+	/// @brief [audio] Work out where the take starts from the render's cursor as the render attaches the recorder:
+	///        the frames it skips and, for an input source, where it starts reading the input.
+	void startAt(RecorderStartCursor cursor);
+	/// @brief [audio] Whether the render has attached this recorder and may feed it.
+	[[nodiscard]] bool attached() const noexcept { return links.attached; }
 	void feedAudio(std::span<StereoSample> input, bool applyGain = false, uint8_t gainToApply = 5);
 	Error cardRoutine();
 	void endSyncedRecording(int32_t buttonLatencyForTempolessRecording);
@@ -83,7 +98,10 @@ public:
 	};
 	void abort();
 
-	SampleRecorder* next{};
+	/// This recorder's places in AudioEngine::recorders: the roster and the render's feed list.
+	AudioEngine::RecorderLinks<SampleRecorder> links;
+	/// [interaction] Discarded: freed once the render has let go of it (AudioEngine::discardRecorder()).
+	bool discardWanted = false;
 
 	gsl::owner<Sample*> sample{};
 
@@ -190,6 +208,10 @@ public:
 	float startValueThreshold{};
 
 	int32_t* sourcePos{};
+	/// The frames the take starts after the input reaches the render, before the render's cursor is added: the
+	/// input's lag less the button press's latency for an input source, else none. Set up by setup(), used by
+	/// startAt().
+	int32_t startLead_ = 0;
 
 	/// @warning A start-here for `highsiderr`-adjacent audio bugs. When this member's type last
 	/// changed, SampleRecorder's object size and allocation timing changed with it, and one

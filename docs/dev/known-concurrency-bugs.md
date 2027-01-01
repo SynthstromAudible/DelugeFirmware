@@ -30,8 +30,9 @@ reported "not seen" rather than closed.
 racing tiers; its trailing index groups the sites by shared state. Every open site is audio × interaction, except
 `deluge_debug_now_frames` (audio × storage). The groups:
 
-- **Render-routine globals** — `audioSampleTimer`, `renderingBufferOutputPos`, `renderInStereo`,
-  `bypassCulling`, read or written from both tiers.
+- **Render-routine globals** — `audioSampleTimer`, `renderInStereo`, `bypassCulling`, read or written from both
+  tiers. The render's output cursor (`renderingBufferOutputPos/End`) is its own: a recorder reads it only as the render
+  attaches it.
 - **Reverb** — closed by P5-5 plan W5: the render plays the reverb's knobs, pan and sidechain from its own working
   copies, set only when it takes the song's settings part with the pass's batch (`model/song/settings_publication.h`);
   the rescan request (`mustUpdateReverbParamsBeforeNextRender`) is an atomic the render exchanges. The model rebuild
@@ -39,7 +40,15 @@ racing tiers; its trailing index groups the sites by shared state. Every open si
 - **The current song and playback handler** — `currentSong`, `loadSongUI`, `playbackHandler`, `arrangement`, and
   the sequencer tick's play positions (`processCurrentPos` on clips, note rows, params), set by `setupPlayback`
   while the render ticks.
-- **The recorder list and monitoring** — `AudioEngine::firstRecorder`, `audioRecorder`.
+- **The recorder list** — closed: `AudioEngine::RecorderLists` (`processing/engines/recorder_lists.h`) keeps the
+  recorders alive on the interaction tier and the recorders fed on the render, each list with one writer. A recorder
+  the interaction tier builds reaches the render as an attach request, taken at a block's top, where the render works
+  out the take's start (`SampleRecorder::startAt`) from its own cursor; a detach request lets go of it, and the
+  interaction tier frees it once the render says it has. A recorder the render builds (a clip's take on the tick) it
+  attaches at once and hands to the roster through the other queue. While the render is held, the holder takes the
+  requests in its place, inside an `AudioExcludedSection`.
+- **Monitoring and the foreground recording** — `foregroundRecorderPtr`, `foregroundSource`, `audioRecorder`; the
+  foreground recording becomes a third request on the recorders' queue (fix/foreground-recorder-request).
 - **Arpeggiator settings** — a clip's arp (`InstrumentClip::arpSettings`, read through `Kit::getArpSettings` and
   `activeClip`), written or cloned by the UI while the render reads it: W6b's. A kit row's arp settings are no longer
   written by the UI (P5-5 plan W6a-ii): the render's arp object is its own, set from the track table it takes. The

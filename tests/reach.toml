@@ -3302,6 +3302,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/record_handle_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/record_pairs_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/recorder_scene_spec.cpp" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/recorder_start_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/recording_changes_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/redraw_facts_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/region_interpolation_spec.cpp" = ["ui-scenes-spec"]
