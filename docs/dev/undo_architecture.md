@@ -78,7 +78,8 @@ skips a store the change did not write.
     before and after rather than steps or a copy. Undo gives the lane its version back, refused where the lane no longer
     holds the version the record left it at; it allocates nothing. The owners' records follow (below); the render reads
     only publications (P5-5 1c-i: the topology published at each operation's end and at a song swap, lanes and bases
-    before a player binds them, model payloads freed two render blocks after they are let go of), and a refresh that
+    before a player binds them -- since plan W8, lanes ride the song batch --, model payloads freed two render blocks
+    after they are let go of), and a refresh that
     finds a track unchanged keeps its version, so an undo's restored version stays the one it restored;
   - owner records are versions found by id (P5-5 step 1b-i): an output's record, a drum's (with its instrument slot), an
     effect chain, each owner's baselines, the mapping table and a topology track each hold a shared payload
@@ -286,6 +287,14 @@ skips a store the change did not write.
       fault (`render_clip_field_read_faults()`, E495 on an alpha or beta image). The records' edits
       (`ModelEdit::ClipRecord`) still hold the render: it writes them on its tick (a take's length and section, a
       launch style, an overdub's basics, an audio clip it makes) until plan W4 moves those writes off it.
+    - **Lanes (P5-5 plan W8).** The render plays a collection's lanes only as the last batch it took carried them
+      (`modulation::LaneBatch`, `RowBatch::lanes`; `docs/dev/params.md`): a lane Edit, its undo and its redo build a
+      snapshot at the operation's end that is held for the job's batch, handed over with the rows the same operations
+      changed, and installed at the batch's take, so publishing a lane holds the render off no more. A collection keeps
+      the snapshot the render plays (`played()`) and the newest built (`newest()`) apart; snapshots share unchanged
+      lanes, each counted. An arrangement take's next repeat rides the batch, stamped with the repeat it was built
+      for. A collection the batch does not carry (a song not yet current, a spare, a set a bind reaches first, the
+      sample preview) is installed directly where the render's reach of it begins (`DirectInstall`).
     - **Row lists (P5-5 plans B-iii-b-ii-b-ii and B-iii-b-ii-c).** The render plays a melodic or kit clip's rows
       through its row players, from the published records alone, so an Edit or a restore that adds, drops or reorders
       such a clip's rows runs with the render live (`ModelEdit::RowListUnwalked`): the render hears the new list with
