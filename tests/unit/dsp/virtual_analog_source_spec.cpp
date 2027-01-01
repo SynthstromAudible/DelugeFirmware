@@ -196,7 +196,7 @@ describe vae_spec("deluge::instruments::classic::audio::sources::VirtualAnalogSo
 		expect(engine.phase().raw()).to_equal(ref.phase().raw());
 	});
 
-	// adjust_pitch (instruments/classic/audio/controls/pitch.cppm) reports success with a zero increment when its pitch multiply rounds down to nothing. A
+	// adjusted_pitch (instruments/classic/audio/controls/pitch.cppm) returns a zero increment when its pitch multiply rounds down to nothing. A
 	// pulse width turns that into a self-sync whose resetter is the oscillator's own zero increment, which no caller
 	// guard can see; an explicit sync can pass a stalled master straight through. Either divides by zero unless the
 	// sync machinery treats the stalled resetter as never crossing. Returning at all is the assertion.

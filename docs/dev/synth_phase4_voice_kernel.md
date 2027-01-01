@@ -58,7 +58,7 @@ values in `BlockValues`, `src/instruments/classic/audio/backend/block_values.cpp
 ## The L2 boundary
 
 **Voice-rendering state (belongs in the kernel):** the per-source engines/components
-(`{ringmod,subtractive,fm,sample}_engine`, `dx7_engine`, `input_engine`, the VA/wavetable components), the
+(the engines module's partitions in `instruments/classic/audio/engines/`, the sources in `sources/`), the
 envelopes, `lfo2`/`lfo4`, `filterSet`, oscillator phase/feedback, and the `VoiceParams` data plane
 (`params`, the classic matrix's `ParamPlane<Scope::Voice>`) the matrix fills.
 

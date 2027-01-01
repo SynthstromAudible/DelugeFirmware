@@ -399,7 +399,10 @@ anyway is a fault (`renderModelReads`): it finds nothing and changes nothing, ge
 (`commitWorkingCopies()`), since the render writes the working copies the commit reads. Note vectors and rows (`Nodes`)
 and the records (`Records`: the owners' record stores, the baselines tables, the topology's track list) still hold it
 off: the render walks them in the model. The song's settings record (`Settings`, probe container `SETTINGS_RECORD`)
-does not: the render reads it only as the pass's batch published it.
+does not: the render reads it only as the pass's batch published it. A clip's fields and an audio clip's record
+(`ClipRecord`, probe container `CLIP_RECORD`) still do: the render reads them only as the clip's view
+(`model/clip/clip_view.h`), which the batch carries, but writes them on its tick (a take's length and section, a launch
+style, an overdub's basics, an audio clip it makes) until P5-5 W4 moves those writes off it.
 
 The render tier is what `deluge::memory::onRenderTier()` says: the audio tier, or a render block
 (`deluge::memory::RenderBlock`) for the tier that entered it: `deluge_app_render`'s, a host harness's, and each block of

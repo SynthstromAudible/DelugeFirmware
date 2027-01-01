@@ -8,7 +8,6 @@
 // synth::Voice played on the host, with nothing of the app: notes through the kernel's lifecycle, rendered from a
 // RenderConfig, with fake ports behind its sources.
 
-#include "instruments/classic/audio/modulation/envelope.h"
 #include "modulation/params/param.h"
 #include "plugin/types/voice_priority.h"
 
@@ -31,6 +30,8 @@ import deluge.instruments.classic.types;
 import deluge.instruments.classic.state;
 import deluge.instruments.classic.patch;
 import deluge.instruments.classic.audio.matrix;
+import deluge.instruments.classic.audio.modulation;
+import deluge.dsp.fixed.filter;
 
 using namespace deluge::synth;
 using namespace deluge::instruments::classic::audio::voicing;
@@ -40,7 +41,10 @@ using namespace deluge::instruments::classic::patch;
 
 using namespace deluge::instruments::classic::state;
 using namespace deluge::synth::test;
+namespace params = deluge::modulation::params;
 namespace matrix = deluge::instruments::classic::audio::matrix;
+using deluge::instruments::classic::audio::modulation::EnvelopeStage;
+using deluge::instruments::classic::audio::modulation::kSoftCullRate;
 
 // clang-format off
 describe synth_voice_spec_body("synth::Voice", ${
@@ -111,7 +115,7 @@ describe synth_voice_spec_body("synth::Voice", ${
 			}
 			loudest = std::max(loudest, peak);
 			released_before_end = released_before_end
-			    || (rig->voice.envelope(0).stage() >= Envelope::Stage::Release
+			    || (rig->voice.envelope(0).stage() >= EnvelopeStage::Release
 			        && rig->samples[0][0].bytes_left_to_end() > 0);
 		}
 		expect(loudest).to_be_greater_than(int64_t{1} << 16);
@@ -127,7 +131,7 @@ describe synth_voice_spec_body("synth::Voice", ${
 		for (int32_t i = 0; i < 20; i++) {
 			render_block(*rig, setup, cfg, nullptr, false);
 		}
-		expect(rig->voice.envelope(0).stage()).to_be_less_than(Envelope::Stage::Release);
+		expect(rig->voice.envelope(0).stage()).to_be_less_than(EnvelopeStage::Release);
 	});
 
 	it("fast-releases to silence", _{
@@ -137,7 +141,7 @@ describe synth_voice_spec_body("synth::Voice", ${
 		expect(rig->voice.note_on(setup, snapshot(SynthMode::Subtractive), note(60), rig->clock(), 1, rig->noise)).to_be_true();
 		render_block(*rig, setup, cfg);
 		render_block(*rig, setup, cfg);
-		expect(rig->voice.do_fast_release(kSoftCullIncrement, rig->clock())).to_be_true();
+		expect(rig->voice.do_fast_release(kSoftCullRate.raw(), rig->clock())).to_be_true();
 		expect(blocks_until_silent(*rig, setup, cfg, 64)).to_be_less_than(64);
 	});
 
@@ -166,7 +170,6 @@ describe synth_voice_spec_body("synth::Voice", ${
 		setup.initial_patching.depths[0] = deluge::dsp::Q<30>::from_raw(-(1 << 28));
 		setup.initial_patching.preset_values[params::LOCAL_ENV_1_ATTACK] = deluge::dsp::Q<31>::from_raw(kMin);
 		setup.initial_patching.preset_values[params::LOCAL_ENV_1_SUSTAIN] = deluge::dsp::Q<31>::from_raw(kMax);
-		setup.attack_is_zero[1] = true;
 		RenderConfig cfg = config(SynthMode::Subtractive, OscType::Saw);
 		cfg.values.local_sources_patched_to_anything = 1U << std::to_underlying(PatchSource::Envelope1);
 		expect(rig->voice.note_on(setup, snapshot(SynthMode::Subtractive), note(60), rig->clock(), 1, rig->noise)).to_be_true();
@@ -196,6 +199,27 @@ describe synth_voice_spec_body("synth::Voice", ${
 			rig->voice.note_off(off, true, rig->clock());
 			expect(blocks_until_silent(*rig, setup, cfg, 400)).to_be_less_than(400);
 		}
+	});
+
+	// Its parts ending fast-releases a filtered voice inside the render, after the render's stamp; a mono retrigger
+	// before the next render stamps the stage it enters at the retrigger's own clock
+	it("stamps a retrigger after its parts ended the note at the retrigger's clock", _{
+		auto rig = std::make_unique<Rig>();
+		rig->samples[0][0] = FakeSamplePort{200};
+		const NoteSetup setup = note_setup(OscType::Sample);
+		RenderConfig cfg = config(SynthMode::Subtractive, OscType::Sample);
+		cfg.values.low_pass = {.kind = deluge::dsp::fixed::LowPassSlot::Kind::LADDER};
+		expect(rig->voice.note_on(setup, snapshot(SynthMode::Subtractive), note(60), rig->clock(), 1, rig->noise)).to_be_true();
+		for (int32_t i = 0; i < 8 && !rig->voice.fast_releasing(); i++) {
+			expect(render_block(*rig, setup, cfg)).to_be_true();
+		}
+		expect(rig->voice.fast_releasing()).to_be_true();
+		const uint32_t retrigger_tick = rig->clock_next;
+		expect(rig->voice.note_on(setup, snapshot(SynthMode::Subtractive), note(62), rig->clock(), 1, rig->noise)).to_be_true();
+		expect(rig->voice.releasing()).to_be_false();
+		constexpr uint32_t kTimeBits = 0x00FF'FFFF;
+		expect(rig->voice.priority_rating(deluge::plugin::VoicePriority::Medium, 1) & kTimeBits)
+		    .to_equal((0U - retrigger_tick) & kTimeBits);
 	});
 
 	it("ranks a voice of a sound with more voices sooner in the cull order", _{

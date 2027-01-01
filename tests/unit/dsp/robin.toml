@@ -17,6 +17,7 @@ host_sources = [
     "reference_mi_macro_spec.cpp",
     "mi_physical_reference_spec.cpp",
     "analog_drums_reference_spec.cpp",
+    "classic_modulation_bench_spec.cpp",
 ]
 arm_support = ["reference_neon_fm_kernel.s"]
 arm_defines = ["DSP_SPEC_ON_QEMU", "DELUGE_DX7_ASM_PIN=1"]
@@ -43,6 +44,8 @@ sources = [
 ]
 include_dirs = ["../../../src/deluge", "../../../src", "../../../include"]
 deps = ["etl", "dsp_vector", "dsp_drivers", "dsp_fixed", "argon", "neon", "dsp_core", "instruments_classic_public"]
+# The modulation module's interface, which its implementation units above implement
+compile_deps = ["instruments_classic_audio"]
 link_deps = ["abort_report"]
 link_flags = ["-Wl,--no-undefined"]
 

@@ -100,8 +100,6 @@ struct NoteSetup {
 	std::array<dsp::Q<31>,
 	           instruments::classic::audio::matrix::kSources<instruments::classic::audio::matrix::Scope::Sound>>
 	    global_source_values{};
-	std::array<bool, instruments::classic::types::kNumEnvelopes>
-	    attack_is_zero{}; ///< Per envelope: its attack is at its minimum
 	std::array<bool, instruments::classic::types::kNumModulators>
 	    modulator_audible{}; ///< Per FM modulator: its volume is not silent
 	/// The block the initial patching reads: every param's preset

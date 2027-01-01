@@ -75,6 +75,9 @@ enum class ModelEdit : uint8_t {
 	                 ///< (model::RowPublishing)
 	Settings,        ///< the song's settings record, which the render reads only as the batch published it
 	                 ///< (model/song/settings_publication.h)
+	ClipRecord,      ///< a clip's fields or an audio clip's record (its version swapped, or its store's map), which the
+	                 ///< render reads only as the clip's view (model/clip/clip_view.h); held until W4 moves the
+	                 ///< render's own writes of them off it
 	RowList,         ///< an insert, erase, reorder or reallocation of a clip's row list while the render walks it (a
 	                 ///< kit's, a take's): an EditGuard given RowList and no hold reports RowListUnwalked
 	RowListUnwalked, ///< the same edit of a row list the render plays only as its clip published it (a melodic

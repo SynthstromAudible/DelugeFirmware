@@ -27,7 +27,6 @@
 #include "effects/state.h"
 #include "extern.h"
 #include "host/chains/params.h"
-#include "instruments/classic/audio/modulation/envelope.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
 #include "io/usb/usb_audio.h"
@@ -736,7 +735,9 @@ const deluge::plugin::clap::DelugeBudget kLegacyBudget{
 			        sound->cull(deluge::plugin::CullKind::Immediate);
 			        break;
 		        case deluge::plugin::CullKind::FastRelease:
-			        sound->cull(deluge::plugin::CullKind::FastRelease, 2 * kSoftCullIncrement);
+			        // Raw: the cull takes the envelope's rate as its word
+			        sound->cull(deluge::plugin::CullKind::FastRelease,
+					            2 * deluge::instruments::classic::audio::modulation::kSoftCullRate.raw());
 			        break;
 		        case deluge::plugin::CullKind::SpeedUp:
 			        sound->cull(deluge::plugin::CullKind::SpeedUp);
@@ -2543,8 +2544,8 @@ void retire(Clip* clip) {
 	// MIDI follow remembers the clip each held note went to, so the note-off reaches the same clip: a key released
 	// after this would otherwise send its note-off through the retired clip.
 	midiFollow.removeClip(clip);
-	if (currentSong != nullptr && clip->type == ClipType::INSTRUMENT) {
-		currentSong->live.rows.gone(*static_cast<InstrumentClip*>(clip)); // no batch names it once it is handed over
+	if (currentSong != nullptr) {
+		currentSong->live.rows.gone(*clip); // no batch names it once it is handed over
 	}
 	republish_without(clip);
 	handOver(RetireRequest{.clip = clip}, clip, [](void* p) {

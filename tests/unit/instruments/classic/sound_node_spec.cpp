@@ -50,7 +50,6 @@ import deluge.serialization.value;
 namespace {
 
 namespace sch = deluge::serialization::schema;
-using namespace deluge::synth;
 using namespace deluge::instruments::classic::types;
 using namespace deluge::instruments::classic::state;
 using deluge::dsp::ChannelSelect;

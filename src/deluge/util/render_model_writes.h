@@ -7,6 +7,8 @@
 //
 // Compiled in only with ALPHA_OR_BETA_VERSION (definitions.h); otherwise note_model_write() counts nothing.
 
+#include "definitions.h"
+
 import std.compat;
 
 namespace deluge {
@@ -169,19 +171,34 @@ struct RenderReads {
 };
 
 namespace detail {
-void count_clip_field_read() noexcept;
+void clip_fields_record_read() noexcept;
 void count_clip_list_read() noexcept;
 void count_output_list_read() noexcept;
 } // namespace detail
 
-/// @brief [render] [interaction] Counts a read of a clip's fields when the caller is on the render tier: on the host
-///        only, where the harnesses report them. The device reads no count, and its SRAM spares no call at every clip
-///        access.
-inline void note_clip_field_read() noexcept {
-#ifdef DELUGE_HOST
-	detail::count_clip_field_read();
+/// @brief [render] [interaction] Notes a read of a clip's fields or an audio clip's record (Clip::fields(),
+///        AudioClip::doc()). On the render tier it is counted, and outside a RenderReadProbe it is a fault, running the
+///        clip-field hook: the render reads a clip's view (W2). The harnesses gate it on the host, and an
+///        ALPHA_OR_BETA_VERSION device image fails on it (E495). A release image makes no call.
+inline void note_clip_fields_record_read() noexcept {
+#if defined(DELUGE_HOST) || ALPHA_OR_BETA_VERSION
+	detail::clip_fields_record_read();
 #endif
 }
+
+/// @brief [task] The render's reads of a clip's fields or an audio clip's record since boot outside any
+///        RenderReadProbe: each is a fault.
+/// @return The count.
+uint32_t render_clip_field_read_faults() noexcept;
+
+/// @brief [task] Has @p hook run at each render read of a clip's fields or record outside a RenderReadProbe (the
+///        scene audit notes its site); null for none.
+/// @return The hook it replaces, for a spec of the fault itself to put back.
+void (*set_clip_field_read_hook(void (*hook)()) noexcept)();
+
+/// @brief [task] Takes @p faults off render_clip_field_read_faults(): faults a spec of the fault itself made on
+///        purpose, which no audit then judges.
+void excuse_clip_field_read_faults(uint32_t faults) noexcept;
 
 /// @brief [render] [interaction] Counts an access of a clip list when the caller is on the render tier (the host only).
 inline void note_clip_list_read() noexcept {
@@ -218,6 +235,10 @@ extern "C" uint32_t deluge_render_row_list_read_faults(void);
 
 /// @brief [task] render_reads().clip_fields, for the harness: reported, not judged.
 extern "C" uint32_t deluge_render_clip_field_reads(void);
+
+/// @brief [task] render_clip_field_read_faults(), for the harness and the scene audit.
+/// @return The count.
+extern "C" uint32_t deluge_render_clip_field_read_faults(void);
 
 /// @brief [task] render_reads().clip_lists, for the harness: reported, not judged.
 extern "C" uint32_t deluge_render_clip_list_reads(void);

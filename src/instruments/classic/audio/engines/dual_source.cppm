@@ -17,7 +17,6 @@
 
 module;
 
-#include "instruments/classic/audio/engines/slot_engine.h"
 #include "instruments/classic/audio/voice/voice_inputs.h"
 
 export module deluge.instruments.classic.audio.engines:dual_source;
@@ -28,12 +27,13 @@ import deluge.instruments.classic.audio.backend;
 import deluge.instruments.classic.audio.voicing;
 import deluge.instruments.classic.types;
 import deluge.synth.source;
+import :slot;
 
 export namespace deluge::instruments::classic::audio::engines {
 
 /// @brief The dual-source family: two source slots per unison part, the A→B osc sync, and the noise source.
 /// Subtractive and ring-mod derive from it and keep their own render loops.
-class DualSourceEngine : public synth::SlotEngine {
+class DualSourceEngine : public SlotEngine {
 public:
 	/// The note-off: a sample with loop points plays on past its loop end (or ends now), a DX7 starts its release.
 	void release(std::span<voicing::UnisonPart> parts, const synth::ReleaseInfo& info,

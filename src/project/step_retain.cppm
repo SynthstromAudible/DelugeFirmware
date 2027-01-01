@@ -21,7 +21,7 @@ module;
 #include "project/topology/ids.h"
 
 /// @file
-/// @brief What a step's versions keep alive through their stores: the drums and the outputs they name.
+/// @brief What a step's versions keep alive through their stores: the drums, the outputs and the clips they name.
 export module deluge.project.step_retain;
 
 import std.compat;
@@ -33,6 +33,8 @@ export namespace deluge::project {
 ///        - Drums: each kit row of a track version whose kit the step changed (a track whose device the step left as
 ///          it was gives back the rows it holds: no row comes back by it), and each drum whose record a pair holds.
 ///        - Outputs: the track of each pair that makes or erases a track.
+///        - Clips: the clip of each place pair that makes or erases a place: a clip out of the lists lives unlisted
+///          while a step can put it back.
 ///        Move-only; destroying it, or taking another's retains in place of its own (take()), releases what it
 ///        retained. A release calls the followers of the keys it lets go of last: a throw from one passes out of
 ///        take(), which has taken the other's retains by then; the keys not yet released stay retained.
@@ -46,7 +48,7 @@ public:
 	StepRetain& operator=(const StepRetain&) = delete;
 	StepRetain(StepRetain&& other) noexcept
 	    : retains_{std::exchange(other.retains_, nullptr)}, drums_{std::move(other.drums_)},
-	      tracks_{std::move(other.tracks_)} {}
+	      tracks_{std::move(other.tracks_)}, clips_{std::move(other.clips_)} {}
 	StepRetain& operator=(StepRetain&&) = delete; // a release can throw: take() says so
 	/// @brief Takes @p other's retains, then releases its own: a key both retain stays retained, @p other's retain on
 	///        it having been taken when @p other was made.
@@ -56,6 +58,7 @@ public:
 		retains_ = std::exchange(incoming.retains_, nullptr);
 		drums_ = std::move(incoming.drums_);
 		tracks_ = std::move(incoming.tracks_);
+		clips_ = std::move(incoming.clips_);
 		old.release();
 	}
 
@@ -63,6 +66,8 @@ public:
 	[[nodiscard]] std::span<const KitRowId> drums() const noexcept { return drums_; }
 	/// @return The tracks whose outputs it retains.
 	[[nodiscard]] std::span<const TrackId> tracks() const noexcept { return tracks_; }
+	/// @return The clips it retains.
+	[[nodiscard]] std::span<const ClipId> clips() const noexcept { return clips_; }
 
 private:
 	/// @brief Lets go of its retains: it holds none from the start, so a throw from a follower leaves it empty.
@@ -71,6 +76,7 @@ private:
 	StoreRetains* retains_{nullptr};
 	model_vector<KitRowId> drums_;
 	model_vector<TrackId> tracks_;
+	model_vector<ClipId> clips_;
 };
 
 } // namespace deluge::project

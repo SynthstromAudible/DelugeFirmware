@@ -345,6 +345,23 @@ void park_params(::Song& song, const ParamOwner& owner, Clip& clip, ParamManager
 	}
 }
 
+bool park_lanes(::Song& song, const ParamOwner& owner, Clip& clip, ParamManagerForTimeline& manager) {
+	if (!manager.containsAnyMainParamCollections()) {
+		return true;
+	}
+	const std::optional<ParamOwnerKey> key = tree_key_for(owner, &clip);
+	if (!key) {
+		return false; // not adopted yet: only a hand-over of the collections parks them
+	}
+	if (ExpressionParamSet* expression = manager.getExpressionParamSet()) {
+		expression->ownExternalStore();
+	}
+	if (!bound_to_tree(manager)) {
+		bind_to_tree(song.project, *key, manager);
+	}
+	return true; // the owner's view waits until the collections have left their row (show_parked_lanes)
+}
+
 void show_parked_lanes(::Song& song, const ParamOwner& owner) {
 	// An owner with no clip and no clipless set plays its first parked lanes, as main played its first backup
 	ParamManagerForTimeline* clipless = clipless_slot_of(owner);
@@ -375,6 +392,48 @@ bool take_parked(::Song& song, const ParamOwner& owner, Clip& clip, ParamManager
 		bind_to_tree(song.project, *key, into);
 	}
 	return true;
+}
+
+bool can_take_parked(::Song& song, const ParamOwner& owner, const Clip& clip) {
+	const std::optional<ParamOwnerKey> key = tree_key_for(owner, &clip);
+	const std::optional<project::OwnerId> id = owner_id(owner);
+	const auto held = [&](bool exact) {
+		if (const auto* drum = std::get_if<Drum*>(&owner)) {
+			return (exact ? deluge::bridge::held_params_exact(*drum, &clip) : deluge::bridge::held_params(*drum, &clip))
+			       != nullptr;
+		}
+		const auto output = std::get<Output*>(owner);
+		return (exact ? deluge::bridge::held_params_exact(output, &clip) : deluge::bridge::held_params(output, &clip))
+		       != nullptr;
+	};
+	// As take_parked_lanes looks, in its order, taking nothing
+	const bool adopted = std::holds_alternative<Drum*>(owner)
+	                         ? std::get<Drum*>(owner)->doc() != nullptr && id.has_value()
+	                         : std::get<Output*>(owner)->doc() != nullptr && id.has_value();
+	if (!key || !adopted) {
+		if (held(false)) {
+			return true;
+		}
+		if (!key) {
+			return false;
+		}
+	}
+	if (held(true) || (read_tree_slot(song.project, *key) != nullptr && parked(song, owner, clip.id()))) {
+		return true;
+	}
+	ParamManagerForTimeline* clipless = clipless_slot_of(owner);
+	if (clipless != nullptr && !*clipless_view_flag_of(owner) && clipless->containsAnyMainParamCollections()) {
+		return true;
+	}
+	if (held(false)) {
+		return true;
+	}
+	if (!id || std::holds_alternative<project::ClipId>(*key)) {
+		return false;
+	}
+	return std::ranges::any_of(song.project.backed_params.keys_of(*id), [&](const project::BackedParamKey& entry) {
+		return entry.clip_id && *entry.clip_id != clip.id() && parked(song, owner, *entry.clip_id);
+	});
 }
 
 namespace {

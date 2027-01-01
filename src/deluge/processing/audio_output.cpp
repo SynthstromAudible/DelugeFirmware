@@ -264,8 +264,12 @@ void AudioOutput::resetEnvelope() {
 	if (activeClip) {
 		AudioClip* activeAudioClip = (AudioClip*)activeClip;
 
-		bool directlyToDecay = (activeAudioClip->attack() == -2147483648);
-		envelope.note_on(directlyToDecay, deluge::dsp::Q<31>::max());
+		const bool directlyToDecay = (activeAudioClip->attack() == -2147483648);
+		std::ignore = envelope.start({
+		    .attack = directlyToDecay ? deluge::instruments::classic::audio::modulation::AttackStart::SkipToDecay
+			                          : deluge::instruments::classic::audio::modulation::AttackStart::Attack,
+		    .sustain = deluge::dsp::Q<31>::max(),
+		});
 	}
 	amplitudeLastTime = {};
 	overrideAmplitudeEnvelopeReleaseRate = 0;
@@ -314,10 +318,19 @@ bool AudioOutput::renderContent(ModelStackWithTimelineCounter* modelStack, std::
 renderEnvelope:
 			// The centred envelope made unipolar: halved, plus a half
 			const deluge::dsp::Q<31> amplitudeLocal = add_wrap(
-			    halve_floor(envelope.render_audio_clip(render.size(), attack, 8388608, deluge::dsp::Q<31>::max(), 0)),
+			    halve_floor(envelope
+				                .render_clip(render.size(),
+				                             {
+			                                     // Raw: the attack's word is the envelope's rate
+			                                     .attack = deluge::dsp::UQ<23>::from_raw(static_cast<uint32_t>(attack)),
+			                                     .decay = deluge::dsp::UQ<23>::one(),
+			                                     .release = {},
+			                                     .sustain = deluge::dsp::Q<31>::max(),
+			                                 })
+				                .level),
 			    deluge::dsp::q<31>(0.5));
 
-			if (envelope.stage() >= Envelope::Stage::Off) {
+			if (envelope.stage() >= deluge::instruments::classic::audio::modulation::EnvelopeStage::Off) {
 				if (activeAudioClip.doingLateStart) {
 					resetEnvelope();
 					goto renderEnvelope;

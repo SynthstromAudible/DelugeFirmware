@@ -165,7 +165,8 @@ template <std::derived_from<ReversibleEdit> T, class... Args>
 [[nodiscard]] Error apply(Context& ctx, ReversibleEdit& edit, Action* step, const RunKey& run);
 
 /// @brief The pairs @p step recorded last (the newest record, when it is record pairs) revert before the step's other
-///        records, undo and redo alike: they put back the tracks those records read (edits::replace_track's).
+///        records, undo and redo alike: they put back the tracks those records read (edits::replace_track's). The pairs
+///        of a clip an older record of the step places move into that record (RecordPairs::take_clips_of).
 void lead_newest_pairs(Action& step);
 
 /// @brief Records @p inverse, of a change already made (the render's, at the commit), into @p step as an Edit's is:

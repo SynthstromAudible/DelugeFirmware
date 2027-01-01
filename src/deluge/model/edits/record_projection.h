@@ -133,6 +133,13 @@ struct Follow<project::TrackRecords> : FollowDefault<project::TrackRecords> {
 	static void restore(Context& ctx, const project::PairsOf<project::TrackRecords>& pairs);
 };
 
+/// A clip's place is put back as a record, and the clips stage makes the runtime lists follow at the restore's
+/// operation end: an undo refuses to bring back a place whose clip the song no longer holds (listed, or kept unlisted).
+template <>
+struct Follow<project::ClipPlaceRecords> : FollowDefault<project::ClipPlaceRecords> {
+	static bool admits(const Context& ctx, const project::ClipId& key, const project::Shared<project::ClipPlace>& back);
+};
+
 /// A drum's record lives as long as its drum (in a kit, or kept by the hibernation): an undo erases none whose drum
 /// is still there, and refuses to bring one back whose drum is gone.
 template <>

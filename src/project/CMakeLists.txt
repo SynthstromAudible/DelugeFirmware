@@ -16,6 +16,8 @@ target_sources(deluge_project PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURR
                FILES ${CMAKE_CURRENT_LIST_DIR}/transaction.cppm
                      ${CMAKE_CURRENT_LIST_DIR}/change_feed.cppm ${CMAKE_CURRENT_LIST_DIR}/retains.cppm
                      ${CMAKE_CURRENT_LIST_DIR}/step_retain.cppm
+                     # deluge.project.clip_places: each clip's place in the song
+                     ${CMAKE_CURRENT_LIST_DIR}/clip_places.cppm
                      # deluge.project.row_order: a kit clip's rows in order
                      ${CMAKE_CURRENT_LIST_DIR}/row_order.cppm)
 # The model's codecs and edits run on the UI tier, off the audio path.

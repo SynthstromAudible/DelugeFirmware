@@ -51,6 +51,7 @@
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 import std.compat;
+import deluge.project.clip_places;
 
 namespace deluge::project {
 
@@ -139,6 +140,13 @@ public:
 	/// @brief @p changed runs whenever a row's record may have changed (RowsChanged). A copy of the song carries none.
 	/// @return The hook it replaces.
 	RowsChanged on_rows_changed(RowsChanged changed) noexcept { return std::exchange(rows_changed_.hook, changed); }
+	/// @brief @p changed runs whenever a clip's fields or audio record may have changed (ClipChanged). A copy of the
+	///        song carries none.
+	/// @return The hook it replaces.
+	ClipChanged on_clip_changed(ClipChanged changed) noexcept { return std::exchange(clip_changed_.hook, changed); }
+	/// @brief Runs the clip hook for @p clip: its fields or its audio record are written, before or after the write
+	///        within the same operation (the app reads them at the operation's end).
+	void clip_changed(ClipId clip) const;
 
 	/// @brief A copy of @p clip's fields, none where the clip is gone: what an undo step holds, never the live record,
 	///        which the render writes in place (a take lengthening its clip).
@@ -248,6 +256,10 @@ public:
 	/// The clock plays them composed with what plays on its own. Public, as every other part of the song.
 	// NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes)
 	NotedRecord<SongSettings, ModelEdit::Settings> settings{Shared<SongSettings>::make()};
+	/// The session macro table: what each assignable slot does. Every write is noted (a step holds it). Public, as
+	/// every other part of the song.
+	// NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes)
+	NotedRecord<SessionMacros> session_macros{Shared<SessionMacros>::make()};
 	/// What matching an external clock adds to the clock scale while the song plays: the clock's, published for what
 	/// shows; never saved, never undone.
 	int32_t clock_match = 0; // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
@@ -258,13 +270,15 @@ public:
 	}
 	/// Each instrument clip's mode (scale mode), keyed by Clip::id. Public, as every other part of the song.
 	ClipModes clip_modes; // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
-	/// The song's tracks, their devices and arrangement instances, and its clip lists, in order.
+	/// The song's tracks, their devices and arrangement instances, in order.
 	Topology topology;
+	/// Each clip's list, place and track: the model holds a clip exactly while it has a place.
+	ClipPlaces clip_places; // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
 
-	/// @brief The track a clip belongs to (Topology::track_of).
+	/// @brief The track a clip belongs to (ClipPlaces::track_of).
 	/// @param clip A clip's id.
-	/// @return The track's id, or nullopt for a clip the topology does not hold.
-	[[nodiscard]] std::optional<TrackId> track_of(ClipId clip) const { return topology.track_of(clip); }
+	/// @return The track's id, or nullopt for a clip the model does not hold.
+	[[nodiscard]] std::optional<TrackId> track_of(ClipId clip) const { return clip_places.track_of(clip); }
 
 private:
 	/// @brief The next identity: counts up for the whole run.
@@ -283,6 +297,7 @@ private:
 	OwnHook<LaneAccess> lane_access_;
 	OwnHook<RowAccess> row_access_;
 	OwnHook<RowsChanged> rows_changed_;
+	OwnHook<ClipChanged> clip_changed_;
 };
 
 } // namespace deluge::project

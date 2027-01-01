@@ -66,6 +66,17 @@ public:
 		return mul_as_wrap<Q<31>>(Q<31>::from_raw(increment), multiplier_).raw();
 	}
 
+	/// @brief @p increment offset by this tune, in its own format.
+	/// @tparam F The increment's format: UQ0.32 cycles per sample, or UQ8.24 of a sample's own rate.
+	/// @param increment A phase increment whose word is below 2^31.
+	/// @return The word read as Q0.31 times the Q2.30 multiplier, back at Q0.31, and read in @p F again: a word below
+	///         2^31 reads the same signed or unsigned.
+	template <int F>
+	[[nodiscard, gnu::always_inline]] constexpr UQ<F> apply(UQ<F> increment) const noexcept {
+		// Crossings: a reinterpretation of the word, as above.
+		return reinterpret_bits<UQ<F>>(mul_as_wrap<Q<31>>(reinterpret_bits<Q<31>>(increment), multiplier_));
+	}
+
 	bool operator==(const FineTune&) const = default;
 
 private:

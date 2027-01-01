@@ -54,3 +54,14 @@ export extern "C++" {
 	} // namespace deluge::instruments::classic::audio::controls
 }
 // NOLINTEND(misc-use-internal-linkage)
+
+export namespace deluge::instruments::classic::audio::controls {
+
+/// @brief A source's level as the oscillators' VCAs take it: @p volume times the filters' gain, rounded, when there
+/// are filters, else a sixteenth of @p volume.
+/// @details Both are Q5.27 words, read as the Q0.31 level the VCAs step.
+[[nodiscard]] constexpr dsp::Q<31> filtered_level(bool has_filters, dsp::Q<31> volume, dsp::Q<28> filter_gain) {
+	return dsp::reinterpret_bits<dsp::Q<31>>(has_filters ? mul_r(volume, filter_gain) : as_floor<dsp::Q<27>>(volume));
+}
+
+} // namespace deluge::instruments::classic::audio::controls

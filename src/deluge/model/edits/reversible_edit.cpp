@@ -13,6 +13,7 @@ import deluge.project.transaction;
 #include "memory/memory_allocator_interface.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/clip/unlisted_clips.h"
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_edit.h"
 #include "model/edits/edit.h"
@@ -30,6 +31,10 @@ import deluge.project.transaction;
 #include "project/param_layers.h"
 #include "project/shared.h"
 #include "util/exceptions.h"
+
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::edits {
 
@@ -410,7 +415,33 @@ void lead_newest_pairs(Action& step) {
 	if (newest != nullptr && newest->type == Consequence::CONSEQUENCE_EDIT) {
 		ReversibleEdit* inverse = static_cast<ConsequenceEdit*>(newest)->inverse();
 		if (inverse != nullptr && inverse->merge_key() == MergeKey::RECORD_PAIRS) {
-			static_cast<RecordPairs*>(inverse)->set_leads();
+			auto& leading = static_cast<RecordPairs&>(*inverse);
+			leading.set_leads();
+			// A clip an older record of the step lists or takes away goes back with that record alone: its pairs the
+			// leading record holds (its place moved to a track the leading pairs make, its fields) join that record's,
+			// so neither way finds the clip where the other record left it. A record between the two holding pairs of
+			// that clip would then revert with the clip past them: none may (E496).
+			std::vector<const RecordPairs*> between;
+			for (Consequence* older = newest->next; older != nullptr; older = older->next) {
+				if (older->type != Consequence::CONSEQUENCE_EDIT) {
+					continue;
+				}
+				ReversibleEdit* held = static_cast<ConsequenceEdit*>(older)->inverse();
+				if (held == nullptr || held->merge_key() != MergeKey::RECORD_PAIRS || held->is_lane_record()) {
+					continue;
+				}
+				auto& record = static_cast<RecordPairs&>(*held);
+				for (const auto& pair : record.pairs().of<project::ClipPlaceRecords>()) {
+					if (leading.holds_pairs_of(pair.key)) {
+						deluge::contract::check(
+						    std::ranges::none_of(
+						        between, [&](const RecordPairs* other) { return other->holds_pairs_of(pair.key); }),
+						    "E496"_f);
+					}
+				}
+				record.take_clips_of(leading);
+				between.push_back(&record);
+			}
 		}
 	}
 }
@@ -443,6 +474,7 @@ void fold_into_newest(::Song& song, project::CapturedVersions captured) {
 		actionLogger.deleteLog(AFTER);                  // a redo would find the records changed behind it
 		song.live.drum_hibernation.let_go_unheld(song); // no step holds what it replaced
 		song.live.parked.let_go_unheld_unparkable(song);
+		song.live.unlisted_clips.let_go_unheld(song); // nor a clip it removed
 		return;
 	}
 	actionLogger.deleteLog(AFTER);
@@ -553,6 +585,7 @@ Error apply_and_record_in(Context& ctx, ReversibleEdit& edit, Action* step, std:
 			// No step holds what it replaced: a row it took away can come back no more
 			ctx.song.live.drum_hibernation.let_go_unheld(ctx.song);
 			ctx.song.live.parked.let_go_unheld_unparkable(ctx.song); // nor a track it took away
+			ctx.song.live.unlisted_clips.let_go_unheld(ctx.song);    // nor a clip it removed
 		}
 		return Error::NONE;
 	}

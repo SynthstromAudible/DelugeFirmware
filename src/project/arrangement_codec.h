@@ -40,9 +40,14 @@ struct LegacyMacroTargets {
 [[nodiscard]] serialization::Value encode_sections(const Arrangement& arrangement, const MappingTable& mappings);
 
 /// @brief The `sessionMacros` list, up to the last macro that does something; empty when none does.
-/// @param arrangement The arrangement to encode.
+/// @param macros The session macro slots to encode.
 /// @return The `sessionMacros` array value.
-[[nodiscard]] serialization::Value encode_macros(const Arrangement& arrangement);
+[[nodiscard]] serialization::Value encode_macros(std::span<const SessionMacro, kSessionMacroSlots> macros);
+
+/// @brief As encode_macros(std::span<const SessionMacro, kSessionMacroSlots>), for a document's arrangement.
+[[nodiscard]] inline serialization::Value encode_macros(const Arrangement& arrangement) {
+	return encode_macros(arrangement.session_macros);
+}
 
 /// @brief Read the song's `sections` and `sessionMacros`: each section's launch command into @p mappings. A macro
 /// names its clip and output by the id the file holds (the host checks the song holds them); a positional target goes

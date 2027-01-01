@@ -18,7 +18,7 @@ std::optional<uint32_t> output_of(const Song& song, const OwnerId& owner) {
 	case OwnerId::Kind::INSTRUMENT:
 		return owner.id;
 	case OwnerId::Kind::CLIP:
-		if (const std::optional<TrackId> track = song.topology.track_of(ClipId{owner.id})) {
+		if (const std::optional<TrackId> track = song.track_of(ClipId{owner.id})) {
 			return static_cast<uint32_t>(*track);
 		}
 		return std::nullopt;

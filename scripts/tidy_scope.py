@@ -264,13 +264,17 @@ def cmake_of(directory: str) -> str:
     return "cmake"
 
 
-def build_modules(entries: list[dict], run=subprocess.run) -> str | None:
+def build_modules(
+    entries: list[dict], run=subprocess.run, borrowing: bool = False
+) -> str | None:
     """Build what @p entries' C++ compiles import, so a checked file's imports load: in each build tree and
-    configuration, their module maps (the build's scan writes them), then every module interface the configuration
-    builds (_build_interfaces(): a borrowing file may import any of them), then every module the maps name. std and
-    std.compat (one pair for each set of language options CMake built them for) belong to no target, and ninja names
-    them: they are built by path. A library's modules are outputs ninja learns only from its scan, so they are built by
-    the target whose objects make them. None, or why the build failed. Nothing built in this process is built again."""
+    configuration, their module maps (the build's scan writes them), then the modules the maps name, and no others. With
+    @p borrowing (a checked file compiles without a map of its own, borrowed_flags()), every module interface the
+    configuration builds comes first (_build_interfaces()): such a file may import any of them. std and std.compat (one
+    pair for each set of language options CMake built them for) belong to no target, and ninja names them: they are
+    built by path. A library's modules are outputs ninja learns only from its scan, so they are built by the interface
+    objects that write them (interface_objects()). None, or why the build failed. Nothing built in this process is
+    built again."""
     maps: dict[tuple[str, str], set[str]] = {}
     for e in entries:
         if e["file"].endswith(".c"):
@@ -298,7 +302,9 @@ def build_modules(entries: list[dict], run=subprocess.run) -> str | None:
                                 arg.removeprefix("-fmodule-file=").split("=", 1)[1]
                             )
             modules = {m for m in modules if (directory, m) not in _BUILT}
-            interfaces = (directory, f"interfaces:{configuration}") not in _BUILT
+            interfaces = (
+                borrowing and (directory, f"interfaces:{configuration}") not in _BUILT
+            )
             known = (
                 _outputs(directory, configuration, run)
                 if modules or interfaces
@@ -309,17 +315,16 @@ def build_modules(entries: list[dict], run=subprocess.run) -> str | None:
                 if problem:
                     return problem
             if modules:
-                paths = sorted(m for m in modules if m in known)
-                targets = sorted(
-                    {
-                        t.group(1)
-                        for m in modules - set(paths)
-                        if (t := TARGET_DIR.search(m))
-                    }
+                paths = modules & known
+                objects, targets = interface_objects(
+                    directory, configuration, modules - paths, known
                 )
+                if (directory, f"interfaces:{configuration}") in _BUILT:
+                    objects = set()
+                outputs = sorted(paths | objects)
                 for what in (
-                    ["--", *paths] if paths else None,
-                    ["--target", *targets] if targets else None,
+                    ["--", *outputs] if outputs else None,
+                    ["--target", *sorted(targets)] if targets else None,
                 ):
                     if what:
                         problem = _build(directory, configuration, what, run)
@@ -330,14 +335,66 @@ def build_modules(entries: list[dict], run=subprocess.run) -> str | None:
     return None
 
 
+def interface_objects(
+    directory: str, configuration: str, modules: set[str], known: set[str]
+) -> tuple[set[str], set[str]]:
+    """The objects among @p known (_outputs()) whose compiles write @p modules, and the targets to build whole for the
+    modules no object is found for. An interface's own module map names the module it writes; where none of its target's
+    maps names a module, every interface of the target is taken."""
+    by_target: dict[str, set[str]] = {}
+    for o in known:
+        if (
+            INTERFACE_OBJECT.search(o)
+            and (not configuration or configuration in Path(o).parts)
+            and (t := TARGET_DIR.search(o))
+        ):
+            by_target.setdefault(o[: t.end()], set()).add(o)
+    writers: dict[str, dict[str, str]] = {}
+    objects: set[str] = set()
+    targets: set[str] = set()
+    for m in modules:
+        t = TARGET_DIR.search(m)
+        if t is None:
+            continue
+        target = m[: t.end()]
+        candidates = by_target.get(target)
+        if not candidates:
+            targets.add(t.group(1))
+            continue
+        if target not in writers:
+            writers[target] = {
+                module: o for o in candidates if (module := _written(directory, o))
+            }
+        writer = writers[target].get(m)
+        objects |= {writer} if writer else candidates
+    return objects, targets
+
+
+def _written(directory: str, interface: str) -> str | None:
+    """The module @p interface's compile writes (its module map's -fmodule-output), or None where it has no map."""
+    try:
+        text = (Path(directory) / f"{interface}.modmap").read_text()
+    except OSError:
+        return None
+    return next(
+        (
+            a.removeprefix("-fmodule-output=")
+            for line in text.splitlines()
+            if "-fmodule-output=" in line
+            for a in shlex.split(line)
+            if a.startswith("-fmodule-output=")
+        ),
+        None,
+    )
+
+
 def _build_interfaces(
     directory: str, configuration: str, known: set[str], run
 ) -> str | None:
     """Compile every module interface's object ninja lists for @p configuration in the tree at @p directory, once a
     process: each compile writes its module (BMI), and ninja orders their imports. A file that borrows an entry may
     import any module its configuration builds (built_modules()), not only those its entry's map names, so on a fresh
-    tree they must all exist before the first borrowed check. Every interface is compiled, including those no checked
-    file imports: one that does not compile in this tree fails the gate. None, or why the build failed."""
+    tree they must all exist before the first borrowed check. None, or why the build failed."""
     key = (directory, f"interfaces:{configuration}")
     if key in _BUILT:
         return None
@@ -463,6 +520,26 @@ def instruction_set(args: list[str]) -> str | None:
     return found
 
 
+# A word of a compile command that names a module map or an instruction set, and what a quoted map or flag looks like.
+MAP_WORD = re.compile(r"(?<!\S)(?:@\S+\.modmap|-marm|-mthumb)(?!\S)")
+QUOTED_MAP_WORD = re.compile(r"""["']@|\\ |["']-m(?:arm|thumb)""")
+
+
+def map_words(entry: dict) -> list[str]:
+    """@p entry's arguments that name a module map or an instruction set, in order. A command with none of them quoted
+    is matched as text: splitting each of the device database's commands as a shell would takes many seconds."""
+    command = entry.get("command")
+    if (
+        entry.get("arguments") is None
+        and command
+        and not QUOTED_MAP_WORD.search(command)
+    ):
+        return MAP_WORD.findall(command)
+    return [
+        a for a in arguments(entry) if a in ("-marm", "-mthumb") or is_module_map(a)
+    ]
+
+
 @functools.cache
 def map_instruction_sets(directory: str) -> dict[Path, str | None]:
     """The instruction set each module map named in @p directory's compile database is written for, by the map's
@@ -472,7 +549,7 @@ def map_instruction_sets(directory: str) -> dict[Path, str | None]:
         return {}
     sets: dict[Path, str | None] = {}
     for entry in json.loads(database.read_text()):
-        args = arguments(entry)
+        args = map_words(entry)
         for arg in args:
             if is_module_map(arg):
                 sets[Path(entry["directory"], arg[1:])] = instruction_set(args)

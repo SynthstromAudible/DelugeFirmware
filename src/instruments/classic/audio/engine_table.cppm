@@ -18,7 +18,7 @@
 /// @file
 /// @brief The engines a sound renders with, one row each: the voice's engine set and its lookup by mode, the saved
 /// engine state, and which modes play the oscillator slots, are generated from these rows. Adding an engine is adding
-/// a row (and its word in the instrument's `words.h`).
+/// a row, the engine that plays it (the engines module's EngineOf), and its word in the instrument's `words.h`.
 export module deluge.instruments.classic.audio.engine_table;
 
 import std;
@@ -26,23 +26,10 @@ import deluge.instruments.classic.audio.backend;
 import deluge.instruments.classic.state;
 import deluge.instruments.classic.types;
 
-// global-module attachment: engine_table forward-declares these types; the cycle is removed in classic's rewrites
-export extern "C++" {
-	namespace deluge::instruments::classic::audio::engines {
-	class SubtractiveEngine;
-	class RingModEngine;
-	class FMEngine;
-	} // namespace deluge::instruments::classic::audio::engines
-	namespace deluge::synth {
-	class Dx7Engine;
-	} // namespace deluge::synth
-}
-
 export namespace deluge::instruments::classic::audio::engine_table {
 
 /// @brief Subtractive: the two slots' sources mixed into the filters.
 struct SubtractiveRow {
-	using Engine = engines::SubtractiveEngine;
 	using State = instruments::classic::state::SubtractiveState;
 	static constexpr instruments::classic::types::SynthMode kMode = instruments::classic::types::SynthMode::Subtractive;
 	static constexpr bool kHoldsOscillators = true; ///< its state is the two oscillator slots
@@ -50,7 +37,6 @@ struct SubtractiveRow {
 
 /// @brief Ring modulation: the two slots' waves multiplied.
 struct RingModRow {
-	using Engine = engines::RingModEngine;
 	using State = instruments::classic::state::RingModState;
 	static constexpr instruments::classic::types::SynthMode kMode = instruments::classic::types::SynthMode::Ringmod;
 	static constexpr bool kHoldsOscillators = true; ///< its state is the two oscillator slots
@@ -58,7 +44,6 @@ struct RingModRow {
 
 /// @brief FM: the slots are carriers under two modulators; their sources park.
 struct FmRow {
-	using Engine = engines::FMEngine;
 	using State = instruments::classic::state::FmState;
 	static constexpr instruments::classic::types::SynthMode kMode = instruments::classic::types::SynthMode::Fm;
 	static constexpr bool kHoldsOscillators = false; ///< its carriers keep only the slots' pitch
@@ -66,7 +51,6 @@ struct FmRow {
 
 /// @brief DX7: one DX7 voice per unison part on the subtractive chain; its state is the patch and the DX7's pitch.
 struct Dx7Row {
-	using Engine = synth::Dx7Engine;
 	using State = instruments::classic::state::Dx7State;
 	static constexpr instruments::classic::types::SynthMode kMode = instruments::classic::types::SynthMode::Dx7;
 	static constexpr bool kHoldsOscillators = false; ///< it plays no oscillator slot's source

@@ -396,12 +396,10 @@ mod tests {
         resource.mark_ready(l0.chunk());
         let l1 = resource.request(asset, 1, CHUNK_SIZE).unwrap();
         resource.loader_enqueue(resource.slot_of(l1.chunk()), 0xFFFF_FFFF);
-        let s1 = resource.slot_of(l1.chunk());
         assert!(
-            resource.loader_next().is_some(),
-            "precondition: queue is non-empty"
+            resource.loader_has_any(),
+            "precondition: cluster 1 is queued"
         );
-        resource.loader_enqueue(s1, 0xFFFF_FFFF); // Re-enqueue what `loader_next` popped.
 
         // SAFETY: both chunks were constructed by `real_chunk_construct` and are leased.
         unsafe {

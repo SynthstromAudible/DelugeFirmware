@@ -20,8 +20,8 @@
 #include "effects/saturation.h"
 import deluge.instruments.classic.audio.controls;
 import deluge.instruments.classic.audio.engine_table;
-#include "instruments/classic/audio/modulation/envelope.h"
 import deluge.instruments.classic.audio.backend;
+import deluge.instruments.classic.audio.modulation;
 import deluge.instruments.classic.audio.sources;
 import deluge.instruments.classic.audio.ports;
 import deluge.instruments.classic.audio.voicing;
@@ -60,6 +60,18 @@ constexpr int32_t kQ31Max = std::numeric_limits<int32_t>::max();
 constexpr uint32_t kTimeEnteredMask = 0x00FFFFFF;
 
 using deluge::dsp::Q;
+using deluge::dsp::UQ;
+using deluge::instruments::classic::audio::modulation::AttackStart;
+using deluge::instruments::classic::audio::modulation::EnvelopeParams;
+using deluge::instruments::classic::audio::modulation::EnvelopeStage;
+using deluge::instruments::classic::audio::modulation::HasSustain;
+using deluge::instruments::classic::audio::modulation::kEnvelopeStageCount;
+using deluge::instruments::classic::audio::modulation::ReleaseFrom;
+
+/// A rate param's or a rate contract's word as an envelope rate (stages a sample, UQ9.23).
+[[nodiscard]] UQ<23> envelope_rate(uint32_t word) {
+	return UQ<23>::from_raw(word); // Raw: the param's word is the rate
+}
 
 } // namespace
 
@@ -83,7 +95,7 @@ bool Voice::note_on(const deluge::synth::NoteSetup& setup,
 	input_characteristics_[std::to_underlying(instruments::classic::types::MidiCharacteristic::Channel)] =
 	    event.midi_channel;
 	note_code_after_arpeggiation_ = event.note_after_arp;
-	override_amplitude_envelope_release_rate_ = 0;
+	override_amplitude_envelope_release_rate_.reset();
 
 	if (event.note_after_arp >= 128) {
 		params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Note)] = Q<31>::max();
@@ -97,20 +109,11 @@ bool Voice::note_on(const deluge::synth::NoteSetup& setup,
 		    Q<31>::from_raw((event.note_after_arp - 64) * 33554432);
 	}
 
-	// Setup "half-baked" envelope output values. These need to exist before we do the initial patching below - and it's
-	// only after that that we can render the "actual" envelope output values, taking their own input patching into
-	// account.
-	for (int32_t e = 0; e < instruments::classic::types::kNumEnvelopes; e++) {
-		envelopes_[e].set_output_level(setup.attack_is_zero[e] ? Q<31>::max() : Q<31>{});
-	}
-
 	// Setup and render local LFO
-	lfo2_.set_local_initial_phase(config.lfos[instruments::classic::types::kLfo2]);
 	params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal1)] =
-	    lfo2_.render(0, config.lfos[instruments::classic::types::kLfo2], dsp::UQ<32>{}, *noise_);
-	lfo4_.set_local_initial_phase(config.lfos[instruments::classic::types::kLfo4]);
+	    lfo2_.note_on(config.lfos[instruments::classic::types::kLfo2].shape, *noise_);
 	params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal2)] =
-	    lfo4_.render(0, config.lfos[instruments::classic::types::kLfo4], dsp::UQ<32>{}, *noise_);
+	    lfo4_.note_on(config.lfos[instruments::classic::types::kLfo4].shape, *noise_);
 
 	// Setup some sources which won't change for the duration of this note. Raw: a velocity step is 2^25 around 64
 	params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Velocity)] =
@@ -161,8 +164,15 @@ bool Voice::note_on(const deluge::synth::NoteSetup& setup,
 		    params_.value_at<instruments::classic::params::kEnv1Sustain, instruments::classic::types::kNumEnvelopes>(e);
 		const bool directly_to_decay =
 		    (attack > instruments::classic::state::kInstantAttack); // Skip a (near-)instant attack straight to decay.
-		params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Envelope0) + e] =
-		    envelopes_[e].note_on(directly_to_decay, sustain, config.envelopes[e]);
+		const auto out = envelopes_[e].start({
+		    .attack = directly_to_decay ? AttackStart::SkipToDecay : AttackStart::Attack,
+		    .sustain = sustain,
+		    .shape = config.envelopes[e],
+		});
+		params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Envelope0) + e] = out.level;
+		if (e == 0) {
+			mark_envelope0(out.change);
+		}
 		envelope_sources_unpatched_ |= 1U
 		                               << (std::to_underlying(instruments::classic::patch::PatchSource::Envelope0) + e);
 	}
@@ -320,17 +330,17 @@ void Voice::note_off(const deluge::synth::ReleaseInfo& release, bool allow_relea
 
 		// If no release-stage, we'll stop as soon as we can
 		if (!allow_release_stage || !has_release_stage()) {
-			envelopes_[0].unconditional_release(Envelope::Stage::FastRelease);
+			mark_envelope0(envelopes_[0].fast_release());
 		}
 
 		// Or, do the release-stage
 		else {
-			envelopes_[0].note_off(release.envelope_has_sustain[0]);
+			mark_envelope0(envelopes_[0].key_up(static_cast<HasSustain>(release.envelope_has_sustain[0])));
 
 			// Only start releasing envelope 2 if its release isn't at the maximum. LOCAL_ENV_1_RELEASE is a local
 			// param, so it is read from the voice's own final values.
 			if (params_.value<instruments::classic::params::kEnv2Release>() >= 9) {
-				envelopes_[1].note_off(release.envelope_has_sustain[1]);
+				std::ignore = envelopes_[1].key_up(static_cast<HasSustain>(release.envelope_has_sustain[1]));
 			}
 		}
 		stamp_envelope0_stage_entry(clock);
@@ -544,25 +554,34 @@ bool Voice::render_modulation(const instruments::classic::audio::matrix::Block& 
 		        != 0u)) {
 			const Q<31> old =
 			    params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Envelope0) + e];
-			int32_t release = params_.value_at<instruments::classic::params::kEnv1Release,
-			                                   instruments::classic::types::kNumEnvelopes>(e);
-			if (e == 0 && (override_amplitude_envelope_release_rate_ != 0)) {
-				release = override_amplitude_envelope_release_rate_;
+			UQ<23> release = envelope_rate(params_.value_at<instruments::classic::params::kEnv1Release,
+			                                                instruments::classic::types::kNumEnvelopes>(e));
+			if (e == 0 && override_amplitude_envelope_release_rate_) {
+				release = *override_amplitude_envelope_release_rate_;
 			}
 			// What MPE mode follows: pressure (aftertouch, MPE Z) or Y (the mod wheel, MPE Y), as main reads them
 			const instruments::classic::patch::PatchSource follow =
 			    config.envelopes[e].follow == instruments::classic::state::EnvelopeFollow::Y
 			        ? instruments::classic::patch::PatchSource::Y
 			        : instruments::classic::patch::PatchSource::Aftertouch;
+			const auto out = envelopes_[e].render(
+			    num_samples,
+			    EnvelopeParams{
+			        .attack = envelope_rate(params_.value_at<instruments::classic::params::kEnv1Attack,
+					                                         instruments::classic::types::kNumEnvelopes>(e)),
+			        .decay = envelope_rate(params_.value_at<instruments::classic::params::kEnv1Decay,
+					                                        instruments::classic::types::kNumEnvelopes>(e)),
+			        .release = release,
+			        .sustain = params_.value_at<instruments::classic::params::kEnv1Sustain,
+					                            instruments::classic::types::kNumEnvelopes>(e),
+			        .shape = config.envelopes[e],
+			        .follow_input = params_.source_values[std::to_underlying(follow)],
+			    });
 			params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Envelope0) + e] =
-			    envelopes_[e].render(num_samples,
-				                     params_.value_at<instruments::classic::params::kEnv1Attack,
-				                                      instruments::classic::types::kNumEnvelopes>(e),
-				                     params_.value_at<instruments::classic::params::kEnv1Decay,
-				                                      instruments::classic::types::kNumEnvelopes>(e),
-				                     params_.value_at<instruments::classic::params::kEnv1Sustain,
-				                                      instruments::classic::types::kNumEnvelopes>(e),
-				                     release, config.envelopes[e], params_.source_values[std::to_underlying(follow)]);
+			    out.level;
+			if (e == 0) {
+				mark_envelope0(out.change);
+			}
 			const auto any_change = static_cast<uint32_t>(
 			    old
 			    != params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Envelope0) + e]);
@@ -576,8 +595,8 @@ bool Voice::render_modulation(const instruments::classic::audio::matrix::Block& 
 	stamp_envelope0_stage_entry(block.clock);
 
 	const bool envelope_ended =
-	    (envelopes_[0].stage() == Envelope::Stage::Off)
-	    || (envelopes_[0].stage() > Envelope::Stage::Decay
+	    (envelopes_[0].stage() == EnvelopeStage::Off)
+	    || (envelopes_[0].stage() > EnvelopeStage::Decay
 	        && params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Envelope0)]
 	               == Q<31>::min());
 	// Local LFO
@@ -589,9 +608,10 @@ bool Voice::render_modulation(const instruments::classic::audio::matrix::Block& 
 		// TODO: Same as with LFO1, there should be no reason to recompute the phase increment
 		// for every sample.
 		params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal1)] =
-		    lfo2_.render(num_samples, config.lfos[instruments::classic::types::kLfo2],
-			             get_local_lfo_phase_increment<instruments::classic::params::kLfo2Rate>(
-		                     config.lfos[instruments::classic::types::kLfo2], cfg.lfo2_synced_phase_increment),
+		    lfo2_.render({.samples = static_cast<uint32_t>(num_samples),
+			              .shape = config.lfos[instruments::classic::types::kLfo2].shape,
+			              .increment = get_local_lfo_phase_increment<instruments::classic::params::kLfo2Rate>(
+		                      config.lfos[instruments::classic::types::kLfo2], cfg.lfo2_synced_phase_increment)},
 			             *noise_);
 		const auto any_change = static_cast<uint32_t>(
 		    old != params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal1)]);
@@ -605,9 +625,10 @@ bool Voice::render_modulation(const instruments::classic::audio::matrix::Block& 
 		// TODO: Same as with LFO1, there should be no reason to recompute the phase increment
 		// for every sample.
 		params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal2)] =
-		    lfo4_.render(num_samples, config.lfos[instruments::classic::types::kLfo4],
-			             get_local_lfo_phase_increment<instruments::classic::params::kLfo4Rate>(
-		                     config.lfos[instruments::classic::types::kLfo4], cfg.lfo4_synced_phase_increment),
+		    lfo4_.render({.samples = static_cast<uint32_t>(num_samples),
+			              .shape = config.lfos[instruments::classic::types::kLfo4].shape,
+			              .increment = get_local_lfo_phase_increment<instruments::classic::params::kLfo4Rate>(
+		                      config.lfos[instruments::classic::types::kLfo4], cfg.lfo4_synced_phase_increment)},
 			             *noise_);
 		const auto any_change = static_cast<uint32_t>(
 		    old != params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal2)]);
@@ -823,8 +844,8 @@ bool Voice::end_with_parts() {
 	if (!filter_set_.is_on()) {
 		return true;
 	}
-	if (envelopes_[0].stage() < Envelope::Stage::FastRelease) {
-		envelopes_[0].unconditional_release(Envelope::Stage::FastRelease);
+	if (envelopes_[0].stage() < EnvelopeStage::FastRelease) {
+		mark_envelope0(envelopes_[0].fast_release());
 	}
 	return false;
 }
@@ -836,7 +857,7 @@ void Voice::auto_release_if_due(const instruments::classic::audio::voicing::Soun
                                 Q<24> overall_pitch_adjust) {
 	// Not if already releasing, or with no release set, or a noise source
 	if (config.engine.mode == instruments::classic::types::SynthMode::Fm
-	    || envelopes_[0].stage() >= Envelope::Stage::Release || !has_release_stage()
+	    || envelopes_[0].stage() >= EnvelopeStage::Release || !has_release_stage()
 	    || cfg.noise_volume_contains_something) {
 		return;
 	}
@@ -872,16 +893,18 @@ void Voice::auto_release_if_due(const instruments::classic::audio::voicing::Soun
 
 		// The actual read rate: the last unison part's native rate, with the overall and this source's pitch adjust.
 		// If the pitch goes crazy-high, this source does not hold the auto-release back
-		dsp::UQ<32> actual_sample_read_rate = slot->phase_increment_stored_value;
-		if (!instruments::classic::audio::controls::adjust_pitch(actual_sample_read_rate, overall_pitch_adjust)) {
+		const std::optional<dsp::UQ<32>> adjusted_rate =
+		    instruments::classic::audio::controls::adjusted_pitch(slot->phase_increment_stored_value,
+			                                                      overall_pitch_adjust)
+		        .and_then([&](dsp::UQ<32> rate) {
+			        return instruments::classic::audio::controls::adjusted_pitch(
+			            rate, params_.value_at<instruments::classic::params::kOscAPitch,
+						                       instruments::classic::types::kNumSources>(s));
+		        });
+		if (!adjusted_rate.has_value()) {
 			continue;
 		}
-		if (!instruments::classic::audio::controls::adjust_pitch(
-		        actual_sample_read_rate,
-		        params_.value_at<instruments::classic::params::kOscAPitch, instruments::classic::types::kNumSources>(
-		            s))) {
-			continue;
-		}
+		const dsp::UQ<32> actual_sample_read_rate = *adjusted_rate;
 		// The read rate leaves time stretching out, which songs made since V3.0 rely on.
 
 		// Scale that according to our resampling rate
@@ -910,12 +933,11 @@ void Voice::auto_release_if_due(const instruments::classic::audio::voicing::Soun
 
 	// Every source that needed attention says now: release the amplitude envelope
 	// No source with samples left (each was skipped, or has under a frame left) leaves the release rate alone, as the
-	// device's integer division by zero gives 0
-	override_amplitude_envelope_release_rate_ = highest_num_samples_left != 0 ? 8388608 / highest_num_samples_left : 0;
-	if (envelopes_[0].is_at_attack_start()) {
-		envelopes_[0].set_output_level(Q<31>::max());
-	}
-	envelopes_[0].unconditional_release();
+	// device's integer division by zero gives 0. One division at the release, never per block
+	const int32_t release = highest_num_samples_left != 0 ? 8388608 / highest_num_samples_left : 0;
+	override_amplitude_envelope_release_rate_ =
+	    release != 0 ? std::optional{envelope_rate(static_cast<uint32_t>(release))} : std::nullopt;
+	mark_envelope0(envelopes_[0].release(ReleaseFrom::FullIfUnstarted));
 	stamp_envelope0_stage_entry(block.clock);
 }
 
@@ -1050,7 +1072,7 @@ bool Voice::pitch_mod_disallows_cache(const instruments::classic::audio::matrix:
 
 bool Voice::do_fast_release(uint32_t release_increment, deluge::synth::VoiceClock clock) {
 	if (done_first_render_) {
-		envelopes_[0].unconditional_release(Envelope::Stage::FastRelease, release_increment);
+		mark_envelope0(envelopes_[0].fast_release(envelope_rate(release_increment)));
 		stamp_envelope0_stage_entry(clock);
 		return true;
 	}
@@ -1065,20 +1087,20 @@ bool Voice::speed_up_release(deluge::synth::VoiceClock clock, uint32_t min_fast_
 		return false;
 	}
 
-	auto current_stage = envelopes_[0].stage();
-	if (current_stage == Envelope::Stage::Release) {
-		auto current_release = params_.value<instruments::classic::params::kEnv1Release>();
-		envelopes_[0].unconditional_release(Envelope::Stage::FastRelease,
-		                                    std::max<uint32_t>(current_release * 2, min_fast_release_increment));
+	const UQ<23> least = envelope_rate(min_fast_release_increment);
+	const EnvelopeStage current_stage = envelopes_[0].stage();
+	// Twice the release it is in. The doubling wraps as the pool's word does, so a rate doubled past full scale comes
+	// back below it and the floor at `least` holds it
+	if (current_stage == EnvelopeStage::Release) {
+		const UQ<23> current_release = envelope_rate(params_.value<instruments::classic::params::kEnv1Release>());
+		mark_envelope0(envelopes_[0].fast_release(std::max(scale_shl_wrap<1>(current_release), least)));
 	}
-	else if (current_stage == Envelope::Stage::FastRelease) {
-		auto current_release = envelopes_[0].fast_release_rate();
-		envelopes_[0].unconditional_release(Envelope::Stage::FastRelease,
-		                                    std::max<uint32_t>(current_release * 2, min_fast_release_increment));
+	else if (current_stage == EnvelopeStage::FastRelease) {
+		mark_envelope0(envelopes_[0].fast_release(std::max(scale_shl_wrap<1>(envelopes_[0].fast_rate), least)));
 	}
 	// Cull-driven release must not inherit a patch's long musical release, or culled voices can stack up.
 	else {
-		envelopes_[0].unconditional_release(Envelope::Stage::FastRelease, min_fast_release_increment);
+		mark_envelope0(envelopes_[0].fast_release(least));
 	}
 	stamp_envelope0_stage_entry(clock);
 	return true;
@@ -1086,7 +1108,7 @@ bool Voice::speed_up_release(deluge::synth::VoiceClock clock, uint32_t min_fast_
 
 bool Voice::do_immediate_release(deluge::synth::VoiceClock clock) {
 	if (done_first_render_) {
-		envelopes_[0].unconditional_off();
+		mark_envelope0(envelopes_[0].stop());
 		stamp_envelope0_stage_entry(clock);
 		return true;
 	}
@@ -1100,7 +1122,7 @@ bool Voice::has_release_stage() {
 }
 
 // if more added, need to change the shifts around
-static_assert(Envelope::kNumStages < 8, "Too many envelope stages");
+static_assert(kEnvelopeStageCount <= 8, "Too many envelope stages");
 static_assert(plugin::kNumVoicePriorities < 4, "Too many priority options");
 
 // Higher numbers are lower priority. 1 is top priority. Will never return 0, because the voice clock starts at 1
@@ -1123,13 +1145,13 @@ uint32_t Voice::priority_rating(plugin::VoicePriority voice_priority, size_t num
 }
 
 void Voice::stamp_envelope0_stage_entry(deluge::synth::VoiceClock clock) {
-	if (envelopes_[0].take_stage_changed()) {
+	if (std::exchange(envelope0_unstamped_, false)) {
 		envelope0_time_entered_ = clock.tick();
 	}
 }
 
 void Voice::reset_envelope0_time_entered(deluge::synth::VoiceClock clock) {
-	if (envelopes_[0].stage() == Envelope::Stage::Sustain) {
+	if (envelopes_[0].stage() == EnvelopeStage::Sustain) {
 		envelope0_time_entered_ = clock.tick();
 	}
 }

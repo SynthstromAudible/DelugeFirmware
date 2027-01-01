@@ -237,7 +237,7 @@ protected:
 	                                              int32_t expressionDimension, ArpNote* arpNote,
 	                                              int32_t noteIndex) override;
 	void noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, int32_t noteIndex) override;
-	void noteOffPostArp(int32_t noteCodePostArp, int32_t oldMIDIChannel, int32_t velocity, int32_t noteIndex) override;
+	void noteOffPostArp(int32_t noteCodePostArp, ArpNoteOutput sentOn, int32_t velocity, int32_t noteIndex) override;
 	void monophonicExpressionEvent(int32_t newValue, int32_t expressionDimension) override;
 
 private:

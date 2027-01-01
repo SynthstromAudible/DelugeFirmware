@@ -214,6 +214,7 @@ void Song::note_clip_fields(ClipId clip, Recorder by) const {
 }
 
 void Song::note_clip_fields_by(ClipId clip, const ClipFieldsNoted& noted) const {
+	clip_changed(clip); // every write of a clip's fields is noted first, whatever records it
 	if (noted.note != nullptr) {
 		const uint32_t key = std::to_underlying(clip);
 		if (noted.wants != nullptr && !noted.wants(key, noted.context)) {
@@ -323,6 +324,13 @@ void Song::rows_changed(ClipId clip, std::optional<NoteRowId> row) const {
 	const RowsChanged& changed = rows_changed_.hook;
 	if (changed.changed != nullptr) {
 		changed.changed(clip, row, changed.context);
+	}
+}
+
+void Song::clip_changed(ClipId clip) const {
+	const ClipChanged& changed = clip_changed_.hook;
+	if (changed.changed != nullptr) {
+		changed.changed(clip, changed.context);
 	}
 }
 
@@ -508,6 +516,7 @@ void Song::removeDocClip(const ClipAddress& address) {
 // (DocClip is shared with InstrumentClip; DocAudioClip is AudioClip-only).
 
 RecordWriter<DocAudioClip> Song::write_audio_clip(const ClipAddress& address, Recorder by) {
+	clip_changed(ClipId{address.clip_id});
 	return audio_clip_structure.write(address.clip_id, by.sink<AudioClipRecords>(*this));
 }
 

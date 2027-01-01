@@ -19,7 +19,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/dsp_specs.cmake)
 # qemu would take minutes over.
 deluge_specs_driver(dsp_specs TREES host arm ubsan NEON
   ONLY_HOST triangle_distribution_spec.cpp reference_mi_drums_spec.cpp reference_mi_macro_spec.cpp
-            mi_physical_reference_spec.cpp analog_drums_reference_spec.cpp
+            mi_physical_reference_spec.cpp analog_drums_reference_spec.cpp classic_modulation_bench_spec.cpp
   SOURCES reference_patcher.cpp matrix_rules_model.cpp
           ${DELUGE_REPO_ROOT}/src/deluge/bench/analog_drum_voicing.cpp
           ${DELUGE_REPO_ROOT}/src/deluge/bench/layered_drum_voicing.cpp
@@ -53,6 +53,11 @@ if(NOT CMAKE_SYSTEM_PROCESSOR STREQUAL "arm")
   )
   target_link_libraries(synth_link_test PRIVATE etl::etl deluge_dsp_vector deluge_dsp_drivers deluge_dsp_fixed
                                               deluge_instruments_classic_public)
+  target_sources(synth_link_test PRIVATE FILE_SET CXX_MODULES BASE_DIRS ${DELUGE_REPO_ROOT}/src FILES
+    ${DELUGE_REPO_ROOT}/src/instruments/classic/audio/modulation.cppm
+    ${DELUGE_REPO_ROOT}/src/instruments/classic/audio/modulation/envelope.cppm
+    ${DELUGE_REPO_ROOT}/src/instruments/classic/audio/modulation/lfo.cppm
+    ${DELUGE_REPO_ROOT}/src/instruments/classic/audio/modulation/lfo_sync.cppm)
   deluge_test_neon(synth_link_test)
   target_include_directories(synth_link_test PRIVATE
     ${DELUGE_REPO_ROOT}/src/deluge ${DELUGE_REPO_ROOT}/src ${DELUGE_REPO_ROOT}/include)

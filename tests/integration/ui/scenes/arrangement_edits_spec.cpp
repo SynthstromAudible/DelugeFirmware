@@ -452,7 +452,7 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 			expect(source.clone(stack, true)).to_equal(Error::NONE);
 			auto* take = static_cast<InstrumentClip*>(stack->getTimelineCounter());
 			take->setSection(255);
-			expect(deluge::channel::note_made_clip(*take, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+			expect(deluge::channel::note_made_clip(*take, deluge::model::ClipList::ArrangementOnly, 0,
 			                                       deluge::channel::MadeKind::TAKE))
 			    .to_equal(true);
 			deluge::channel::hand_in_made_clips(*currentSong);
