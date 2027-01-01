@@ -865,3 +865,9 @@ private:
 private:
 	deluge::players::SoundPlayer player_{*this}; ///< see player()
 };
+
+#ifdef DELUGE_HOST
+/// @return [host] Initial patchings run off the render with it live (Sound::performInitialPatching writes the values
+///         the render plays from), since boot.
+[[nodiscard]] uint32_t sound_unheld_initial_patchings() noexcept;
+#endif
