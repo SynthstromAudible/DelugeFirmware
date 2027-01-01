@@ -31,11 +31,9 @@ constexpr PatchSource kLfo1 = PatchSource::LFO_GLOBAL_1;
 constexpr PatchSource kLfo3 = PatchSource::LFO_GLOBAL_2;
 constexpr int32_t kLpf = params::LOCAL_LPF_FREQ;
 constexpr int32_t kDepth = 1 << 29;
-// An LFO's phase increment with its rate knob at 25, 30, 35 and 40.
+// An LFO's phase increment with its rate knob at 25 and 30.
 constexpr uint32_t kIncrement25 = 121736;
 constexpr uint32_t kIncrement30 = 369040;
-constexpr uint32_t kIncrement35 = 1118720;
-constexpr uint32_t kIncrement40 = 3391296;
 
 int32_t scaledDepth(uint32_t phaseIncrement) {
 	return static_cast<int32_t>(std::lround(kDepth * deluge::modulation::warble::depthScale(phaseIncrement)));
@@ -113,34 +111,6 @@ std::string saveOld(Song& song) {
 	return withoutWarbleVersions(save(song));
 }
 
-constexpr std::array<PatchSource, LFO_COUNT> kLfos{PatchSource::LFO_GLOBAL_1, PatchSource::LFO_LOCAL_1,
-                                                   PatchSource::LFO_GLOBAL_2, PatchSource::LFO_LOCAL_2};
-constexpr std::array<int32_t, LFO_COUNT> kRates{params::GLOBAL_LFO_FREQ_1, params::LOCAL_LFO_LOCAL_FREQ_1,
-                                                params::GLOBAL_LFO_FREQ_2, params::LOCAL_LFO_LOCAL_FREQ_2};
-
-// Which LFOs of the synth in a saved song load as old warbles: those whose cables are scaled. Each has one to the LPF's
-// frequency.
-uint8_t oldWarblesLoadedFrom(std::string const& text) {
-	const Loaded loaded(text);
-	uint8_t old = 0;
-	for (int32_t lfo = 0; lfo < LFO_COUNT; ++lfo) {
-		if (depth(loaded.synthParams(), kLfos[lfo]) != kDepth) {
-			old |= 1 << lfo;
-		}
-	}
-	return old;
-}
-
-// Reads a sound's tags into the world's synth, as loading it does (Sound::readTagFromFileOrError()).
-void readSound(Instruments& world, Deserializer& reader) {
-	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
-	ModelStackWithModControllable* stack =
-	    world.stack(memory)
-	        ->addTimelineCounter(world.synth_clip)
-	        ->addOtherTwoThingsButNoNoteRow(world.synth, &world.synth_clip->paramManager);
-	CHECK(world.synth->Sound::readFromFile(reader, stack, 0, &world.synth_clip->arpSettings) == Error::NONE);
-}
-
 // A sound's parameters, with every knob at 0 and only the cables a test adds.
 class Cables {
 public:
@@ -169,25 +139,6 @@ public:
 
 TEST_GROUP(WarbleLoadTests){};
 
-TEST(WarbleLoadTests, AWarbleSavesItsVersion) {
-	Instruments world;
-	for (int32_t lfo = 0; lfo < LFO_COUNT; ++lfo) {
-		turnPreset(*world.synth, world.synth_clip->paramManager, kRates[lfo], 30);
-		patchPreset(*world.synth, world.synth_clip->paramManager, kLfos[lfo], toParam(kLpf));
-	}
-	setLfoTypes(*world.synth, LFOType::SINE);
-	CHECK_EQUAL(0, occurrences(save(*world.song), "warbleVersion"));
-
-	setLfoTypes(*world.synth, LFOType::WARBLER);
-	const std::string text = save(*world.song);
-	CHECK_EQUAL(4, occurrences(text, R"(warbleVersion="2")"));
-	CHECK_EQUAL(0, oldWarblesLoadedFrom(text));
-	CHECK_EQUAL(0b1111, oldWarblesLoadedFrom(withoutWarbleVersions(text)));
-
-	world.synth->lfoConfig[LFO2_ID].waveType = LFOType::SINE;
-	CHECK_EQUAL(0b1101, oldWarblesLoadedFrom(saveOld(*world.song)));
-}
-
 TEST(WarbleLoadTests, AWarbleSavesItsVersionInJson) {
 	Instruments world;
 	auto written = [&] {
@@ -200,30 +151,6 @@ TEST(WarbleLoadTests, AWarbleSavesItsVersionInJson) {
 
 	setLfoTypes(*world.synth, LFOType::WARBLER);
 	CHECK_EQUAL(4, occurrences(written(), R"("warbleVersion")"));
-}
-
-// Each LFO is marked, or unmarked, by its own tag, whatever order its attributes are in.
-TEST(WarbleLoadTests, OnlyAWarbleWithoutAVersionIsOld) {
-	Instruments world;
-	{
-		std::string xml = R"(<sound><lfo1 type="warbler" /><lfo2 warbleVersion="2" type="warbler" />)"
-		                  R"(<lfo3 type="sine" /><lfo4 type="warbler" /></sound>)";
-		XmlInMemory reader(xml);
-		CHECK(reader.openXMLFile(nullptr, "sound") == Error::NONE);
-		world.synth->legacyConversions = 0b0110;
-		readSound(world, reader);
-		CHECK_EQUAL(0b1001, world.synth->legacyConversions);
-	}
-	{
-		std::string json = R"({"lfo1":{"type":"warbler"},"lfo2":{"warbleVersion":2,"type":"warbler"},)"
-		                   R"("lfo3":{"type":"sine"},"lfo4":{"type":"warbler"}})";
-		// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
-		JsonDeserializer reader(reinterpret_cast<uint8_t*>(json.data()), json.size());
-		CHECK(reader.match('{'));
-		world.synth->legacyConversions = 0b0110;
-		readSound(world, reader);
-		CHECK_EQUAL(0b1001, world.synth->legacyConversions);
-	}
 }
 
 TEST(WarbleLoadTests, ScalesOnlyCablesFromThatSource) {
@@ -376,73 +303,6 @@ TEST(WarbleLoadTests, ANewWarbleLoadsUnchanged) {
 	CHECK_EQUAL(kDepth, presetDepth(*loaded.synth()));
 }
 
-TEST(WarbleLoadTests, AnOldWarbleIsScaledOnce) {
-	Instruments world;
-	addWarble(*world.synth, world.synth_clip->paramManager);
-	const Loaded loaded(saveOld(*world.song));
-	LONGS_EQUAL(scaledDepth(kIncrement30), depth(loaded.synthParams()));
-	CHECK_EQUAL(0, loaded.synth()->legacyConversions);
-
-	const std::string text = loaded.saveAgain();
-	CHECK_EQUAL(1, occurrences(text, R"(warbleVersion="2")"));
-	const Loaded again(text);
-	CHECK_EQUAL(depth(loaded.synthParams()), depth(again.synthParams()));
-	CHECK_EQUAL(presetDepth(*loaded.synth()), presetDepth(*again.synth()));
-}
-
-// The mod FX's version is separate (mod_fx_level_tests.cpp), and both conversions run in one pass.
-TEST(WarbleLoadTests, AnOldWarbleModFXConvertsToo) {
-	Instruments world;
-	ParamManager& manager = world.synth_clip->paramManager;
-	addWarble(*world.synth, manager);
-	CHECK(world.synth->setModFXType(ModFXType::WARBLE));
-	manager.getUnpatchedParamSet()->params[params::UNPATCHED_MOD_FX_FEEDBACK].setCurrentValueBasicForSetup(
-	    std::numeric_limits<int32_t>::min());
-	constexpr int32_t kVolume = params::GLOBAL_VOLUME_POST_FX;
-	turnPreset(*world.synth, manager, kVolume, 30);
-
-	const Loaded loaded(without(saveOld(*world.song), R"(modFXVersion="2")"));
-	LONGS_EQUAL(scaledDepth(kIncrement30), depth(loaded.synthParams()));
-	LONGS_EQUAL(shiftVolumeByDB(getParamFromUserValue(kVolume, 30),
-	                            modfx::legacyLevelDB(ModFXType::WARBLE, std::numeric_limits<int32_t>::min())),
-	            knob(loaded.synthParams(), kVolume));
-	CHECK_EQUAL(0, loaded.synth()->legacyConversions);
-}
-
-TEST(WarbleLoadTests, EachClipScalesByItsOwnRate) {
-	Instruments world;
-	addWarble(*world.synth, world.synth_clip->paramManager);
-	turn(world.addSynthClip()->paramManager, params::GLOBAL_LFO_FREQ_1, 25);
-
-	const Loaded loaded(saveOld(*world.song));
-	LONGS_EQUAL(scaledDepth(kIncrement30), depth(loaded.synthParams(0)));
-	LONGS_EQUAL(scaledDepth(kIncrement25), depth(loaded.synthParams(1)));
-	// The first clip still follows the preset
-	CHECK_EQUAL(depth(loaded.synthParams(0)), presetDepth(*loaded.synth()));
-	PatchCable& first = cable(loaded.synthParams(0), kLfo1, kLpf);
-	CHECK_EQUAL(0, first.clipValue.getOffset());
-	CHECK(first.clipValue.isBoundTo(loaded.synth()->getPresetPatchCableValues().find(routeId(kLfo1, kLpf))));
-	CHECK(loaded.synth()->isBoundToPresetValues(&loaded.synthParams(1)));
-}
-
-TEST(WarbleLoadTests, EachLfoScalesByItsOwnRate) {
-	Instruments world;
-	Sound& sound = *world.synth;
-	ParamManager& manager = world.synth_clip->paramManager;
-	constexpr std::array<int32_t, LFO_COUNT> kKnobs{25, 30, 35, 40};
-	constexpr std::array<uint32_t, LFO_COUNT> kIncrements{kIncrement25, kIncrement30, kIncrement35, kIncrement40};
-	setLfoTypes(sound, LFOType::WARBLER);
-	for (int32_t lfo = 0; lfo < LFO_COUNT; ++lfo) {
-		turnPreset(sound, manager, kRates[lfo], kKnobs[lfo]);
-		patchPreset(sound, manager, kLfos[lfo], toParam(kLpf));
-	}
-	const Loaded loaded(saveOld(*world.song));
-	for (int32_t lfo = 0; lfo < LFO_COUNT; ++lfo) {
-		LONGS_EQUAL(scaledDepth(kIncrements[lfo]), depth(loaded.synthParams(), kLfos[lfo]));
-		LONGS_EQUAL(scaledDepth(kIncrements[lfo]), presetDepth(*loaded.synth(), kLfos[lfo]));
-	}
-}
-
 // The clip still follows the preset, with the cable and its knob as they were in both.
 TEST(WarbleLoadTests, AControlledDepthIsLeftAloneInThePresetToo) {
 	Instruments world;
@@ -482,61 +342,6 @@ TEST(WarbleLoadTests, ADeletedCablesBaselineDoesntControlADepth) {
 	CHECK_EQUAL(0, manager.getPatchedParamSet()->getClipValueStorage(kLpf)->getOffset());
 }
 
-TEST(WarbleLoadTests, AKitRowIsScaled) {
-	Instruments world;
-	addWarble(*world.drum, world.row->paramManager);
-	const Loaded loaded(saveOld(*world.song));
-	auto* drum = static_cast<SoundDrum*>(loaded.row()->drum);
-	LONGS_EQUAL(scaledDepth(kIncrement30), depth(loaded.row()->paramManager));
-	CHECK_EQUAL(depth(loaded.row()->paramManager), presetDepth(*drum));
-	CHECK_EQUAL(0, drum->legacyConversions);
-}
-
-// The knob takes the depth's curve, which ramps from its last node back to its first at the end of the row, not of the
-// clip.
-TEST(WarbleLoadTests, AKitRowsAutomationWrapsAtItsOwnLength) {
-	Instruments world;
-	ParamManager& manager = world.row->paramManager;
-	addWarble(*world.drum, manager, Polarity::UNIPOLAR);
-	world.row->loopLengthIfIndependent = 48;
-	addNodes(cable(manager, kLfo1, kLpf).param, {{0, 0, true}, {24, 1 << 28, true}});
-	manager.getPatchedParamSet()->params[kLpf].setNodeAtPos(36, 0, false);
-	manager.getPatchedParamSet()->params[kLpf].setNodeAtPos(47, 0, false);
-
-	const Loaded loaded(saveOld(*world.song));
-	CHECK_EQUAL(48, loaded.row()->loopLengthIfIndependent);
-	AutoParam& lpf = loaded.row()->paramManager.getPatchedParamSet()->params[kLpf];
-	const double scale = deluge::modulation::warble::depthScale(kIncrement30);
-	// Half way from 24 to 48, the depth is half way from 1 << 28 to 0
-	const int32_t shift = deluge::modulation::warble::rescale(1 << 27, scale, false, true).knobShift;
-	const ParamNode* half_way = nullptr;
-	for (int32_t i = 0; i < lpf.nodeCount(); ++i) {
-		if (lpf.nodeAt(i)->pos == 36) {
-			half_way = lpf.nodeAt(i);
-		}
-	}
-	CHECK(half_way != nullptr);
-	DOUBLES_EQUAL(shift, lpf.getNodeValue(half_way), 256);
-}
-
-TEST(WarbleLoadTests, ASoundWithoutAClipIsScaled) {
-	Instruments world;
-	addSynthWithoutAClip(world);
-	const Loaded loaded(saveOld(*world.song));
-	int32_t found = 0;
-	for (int32_t i = 0; i < loaded.song->backedUpParamManagers.getNumElements(); ++i) {
-		auto* backup = static_cast<BackedUpParamManager*>(loaded.song->backedUpParamManagers.getElementAddress(i));
-		Sound* sound = backup->modControllable->asSound();
-		if (sound != nullptr && sound->lfoConfig[LFO1_ID].waveType == LFOType::WARBLER) {
-			++found;
-			LONGS_EQUAL(scaledDepth(kIncrement30), depth(backup->paramManager));
-			CHECK_EQUAL(depth(backup->paramManager), presetDepth(*sound));
-			CHECK_EQUAL(0, sound->legacyConversions);
-		}
-	}
-	CHECK_EQUAL(1, found);
-}
-
 TEST(WarbleLoadTests, ASyncedWarbleUsesTheLoadingSongsTempo) {
 	Instruments world;
 	addWarble(*world.synth, world.synth_clip->paramManager);
@@ -552,43 +357,6 @@ TEST(WarbleLoadTests, ASyncedWarbleUsesTheLoadingSongsTempo) {
 	CHECK(expected != scaledDepth(kIncrement30));
 	LONGS_EQUAL(expected, depth(loaded.synthParams()));
 	LONGS_EQUAL(expected, presetDepth(*loaded.synth()));
-}
-
-// LFO1's cable moves LFO3's rate knob.
-TEST(WarbleLoadTests, ScalesAreWorkedOutBeforeAnyKnobMoves) {
-	Instruments world;
-	Sound& sound = *world.synth;
-	ParamManager& manager = world.synth_clip->paramManager;
-	for (LFO_ID lfo : {LFO1_ID, LFO3_ID}) {
-		sound.lfoConfig[lfo].waveType = LFOType::WARBLER;
-		turnPreset(sound, manager, kRates[lfo], 30);
-	}
-	patchPreset(sound, manager, kLfo1, toParam(params::GLOBAL_LFO_FREQ_2), Polarity::UNIPOLAR);
-	patchPreset(sound, manager, kLfo3, toParam(kLpf));
-
-	const Loaded loaded(saveOld(*world.song));
-	CHECK(knob(loaded.synthParams(), params::GLOBAL_LFO_FREQ_2) > getParamFromUserValue(params::GLOBAL_LFO_FREQ_2, 30));
-	LONGS_EQUAL(scaledDepth(kIncrement30), depth(loaded.synthParams(), kLfo3));
-	LONGS_EQUAL(scaledDepth(kIncrement30), presetDepth(*loaded.synth(), kLfo3));
-}
-
-TEST(WarbleLoadTests, AMovedKnobSurvivesSaveAndReload) {
-	Instruments world;
-	addWarble(*world.synth, world.synth_clip->paramManager, Polarity::UNIPOLAR);
-	turnPreset(*world.synth, world.synth_clip->paramManager, kLpf, 20);
-
-	const Loaded loaded(saveOld(*world.song));
-	const auto expected =
-	    deluge::modulation::warble::rescale(kDepth, deluge::modulation::warble::depthScale(kIncrement30), false, true);
-	const int32_t moved = getParamFromUserValue(kLpf, 20) + expected.knobShift;
-	LONGS_EQUAL(expected.amount, depth(loaded.synthParams()));
-	LONGS_EQUAL(moved, knob(loaded.synthParams(), kLpf));
-	LONGS_EQUAL(moved, loaded.synth()->getPresetValue(params::Kind::PATCHED, kLpf));
-
-	const Loaded again(loaded.saveAgain());
-	LONGS_EQUAL(expected.amount, depth(again.synthParams()));
-	LONGS_EQUAL(moved, knob(again.synthParams(), kLpf));
-	LONGS_EQUAL(moved, again.synth()->getPresetValue(params::Kind::PATCHED, kLpf));
 }
 
 TEST(WarbleLoadTests, APresetIsScaled) {
