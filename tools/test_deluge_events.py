@@ -137,11 +137,21 @@ class DecodingLinkTest(unittest.TestCase):
         self.assertEqual(got + link.finish(), b"LAST\n")
 
     def test_the_sockets_end_keeps_the_decoder(self):
-        link = self.link([b"one\n", b""])
-        self.assertEqual(recv_within(link), b"ONE\n")
-        self.assertEqual(recv_within(link), b"")
-        link.reattach(FakeSocket([b"two\n"]))
-        self.assertEqual(recv_within(link), b"TWO\n")
+        # Order, not timing: a decoder slower than the link's wait for it gives its output after the socket's end is
+        # reported, on a later recv. Either way nothing is lost and the reattached stream follows.
+        for name, argv in (("prompt", UPPER), ("slow", SLOW_UPPER)):
+            with self.subTest(decoder=name):
+                link = deluge_events.DecodingLink(
+                    FakeSocket([b"one\n", b""]), "x.elf", argv=argv
+                )
+                self.addCleanup(link.close)
+                got = b""
+                while chunk := recv_within(link):  # up to the socket's end
+                    got += chunk
+                link.reattach(FakeSocket([b"two\n"]))
+                while not got.endswith(b"TWO\n"):
+                    got += recv_within(link)
+                self.assertEqual(got, b"ONE\nTWO\n")
 
     def test_after_finish_there_is_nothing_more_and_close_still_closes(self):
         link = self.link([b"one\n"])
