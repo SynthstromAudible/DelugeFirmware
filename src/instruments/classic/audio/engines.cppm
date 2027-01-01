@@ -21,6 +21,7 @@
 export module deluge.instruments.classic.audio.engines;
 
 export import :dual_source;
+export import :dx7;
 export import :engine_set;
 export import :fm;
 export import :ring_mod;

@@ -88,7 +88,7 @@ public:
 	/// master tune and the unison detune; a part too high to render goes inactive.
 	void calculate_phase_increments(const backend::EngineNote& note) override;
 	/// @brief This engine's parts from @p from up let go of their notes.
-	static void retire_parts(std::span<voicing::UnisonPart> parts, int32_t from) {
+	static constexpr void retire_parts(std::span<voicing::UnisonPart> parts, int32_t from) {
 		retire_slot_parts(parts, from, false);
 	}
 };

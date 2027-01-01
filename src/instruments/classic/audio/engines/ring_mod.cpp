@@ -17,7 +17,7 @@
 
 module;
 
-#include "instruments/classic/audio/voice/voice_inputs.h"
+#include "instruments/classic/audio/voice/voice_inputs.h" // IWYU pragma: keep — host: member access into incomplete type 'const deluge::instruments::classic::audio::backend::Fixed::VoiceInp…
 
 module deluge.instruments.classic.audio.engines;
 
@@ -33,8 +33,6 @@ import deluge.synth.engine;
 
 using namespace deluge;
 
-// global-module attachment: engine_table forward-declares this type; the cycle is removed in classic's rewrites
-extern "C++" {
 namespace deluge::instruments::classic::audio::engines {
 
 bool RingModEngine::note_on(const backend::EngineNote& note) {
@@ -226,4 +224,3 @@ void RingModEngine::render_unison_part(const RingSource& src0, const RingSource&
 }
 
 } // namespace deluge::instruments::classic::audio::engines
-}

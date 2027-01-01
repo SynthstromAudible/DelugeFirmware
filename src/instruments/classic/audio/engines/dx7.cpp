@@ -15,21 +15,45 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "instruments/classic/audio/engines/dx7_engine.h"
-import deluge.instruments.classic.audio.controls;
-import deluge.instruments.classic.audio.backend;
-import deluge.instruments.classic.audio.ports;
-import deluge.instruments.classic.audio.sources;
-import deluge.instruments.classic.audio.voicing;
+module;
+
 #include "instruments/classic/audio/voice/voice_inputs.h"
+
+module deluge.instruments.classic.audio.engines;
+
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.vca;
+import deluge.instruments.classic.audio.backend;
+import deluge.instruments.classic.audio.controls;
+import deluge.instruments.classic.audio.ports;
+import deluge.instruments.classic.audio.sources;
+import deluge.instruments.classic.audio.voicing;
+import deluge.instruments.classic.types;
 import deluge.synth.engine;
 import deluge.synth.source;
-import deluge.instruments.classic.types;
 
-namespace deluge::synth {
+namespace deluge::instruments::classic::audio::engines {
+
+namespace {
+
+/// Each part's increment for the note: none in every part when the DX7 cannot sound or is too high to render (above
+/// 22.05 kHz).
+UnisonIncrements<32> increments_of(const backend::EngineNote& note) {
+	const synth::Dx7Setup& dx7 = note.setup->dx7;
+	const voicing::SoundConfig& config = *note.config;
+	if (!dx7.ever_active) {
+		return {};
+	}
+	const std::optional<dsp::UQ<32>> base =
+	    controls::wave_phase_increment(note.note_code + config.voicing.transpose + dx7.transpose);
+	if (!base.has_value()) {
+		return {};
+	}
+	return unison_increments(*base, dx7.fine_tuner, config.voicing);
+}
+
+} // namespace
 
 Dx7Engine::~Dx7Engine() {
 	for (Part& part : parts_) {
@@ -37,59 +61,59 @@ Dx7Engine::~Dx7Engine() {
 	}
 }
 
-void Dx7Engine::bind(int32_t u, instruments::classic::audio::ports::DxVoicePort* port) {
+void Dx7Engine::bind(int32_t u, ports::DxVoicePort* port) {
 	parts_[u].dx7.bind_port(port);
 }
 
-void Dx7Engine::calculate_phase_increments(const instruments::classic::audio::backend::EngineNote& note) {
-	const Dx7Setup& dx7 = note.setup->dx7;
-	const instruments::classic::audio::voicing::SoundConfig& config = *note.config;
-	const int32_t count = config.voicing.unison.count;
-	const std::optional<dsp::UQ<32>> base = dx7.ever_active
-	                                            ? instruments::classic::audio::controls::wave_phase_increment(
-	                                                  note.note_code + config.voicing.transpose + dx7.transpose)
-	                                            : std::nullopt;
-	if (!base.has_value()) { // Not sounding, or too high to render (above 22.05 kHz)
-		for (int32_t u = 0; u < count; u++) {
-			parts_[u].active = false;
-		}
-		return;
+void Dx7Engine::retire_part(int32_t u) {
+	if (parts_[u].active) {
+		parts_[u].dx7.unassign(false);
 	}
-	// Cents, then the master tune's; the tuners work on signed increments, whose bits are the same
-	auto increment = static_cast<uint32_t>(dx7.fine_tuner.apply(static_cast<int32_t>(base->raw())));
-	increment = static_cast<uint32_t>(config.voicing.tune.apply(static_cast<int32_t>(increment)));
-	if (count == 1) {
-		parts_[0].phase_increment = dsp::UQ<32>::from_raw(increment);
-		return;
-	}
-	for (int32_t u = 0; u < count; u++) {
-		const std::optional<dsp::UQ<32>> part = instruments::classic::audio::controls::detuned_increment(
-		    dsp::UQ<32>::from_raw(increment), config.voicing.unison.detunes[u]);
-		if (part.has_value()) {
-			parts_[u].phase_increment = *part;
-		}
-		else {
-			parts_[u].active = false;
-		}
+	parts_[u].active = false;
+}
+
+void Dx7Engine::retire_parts(int32_t from) {
+	for (int32_t u = from; u < instruments::classic::types::kMaxNumVoicesUnison; u++) {
+		retire_part(u);
 	}
 }
 
-// The voice's phase draws came first (randomize_osc_phases); here, per part, the DX7's note-on, whose port draws its
-// detunes and phases.
-bool Dx7Engine::note_on(const instruments::classic::audio::backend::EngineNote& note) {
-	const Dx7Setup& dx7 = note.setup->dx7;
+void Dx7Engine::calculate_phase_increments(const backend::EngineNote& note) {
+	const UnisonIncrements<32> increments = increments_of(note);
 	const int32_t count = note.config->voicing.unison.count;
 	for (int32_t u = 0; u < count; u++) {
-		parts_[u].active = dx7.ever_active;
-		for (instruments::classic::audio::sources::SourceSlot& slot : note.parts[u].slots) {
+		if (const std::optional<dsp::UQ<32>> increment = increments[u]) {
+			parts_[u].phase_increment = *increment;
+		}
+		else {
+			retire_part(u);
+		}
+	}
+	retire_parts(count);
+}
+
+// The voice's phase draws came first (randomize_osc_phases); here, per part, the DX7's note-on, whose port draws its
+// detunes and phases. A part of this note that cannot sound has started nothing, so it only goes quiet; a part above
+// the count, still playing a note before, is retired.
+bool Dx7Engine::note_on(const backend::EngineNote& note) {
+	const synth::Dx7Setup& dx7 = note.setup->dx7;
+	const UnisonIncrements<32> increments = increments_of(note);
+	const int32_t count = note.config->voicing.unison.count;
+	for (int32_t u = 0; u < count; u++) {
+		const std::optional<dsp::UQ<32>> increment = increments[u];
+		parts_[u].active = increment.has_value();
+		if (increment.has_value()) {
+			parts_[u].phase_increment = *increment;
+		}
+		for (sources::SourceSlot& slot : note.parts[u].slots) {
 			slot.active = false; // DX7 mode plays no slot
 		}
 	}
-	calculate_phase_increments(note);
+	retire_parts(count);
 	if (!dx7.ever_active) [[unlikely]] {
 		return true;
 	}
-	const instruments::classic::audio::backend::SourceNote source_note{
+	const backend::SourceNote source_note{
 	    .samples_late = note.samples_late,
 	    .note_code = note.note_code,
 	    .velocity = note.velocity,
@@ -105,14 +129,14 @@ bool Dx7Engine::note_on(const instruments::classic::audio::backend::EngineNote& 
 	return true;
 }
 
-EngineRenderResult Dx7Engine::render(const instruments::classic::audio::backend::EngineBlock& block) {
+synth::EngineRenderResult Dx7Engine::render(const backend::EngineBlock& block) {
 	using dsp::Q;
-	const instruments::classic::audio::backend::BlockValues& cfg = *block.values;
-	const instruments::classic::audio::controls::Dx7Controls& c = block.dx7();
+	const backend::BlockValues& cfg = *block.values;
+	const controls::Dx7Controls& c = block.dx7();
 	const int32_t num_samples = block.num_samples;
-	instruments::classic::audio::controls::SourceLevels& levels = *block.levels;
+	controls::SourceLevels& levels = *block.levels;
 
-	const Q<31> level = instruments::classic::audio::controls::filtered_level(cfg.has_filters, c.volume, c.filter_gain);
+	const Q<31> level = controls::filtered_level(cfg.has_filters, c.volume, c.filter_gain);
 	// A new filter gain, or an instant attack on the first block, jumps to the new level rather than ramping to it
 	if (levels.take_filter_gain(c.first_render, c.env0_attack, c.filter_gain)) {
 		levels.amplitudes_last_time[0] = level;
@@ -134,10 +158,9 @@ EngineRenderResult Dx7Engine::render(const instruments::classic::audio::backend:
 			}
 			// The voice's pitch adjust, then the DX7's
 			const std::optional<dsp::UQ<32>> adjusted =
-			    instruments::classic::audio::controls::adjusted_pitch(part.phase_increment, c.overall_pitch_adjust)
-			        .and_then([&](dsp::UQ<32> increment) {
-				        return instruments::classic::audio::controls::adjusted_pitch(increment, c.pitch_adjust);
-			        });
+			    controls::adjusted_pitch(part.phase_increment, c.overall_pitch_adjust)
+			        .and_then(
+			            [&](dsp::UQ<32> increment) { return controls::adjusted_pitch(increment, c.pitch_adjust); });
 			if (!adjusted.has_value()) {
 				continue; // Too high to render
 			}
@@ -145,7 +168,7 @@ EngineRenderResult Dx7Engine::render(const instruments::classic::audio::backend:
 			const bool stereo_unison = block.config->voicing.unison_spread != 0u && count > 1 && stereo;
 			const dsp::fixed::PanAmplitudes pans =
 			    dsp::fixed::pan_amplitudes(stereo_unison ? block.config->voicing.unison.pans[u] : Q<31>{});
-			const instruments::classic::audio::backend::SourceBlock source_block{
+			const backend::SourceBlock source_block{
 			    .osc_buffer = block.osc_buffer,
 			    .num_samples = num_samples,
 			    .stereo_buffer = stereo,
@@ -165,7 +188,7 @@ EngineRenderResult Dx7Engine::render(const instruments::classic::audio::backend:
 			    .sample = {},
 			    .input = {},
 			};
-			if (part.dx7.render(source_block) == SourceRenderResult::Unassign) {
+			if (part.dx7.render(source_block) == synth::SourceRenderResult::Unassign) {
 				part_ended = true;
 				part.active = false;
 				part.dx7.unassign(false);
@@ -182,11 +205,11 @@ EngineRenderResult Dx7Engine::render(const instruments::classic::audio::backend:
 	return {.did_stereo_buffer = stereo, .all_parts_ended = all_ended};
 }
 
-void Dx7Engine::release(std::span<instruments::classic::audio::voicing::UnisonPart> /*parts*/, const ReleaseInfo& info,
+void Dx7Engine::release(std::span<voicing::UnisonPart> /*parts*/, const synth::ReleaseInfo& info,
                         int32_t /*priority_rating*/) {
 	for (int32_t u = 0; u < info.num_unison; u++) {
 		(void)parts_[u].dx7.release({});
 	}
 }
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::audio::engines

@@ -176,7 +176,6 @@ src/serialization/schema/raw_word.cppm raw=0 boundary=5
 src/instruments/classic/audio/controls/block_controls.cppm raw=0 boundary=2
 src/instruments/classic/drawing/classic.cpp raw=0 boundary=1
 src/instruments/classic/audio/engines/dual_source.cpp raw=0 boundary=3
-src/instruments/classic/audio/engines/dx7_engine.cpp raw=0 boundary=3
 src/instruments/classic/audio/engines/fm.cpp raw=2 boundary=26
 src/instruments/classic/audio/controls/pitch.cppm raw=0 boundary=2
 src/instruments/classic/audio/controls/source_levels.cppm raw=0 boundary=1

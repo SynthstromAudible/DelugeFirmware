@@ -104,6 +104,30 @@ struct DxRig {
 	}
 };
 
+/// A rig whose DX7 parts each play through a port of their own, so one part's unassign silences no other; the ports
+/// are declared first so they outlive the engine.
+struct PartPortsRig {
+	std::array<ToneDxPort, kMaxNumVoicesUnison> tones;
+	std::unique_ptr<Rig> rig = std::make_unique<Rig>();
+	PartPortsRig() {
+		for (int32_t u = 0; u < kMaxNumVoicesUnison; u++) {
+			rig->voice.bind_dx7(u, &tones[u]);
+		}
+	}
+	/// Starts @p code at @p count unison parts and renders a block.
+	void start(const NoteSetup& setup, RenderConfig& cfg, int32_t code, uint8_t count) {
+		cfg.sound.voicing.unison = derive_unison(count, 20, 0);
+		cfg.values.dx7_active_currently = true;
+		rig->voice.randomize_osc_phases(cfg.sound, rig->noise);
+		(void)rig->voice.note_on(setup, cfg.sound, note(code), rig->clock(), 1, rig->noise);
+		(void)render_block(*rig, setup, cfg);
+	}
+	/// Whether port @p u's log ends with an unassign.
+	[[nodiscard]] bool let_go(int32_t u) const {
+		return !tones[u].calls.empty() && tones[u].calls.back() == "unassign";
+	}
+};
+
 /// What one note left: each block's output, the port's log, and the noise stream's next word.
 struct Played {
 	std::vector<std::array<deluge::dsp::Q<31>, kBlock * 2>> blocks;
@@ -306,6 +330,56 @@ describe dx7_engine_spec_body("the DX7 engine", ${
 		};
 		const Played dx7 = play(SynthMode::Dx7, with_osc2, osc2_on);
 		expect(fingerprint(dx7)).to_equal(std::string{kFreeRunning});
+	});
+
+	context("a part it stops playing", _{
+		it("hands its DX7 back when a retune takes it too high", _{
+			PartPortsRig dx;
+			NoteSetup setup = dx7_setup();
+			RenderConfig cfg = config(SynthMode::Dx7, OscType::Dx7);
+			dx.start(setup, cfg, 127, 1);
+			setup.dx7.transpose = 9;
+			dx.rig->voice.calculate_phase_increments(setup, cfg.sound);
+			expect(dx.let_go(0)).to_be_true();
+		});
+
+		it("hands back the parts above a lowered unison count, which a raised count does not play again", _{
+			PartPortsRig dx;
+			const NoteSetup setup = dx7_setup();
+			RenderConfig cfg = config(SynthMode::Dx7, OscType::Dx7);
+			dx.start(setup, cfg, 60, 4);
+			RenderConfig fewer = cfg;
+			fewer.sound.voicing.unison = derive_unison(2, 20, 0);
+			dx.rig->voice.calculate_phase_increments(setup, fewer.sound);
+			expect(std::pair{dx.let_go(2), dx.let_go(3)}).to_equal(std::pair{true, true});
+			expect(std::pair{dx.let_go(0), dx.let_go(1)}).to_equal(std::pair{false, false});
+			const size_t heard = dx.tones[2].calls.size();
+			dx.rig->voice.calculate_phase_increments(setup, cfg.sound);
+			(void)render_block(*dx.rig, setup, cfg);
+			expect(dx.tones[2].calls.size()).to_equal(heard);
+		});
+
+		it("hands back the parts above the count a retriggered note plays at", _{
+			PartPortsRig dx;
+			const NoteSetup setup = dx7_setup();
+			RenderConfig cfg = config(SynthMode::Dx7, OscType::Dx7);
+			dx.start(setup, cfg, 60, 4);
+			RenderConfig fewer = cfg;
+			dx.start(setup, fewer, 62, 2);
+			expect(std::pair{dx.let_go(2), dx.let_go(3)}).to_equal(std::pair{true, true});
+		});
+
+		it("touches no part that was not playing", _{
+			PartPortsRig dx;
+			const NoteSetup setup = dx7_setup();
+			RenderConfig cfg = config(SynthMode::Dx7, OscType::Dx7);
+			dx.start(setup, cfg, 60, 1);
+			dx.rig->voice.calculate_phase_increments(setup, cfg.sound);
+			expect(dx.let_go(0)).to_be_false();
+			for (int32_t u = 1; u < kMaxNumVoicesUnison; u++) {
+				expect(dx.tones[u].calls.empty()).to_be_true();
+			}
+		});
 	});
 
 	it("plays its other paths as recorded before its rewrite", _{

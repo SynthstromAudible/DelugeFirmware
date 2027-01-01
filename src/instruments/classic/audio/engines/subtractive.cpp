@@ -17,7 +17,7 @@
 
 module;
 
-#include "instruments/classic/audio/voice/voice_inputs.h"
+#include "instruments/classic/audio/voice/voice_inputs.h" // IWYU pragma: keep — host: member access into incomplete type 'const deluge::instruments::classic::audio::backend::Fixed::VoiceInp…
 
 module deluge.instruments.classic.audio.engines;
 
@@ -28,8 +28,6 @@ import deluge.instruments.classic.audio.controls;
 import deluge.instruments.classic.types;
 import deluge.synth.engine;
 
-// global-module attachment: engine_table forward-declares this type; the cycle is removed in classic's rewrites
-extern "C++" {
 namespace deluge::instruments::classic::audio::engines {
 
 synth::EngineRenderResult SubtractiveEngine::render(const backend::EngineBlock& block) {
@@ -133,4 +131,3 @@ bool SubtractiveEngine::render_one(const backend::EngineBlock& block, Pass& pass
 }
 
 } // namespace deluge::instruments::classic::audio::engines
-}
