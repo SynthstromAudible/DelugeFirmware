@@ -110,15 +110,32 @@ void openUSBPeripheral(void)
     usbCurrentlyInitialized = true;
 }
 
+extern uint8_t g_usb_drive_qualifier[];
+uint8_t* usbDriveHighSpeedConfigurationDescriptor(void);
+void hw_usb_set_hse(usb_utr_t* ptr, uint16_t port);
+void hw_usb_clear_hse(usb_utr_t* ptr, uint16_t port);
+
 // Changes what we are to the host (USB_PAUDIO_CONFIG_*). Only while detached from it, so it finds out when it
-// enumerates us again
-void setUSBPeripheralConfiguration(uint8_t which)
+// enumerates us again. Only the drive can be high speed, and then only if the host is too
+void setUSBPeripheralConfiguration(uint8_t which, bool highSpeed)
 {
     usb_descriptor.p_config_f     = usbPeripheralConfigurationDescriptor(which);
     g_usb_pstd_driver.p_configtbl = usb_descriptor.p_config_f;
     g_usb_pstd_driver.p_pipetbl   = (which == USB_PAUDIO_CONFIG_DRIVE)       ? g_usb_pstd_eptbl_drive
                                     : (which == USB_PAUDIO_CONFIG_MIDI_ONLY) ? g_usb_pstd_eptbl_midi_only
                                                                              : g_usb_pstd_eptbl;
+    if (highSpeed && which == USB_PAUDIO_CONFIG_DRIVE)
+    {
+        g_usb_pstd_driver.p_othertbl = usbDriveHighSpeedConfigurationDescriptor();
+        g_usb_pstd_driver.p_qualitbl = g_usb_drive_qualifier;
+        hw_usb_set_hse(USB_NULL, USB_NULL);
+    }
+    else
+    {
+        hw_usb_clear_hse(USB_NULL, USB_NULL);
+        g_usb_pstd_driver.p_othertbl = usb_descriptor.p_config_h;
+        g_usb_pstd_driver.p_qualitbl = usb_descriptor.p_qualifier;
+    }
 }
 
 void closeUSBPeripheral(void) // You can't immediately close this after opening it - you'd better wait a little while.
