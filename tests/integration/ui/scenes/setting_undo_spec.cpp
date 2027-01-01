@@ -475,6 +475,7 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		                                   + sizeof(deluge::project::model_vector<deluge::project::ClipId>)
 		                                   + sizeof(deluge::project::PairsOf<deluge::project::SessionMacrosRecord>)
 		                                   + sizeof(deluge::project::PairsOf<deluge::project::RowOrderRecords>)
+		                                   + sizeof(deluge::project::PairsOf<deluge::project::ScaleRecord>)
 		                                   + sizeof(deluge::project::PairsOf<deluge::project::TakeRecords>));
 	});
 });

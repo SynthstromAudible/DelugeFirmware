@@ -54,9 +54,9 @@ dispatch = [
 # type that only appears among a function's parameters never makes it the tier's.
 # - the render tiers' namespaces;
 # - the synth contracts instantiated over classic's backend;
-# - the families classic's tier defines that still carry deluge::synth or global names (the voice, the matrix, the LFO
-#   sync helpers, the envelopes and LFOs); the rest of deluge::synth (the voice seam's host-side types) is the app's and
-#   may be Thumb;
+# - the families classic's tier defines that still carry deluge::synth or global names (the voice, the LFO sync
+#   helpers, the envelopes and LFOs); the rest of deluge::synth (the voice seam's host-side types) is the app's and may
+#   be Thumb;
 # - the standard library instantiated over the tier's types (the variant dispatch of a source's shapes).
 # src/dsp is ARM too, but legacy code defines deluge::dsp names and the app instantiates its templates with its own
 # types, so its namespace cannot be named here.
@@ -65,7 +65,6 @@ arm = [
   '^deluge::instruments::modern::(audio|matrix)::',
   '^deluge::synth::Basic\w*<deluge::instruments::classic::audio::',
   '^deluge::synth::Voice(::|<)',
-  '^deluge::synth::matrix::',
   '^deluge::synth::synced_(phase_increment|period_ticks)$',
   '^(Envelope|LFO)::',
   '^std::.*<.*deluge::instruments::classic::audio::',

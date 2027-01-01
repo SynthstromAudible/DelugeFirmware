@@ -17,9 +17,7 @@
 
 #include "modulation/patch/patch_cable_set.h"
 #include "base/function_ref.h"
-#include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "instruments/classic/audio/modulation/patch_routing.h"
 #include "io/midi/midi_device.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
@@ -57,6 +55,7 @@
 import std.compat;
 import deluge.base.contract;
 import deluge.instruments.classic.patch;
+import deluge.instruments.classic.audio.matrix;
 
 using namespace deluge::site::literals;
 #include "model/model_log.h"
@@ -684,7 +683,8 @@ deluge::project::DocAutoParam* PatchCableSet::findDocParamForKey(int32_t paramId
 
 bool PatchCableSet::isSourcePatchedToSomething(PatchSource s) {
 	const uint32_t sourcesPatchedToSomething =
-	    sourcesPatchedToAnything(GlobalityLocal) | sourcesPatchedToAnything(GlobalityGlobal);
+	    sourcesPatchedToAnything(deluge::instruments::classic::audio::matrix::Scope::Voice)
+	    | sourcesPatchedToAnything(deluge::instruments::classic::audio::matrix::Scope::Sound);
 	return sourcesPatchedToSomething & (1 << util::to_underlying(s));
 }
 
@@ -711,10 +711,11 @@ void PatchCableSet::swapCables(int32_t c1, int32_t c2) {
 	memcpy(&patchCables[c2], &temp, sizeof(PatchCable));
 }
 
-const deluge::synth::RoutedDestination* PatchCableSet::getDestinationForParam(int32_t p) {
-	const int32_t globality = (p < params::FIRST_GLOBAL) ? GlobalityLocal : GlobalityGlobal;
-	const deluge::synth::RoutedDestination* destinations =
-	    (compiled_ != nullptr) ? compiled_->destinations(globality) : nullptr;
+const deluge::instruments::classic::audio::matrix::RoutedDestination* PatchCableSet::getDestinationForParam(int32_t p) {
+	const deluge::instruments::classic::audio::matrix::RoutedDestination* destinations =
+	    (compiled_ != nullptr)
+	        ? compiled_->destinations(deluge::instruments::classic::audio::matrix::scope_at(static_cast<uint8_t>(p)))
+	        : nullptr;
 	if (destinations == nullptr) {
 		return nullptr;
 	}
@@ -723,7 +724,8 @@ const deluge::synth::RoutedDestination* PatchCableSet::getDestinationForParam(in
 	    deluge::instruments::classic::patch::CableTarget::param(static_cast<uint8_t>(p));
 
 	// TODO: don't just linear search. But then, there won't be more than like 4 Destinations usually....
-	for (const deluge::synth::RoutedDestination* destination = destinations; destination->sources; destination++) {
+	for (const deluge::instruments::classic::audio::matrix::RoutedDestination* destination = destinations;
+	     destination->sources; destination++) {
 		if (destination->target == target) {
 			return destination;
 		}
@@ -741,7 +743,7 @@ void PatchCableSet::setupPatching(Sound& sound, ParamManager& paramManager) {
 		(void)rebuildFromList();
 		compiling_ = false;
 	}
-	const auto usable = deluge::synth::usability_of(
+	const auto usable = deluge::instruments::classic::audio::matrix::usability_of(
 	    records_.records(), [&](PatchSource s, deluge::instruments::classic::patch::CableTarget target) {
 		    // A leftover range placeholder classifies as a global param, past the end of the global params.
 		    if (target == deluge::instruments::classic::patch::CableTarget::param(params::PLACEHOLDER_RANGE)) {
@@ -794,12 +796,8 @@ void PatchCableSet::setupPatching(ParamCollectionSummary& summary, std::bitset<k
 	AudioExcludedSection section;
 	deluge::noteStructuralEdit(deluge::StructuralContainer::PATCH_CABLES);
 
-	// The compile is the main thread's alone, and never nests.
-	static deluge::synth::RoutingBuild build;
-	deluge::synth::compile_routing(records_.records(), usable, build);
-	if constexpr (ALPHA_OR_BETA_VERSION) {
-		deluge::contract::check(!build.missing_range_link, "E434"_f);
-	}
+	const deluge::instruments::classic::audio::matrix::RoutingBuild build =
+	    deluge::instruments::classic::audio::matrix::compile_routing(records_.records(), usable);
 	if (compiled_ == nullptr || !compiled_->routes_as(build, numPatchCables)) {
 		// A new routing, which the set's snapshot takes at the next publish; one that routes the same is kept, so a
 		// recompile that changes nothing republishes nothing

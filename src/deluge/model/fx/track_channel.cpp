@@ -22,7 +22,6 @@
 #include "effects/mod_fx.h"
 #include "effects/param_fragment.h"
 #include "effects/track_chain.h"
-#include "instruments/classic/audio/matrix/param_format.h" // param_neutral
 #include "memory/plugin_memory.h"
 #include "memory/stack_guard.h"
 #include "model/fx/chain_inputs.h"
@@ -43,6 +42,8 @@
 import std.compat;
 import deluge.base.profile;
 import deluge.dsp.core;
+import deluge.instruments.classic.audio.matrix;
+import deluge.instruments.classic.params;
 
 using namespace deluge::site::literals;
 
@@ -51,7 +52,8 @@ namespace params = deluge::modulation::params;
 namespace deluge::model {
 
 TrackChannel::TrackChannel()
-    : chain_{deluge::memory::pluginMemory(), synth::matrix::param_neutral<params::GLOBAL_VOLUME_POST_REVERB_SEND>()} {
+    : chain_{deluge::memory::pluginMemory(),
+	         instruments::classic::audio::matrix::neutral<instruments::classic::params::kVolumePostReverbSend>()} {
 	initChannelSettings(binding_, view_, chain_.core(), chain_.filter());
 }
 

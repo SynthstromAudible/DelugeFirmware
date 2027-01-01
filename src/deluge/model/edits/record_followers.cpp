@@ -50,11 +50,13 @@
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/scale_settings.h"
 #include "project/shared.h"
 #include "project/song_settings.h"
 #include "project/topology/ids.h"
 
 import std.compat;
+import deluge.music.core;
 import deluge.project.change_feed;
 
 namespace deluge::edits {
@@ -100,6 +102,15 @@ void restored(::Song& song, const project::PairsOf<project::DrumRecords>& restor
 		if (Drum* drum = song.drumForId(pair.key); drum != nullptr) {
 			drum->projectRecord();
 		}
+	}
+}
+
+/// The song's key lays every scale-mode clip's rows out and colours them: their colours are worked out again. The
+/// scale mapper's transition scales were the changes' the restore took back: it starts again from the key it meets.
+void restored(::Song& song, const project::PairsOf<project::ScaleRecord>& restored) {
+	if (!restored.empty()) {
+		song.project.scale.scale_mapper = music::ScaleMapper{};
+		base::notify::raise(base::notify::Dirty::RowColours);
 	}
 }
 

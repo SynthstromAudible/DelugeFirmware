@@ -1,6 +1,4 @@
-#include "instruments/classic/audio/matrix/param_format.h"
 import deluge.instruments.classic.audio.voicing;
-#include "modulation/params/param.h"
 #include "support/oracles/phase_increment_fine_tuner.h"
 
 #include <algorithm>
@@ -13,6 +11,8 @@ import deluge.instruments.classic.audio.voicing;
 import deluge.dsp.core;
 import deluge.dsp.fixed.pitch;
 import deluge.instruments.classic.types;
+import deluge.instruments.classic.audio.matrix;
+import deluge.instruments.classic.params;
 
 using deluge::instruments::classic::audio::voicing::derive_unison;
 using deluge::instruments::classic::audio::voicing::UnisonLayout;
@@ -89,7 +89,7 @@ describe unison("a sound's unison layout", ${
 
 	it("scales each part to the volume's neutral over the root of the count", _ {
 		constexpr float neutral =
-		    deluge::dsp::to_float(deluge::synth::matrix::param_neutral<deluge::modulation::params::LOCAL_VOLUME>());
+		    deluge::dsp::to_float(deluge::instruments::classic::audio::matrix::neutral<deluge::instruments::classic::params::kVolume>());
 		for (int32_t count = 1; count <= deluge::instruments::classic::types::kMaxNumVoicesUnison; count++) {
 			const UnisonLayout layout = derive_unison(static_cast<uint8_t>(count), 8, 0);
 			expect(layout.level.raw()).to_equal(deluge::dsp::from_float<31>(neutral / sqrtf(count)).raw());

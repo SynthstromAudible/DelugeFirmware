@@ -74,7 +74,6 @@ model/edits/row_mute.cpp
 model/edits/row_notes.cpp
 model/edits/runtime_follow_ups.cpp
 model/edits/sample_writes.cpp
-model/edits/scale_snapshot.cpp
 model/edits/session_macro_edits.cpp
 model/edits/set_baseline.cpp
 model/edits/set_cable_polarity.cpp

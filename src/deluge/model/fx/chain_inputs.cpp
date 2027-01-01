@@ -26,7 +26,6 @@
 #include "effects/state.h"
 #include "effects/track_chain.h"
 #include "host/chains/params.h"
-#include "instruments/classic/audio/matrix/param_format.h" // param_neutral
 #include "model/fx/chain_conversions.h"
 #include "model/fx/effect_reads.h"
 #include "model/fx/effects_binding.h"
@@ -38,7 +37,6 @@
 #include "model/fx/song_stutter.h"
 #include "model/fx/track_channel.h"
 #include "model/song/song.h"
-#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
@@ -47,6 +45,8 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.vca;
+import deluge.instruments.classic.audio.matrix;
+import deluge.instruments.classic.params;
 
 namespace params = deluge::modulation::params;
 
@@ -156,7 +156,8 @@ effects::TrackChainInputs trackChainInputs(const TrackChannel& channel, const pl
 	    .sidechain_shape = reads.knob(unpatchedIndex(host::chains::param::kCompressorShape)),
 	    .sidechain_depth = sidechainDepth(reads),
 	    .tick_inverse = playbackHandler.getTimePerInternalTickInverse(),
-	    .post_reverb_volume_neutral = synth::matrix::param_neutral<params::GLOBAL_VOLUME_POST_REVERB_SEND>(),
+	    .post_reverb_volume_neutral =
+	        instruments::classic::audio::matrix::neutral<instruments::classic::params::kVolumePostReverbSend>(),
 	    .compressor_threshold = reads.knob(unpatchedIndex(host::chains::param::kCompressorThreshold)),
 	    .stutter = stutter.stutter,
 	    .stutter_rate = stutter.rate,
@@ -177,7 +178,8 @@ effects::MasterChainInputs masterChainInputs(Song& song, dsp::Q<27> volumePostFX
 	    .fx = hostFxInputs(binding, activeModFXType(binding, reads), reads, delay, scale_shr_floor<3>(reverbSendAmount),
 		                   master.conversions()),
 	    .volume_post_fx = volumePostFX,
-	    .post_reverb_volume = synth::matrix::param_neutral<params::GLOBAL_VOLUME_POST_REVERB_SEND>(),
+	    .post_reverb_volume =
+	        instruments::classic::audio::matrix::neutral<instruments::classic::params::kVolumePostReverbSend>(),
 	    .reverb_send = halve_floor(reverbSendAmount),
 	};
 }

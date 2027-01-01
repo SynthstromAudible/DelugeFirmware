@@ -42,6 +42,7 @@ using namespace deluge::instruments::classic::audio::sources;
 
 using namespace deluge::instruments::classic::types;
 using namespace deluge::synth::test;
+namespace params = deluge::modulation::params;
 using deluge::instruments::classic::audio::engines::mark_active;
 using deluge::instruments::classic::audio::engines::retire_slot_parts;
 using deluge::instruments::classic::audio::engines::Silence;
