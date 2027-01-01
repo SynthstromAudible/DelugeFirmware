@@ -379,7 +379,8 @@ arrangement take rides the batch too, stamped with the repeat it was built for: 
 miss, counted). A song not yet current is installed whole before it is handed to the render (the load's arm, a cleared
 song's swap, the boot song), as are a spare before its hand-over and the sample preview at its bind: no batch carries
 them, and the render reaches none of it first (`DirectInstall`; `directInstallsInReach()` counts a breach, which fails a
-golden run). A snapshot the take displaces is freed with its batch; one a direct install replaces is retired
+golden run). A snapshot the take displaces is retired at the next publish point, as the batch the take displaced is, so
+a settled song keeps none it replaced; one a direct install replaces is retired too
 (`AudioEngine::retireMemoryReserved`). A batch that goes untaken (withdrawn for a song no longer current, or freed with
 it) frees its snapshots, and a collection whose newest one it held plays on what the render plays, marked for the next
 walk; what is held for a song no longer current goes the same way at the next song's publish. A snapshot shares each

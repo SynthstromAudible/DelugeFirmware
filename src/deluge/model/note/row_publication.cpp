@@ -419,6 +419,9 @@ bool RowPublishing::publish(::Song& song) {
 		batch_.reserve_displaced();
 		batch_.retire_displaced();
 	}
+	if (const RowBatch* played = batch_.current()) {
+		modulation::LanePublication::retireDisplaced(played->lanes);
+	}
 	if (batch_.staged() != nullptr) {
 		++held_back_; // the render has yet to take the last batch: these changes wait for the next pass
 		return false;

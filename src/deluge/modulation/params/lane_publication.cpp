@@ -565,6 +565,28 @@ void LanePublication::forget(LaneBatch& lanes) noexcept {
 	}
 }
 
+void LanePublication::retireDisplaced(const LaneBatch& lanes) noexcept {
+	if (!lanes.taken()) {
+		return; // the render may still be writing them
+	}
+	const auto held = static_cast<std::size_t>(
+	    std::ranges::count_if(lanes.displaced_, [](const LaneSnapshot* s) { return s != nullptr; }));
+	if (held == 0) {
+		return;
+	}
+	try {
+		AudioEngine::reserveRetirements(held);
+	} catch (...) {
+		return; // no room: the batch frees them when it goes
+	}
+	// The render may still be in a block that reads one: retired, not freed
+	for (LaneSnapshot*& displaced : lanes.displaced_) {
+		if (displaced != nullptr) {
+			AudioEngine::retireMemoryReserved(std::exchange(displaced, nullptr), &LaneSnapshot::release);
+		}
+	}
+}
+
 void LanePublication::giveBack(LaneBatch&& lanes, const Song& song) noexcept {
 	forget(lanes);
 	if (&song != currentSong) {

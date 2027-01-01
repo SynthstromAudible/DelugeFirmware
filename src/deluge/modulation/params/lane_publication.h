@@ -300,6 +300,10 @@ public:
 	static void untaken(LaneBatch& lanes) noexcept;
 	/// @brief [interaction] @p lanes are going: they name no waiting batch any more.
 	static void forget(LaneBatch& lanes) noexcept;
+	/// @brief [interaction] Retires what the take of @p lanes, the batch the render plays, displaced: at each publish
+	///        point, as the batch a take displaces is, so a settled song keeps no snapshot it replaced. Not yet taken,
+	///        or no room to retire into: nothing, and the batch frees them when it goes.
+	static void retireDisplaced(const LaneBatch& lanes) noexcept;
 
 private:
 	friend class DirectInstall;
