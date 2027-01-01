@@ -828,16 +828,60 @@ BROKEN = en.Judgement((), (), ("error: x",))
 
 
 class Databases(unittest.TestCase):
-    """A judging tree is configured on every run, so a changed dependency pin reaches it."""
+    """A judging tree regenerates what a changed CMake file left stale, a dependency pin's say, and is configured
+    afresh when its command or the environment it was configured in changes."""
 
-    def test_configures_an_existing_tree_again(self):
-        with tempfile.TemporaryDirectory() as d:
-            root = Path(d)
-            (root / "db.json").write_text("[]")
-            build = sc.BuildConfig("host", "db.json", "Debug", ("touch", "configured"))
-            with mock.patch.object(ci, "REPO", root):
-                self.assertEqual(ci.ensure_database(build), root / "db.json")
-            self.assertTrue((root / "configured").exists())
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.tree = Path(scratch.name)
+        self.regenerated = mock.Mock(return_value=[])
+        for target, name, value in (
+            (ci, "REPO", self.tree),
+            (ci, "current_database", self.regenerated),
+        ):
+            patch = mock.patch.object(target, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def ensure(self, script: str = "") -> int:
+        """Ensures the database; returns how many times the tree has been configured."""
+        build = sc.BuildConfig(
+            "host",
+            "db.json",
+            "Debug",
+            ("sh", "-c", f"echo x >> configured; echo '[]' > db.json; {script}"),
+        )
+        self.assertEqual(ci.ensure_database(build), self.tree / "db.json")
+        return len((self.tree / "configured").read_text().splitlines())
+
+    def test_a_configured_tree_only_regenerates_what_is_stale(self):
+        self.assertEqual(self.ensure(), 1)
+        self.regenerated.assert_not_called()
+        self.assertEqual(self.ensure(), 1)
+        self.regenerated.assert_called_once()
+
+    def test_another_command_or_environment_configures_again(self):
+        self.ensure()
+        self.assertEqual(self.ensure("true"), 2)
+        with mock.patch.dict(os.environ, {"DELUGE_LLVM_ROOT": "/another/llvm"}):
+            self.assertEqual(self.ensure("true"), 3)
+
+    def test_a_tree_that_does_not_regenerate_is_configured_again(self):
+        self.ensure()
+        self.regenerated.return_value = "regenerating failed"
+        self.assertEqual(self.ensure(), 2)
+
+    def test_a_tree_configured_before_the_stamp_is_configured_again(self):
+        (self.tree / "db.json").write_text("[]")
+        self.assertEqual(self.ensure(), 1)
+
+    def test_regenerating_does_not_see_gits_hook_variables(self):
+        self.ensure()
+        with mock.patch.dict(os.environ, {"GIT_INDEX_FILE": "/elsewhere/index"}):
+            self.ensure()
+        run = self.regenerated.call_args.args[1]
+        self.assertNotIn("GIT_INDEX_FILE", run.keywords["env"])
 
     def test_a_failed_configure_shows_its_output_and_gives_no_database(self):
         with tempfile.TemporaryDirectory() as d:

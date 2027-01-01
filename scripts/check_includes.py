@@ -11,7 +11,7 @@ config finds it unused; a missing include is inserted only when it resolves unde
 keep and export, each with a reason, exports only in the listed facades. The headers that bring CppSpec's macros come
 after every other include. docs/dev/includes.md has the rules.
 
-Needs build/compile_commands.json (`./dbt configure`); configures the host trees itself on every run.
+Needs build/compile_commands.json (`./dbt configure`); configures the host trees itself, and keeps them current.
 
 Usage:
     scripts/check_includes.py                    # check the whole tree
@@ -24,8 +24,10 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -47,12 +49,17 @@ from tidy_scope import (
     staged_tree,
     tidy_binary,
     tidy_for,
+    tree_lock,
     version_problem,
 )
 
 REPO = Path(__file__).resolve().parent.parent
 # The compilers the host test tree is configured with (as `./dbt test` does).
 COMPILER_DEFAULTS = {"CC": "clang", "CXX": "clang++"}
+# The variables CMake itself reads when it configures a tree; ours start with DELUGE_ or DBT_.
+CONFIGURE_ENV = frozenset(
+    {"CC", "CXX", "CFLAGS", "CXXFLAGS", "LDFLAGS", "CMAKE_PREFIX_PATH", "SDKROOT"}
+)
 
 
 def fix_file(
@@ -137,9 +144,22 @@ def judge_file(
     return outcome, findings
 
 
+def _configure_stamp(configure: tuple[str, ...], env: dict[str, str]) -> str:
+    """What a tree's own regeneration cannot see change: the command that configures it, and the environment CMake reads
+    while it does."""
+    read = {
+        key: value
+        for key, value in env.items()
+        if key in CONFIGURE_ENV or key.startswith(("DELUGE_", "DBT_"))
+    }
+    program = shutil.which(configure[0], path=env.get("PATH"))
+    return json.dumps([program, configure, read], sort_keys=True)
+
+
 def ensure_database(build: includes_scope.BuildConfig) -> Path | None:
-    """@p build's compile database. A tree the config says how to configure is configured on every run (about a
-    second when nothing changed), so a changed dependency pin, CppSpec's say, reaches the headers it judges against."""
+    """@p build's compile database. A tree the config says how to configure regenerates what a changed CMake file left
+    stale, so a changed dependency pin, CppSpec's say, reaches the headers it judges against; it is configured afresh
+    when it never was, when its command or environment changed (_configure_stamp()), or when regenerating fails."""
     path = REPO / build.database
     if not build.configure:
         return path if path.exists() else None
@@ -150,20 +170,31 @@ def ensure_database(build: includes_scope.BuildConfig) -> Path | None:
         for key, value in {**COMPILER_DEFAULTS, **os.environ}.items()
         if not key.startswith("GIT_")
     }
-    # Its output (dependencies' deprecation warnings, on every run) is shown only when configuring fails.
-    result = subprocess.run(
-        list(build.configure),
-        cwd=REPO,
-        env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        check=False,
-    )
+    stamp = path.with_name(".includes-configured")
+    wanted = _configure_stamp(build.configure, env)
+    if path.exists() and stamp.exists() and stamp.read_text() == wanted:
+        run = functools.partial(subprocess.run, env=env)
+        if not isinstance(current_database(path, run), str):
+            return path
+    stamp.unlink(missing_ok=True)
+    # Its output (dependencies' deprecation warnings) is shown only when configuring fails.
+    with tree_lock(path.parent):
+        result = subprocess.run(
+            list(build.configure),
+            cwd=REPO,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            check=False,
+        )
     if result.returncode != 0:
         print(result.stdout, file=sys.stderr)
         return None
-    return path if path.exists() else None
+    if not path.exists():
+        return None
+    stamp.write_text(wanted)
+    return path
 
 
 def sort_outcomes(
