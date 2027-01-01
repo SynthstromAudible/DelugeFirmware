@@ -51,7 +51,6 @@
 #include "project/iterance.h"
 #include "project/lane_write_scope.h"
 #include "project/note_probability.h"
-#include "project/topology/ids.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
 #include "storage/document_format.h"
@@ -329,7 +328,7 @@ void sharpening_a_degree_keeps_accidentals_pitch() {
 	(void)start;
 }
 
-void a_merge_detaches_the_merged_away_row_whole() {
+void a_merge_takes_the_merged_away_row_out() {
 	Song* song = clip_with({65, 66});
 	if (song == nullptr) {
 		return;
@@ -337,22 +336,12 @@ void a_merge_detaches_the_merged_away_row_whole() {
 	ClipStack at{song};
 	InstrumentClip* clip = at.clip;
 	clip->noteRows[1].write_notes()[0].pos = 48;
-	clip->noteRows[1].setMuted(true);
-	clip->noteRows[1].setLoopLengthIfIndependent(96);
-	const std::optional<deluge::project::NoteRowId> merged_id = clip->noteRows[1].row_id();
-	std::vector<DetachedRow> detached;
 	const deluge::music::ScaleChange sharpen = deluge::music::degree_change(kMajor, 3, 1);
 	const auto restructured =
-	    NoteRegrouper{*clip, at.stack}.regroup(sharpen, deluge::music::AccidentalHandling::KeepPitch, 0, &detached);
+	    NoteRegrouper{*clip, at.stack}.regroup(sharpen, deluge::music::AccidentalHandling::KeepPitch, 0);
 	check(restructured.has_value() && *restructured, "sharpening F restructures the rows");
-	check(detached.size() == 1, "one row is merged away");
-	if (detached.size() == 1) {
-		check(detached[0].row.muted() && detached[0].row.loopLengthIfIndependent() == 96,
-		      "the merged-away F# row keeps its mute and its own length");
-		check(detached[0].row.docNoteRow_ == nullptr, "and is unbound from the document");
-		check(merged_id.has_value() && detached[0].id == merged_id, "and keeps the id it held, for its undo");
-	}
-	check(std::ssize(clip->noteRows) == 1, "the F row survives, now on F#");
+	// The merged-away row comes back on undo from its pair (undo_after_a_merge_brings_the_row_back_whole)
+	check(std::ssize(clip->noteRows) == 1, "the F row survives, now on F#, the F# row merged into it");
 }
 
 using deluge::edits::ChangeScale;
@@ -590,28 +579,28 @@ void a_user_edit_breaks_a_run_of_transposes() {
 	check(undo_steps() == 3, "transpose, edit, transpose are three undo steps");
 }
 
-void with_no_step_to_record_into_the_change_folds_into_the_newest() {
+void while_the_arrangement_records_the_change_is_held_by_none() {
 	Song* song = clip_with({60, 61, 64});
 	if (song == nullptr) {
 		return;
 	}
 	actionLogger.deleteAllLogs();
 	ClipStack at{song};
-	const std::vector<RowShape> start = shape_of(at.clip);
-	const PitchClassSet start_mode = song->project.scale.key.mode;
 	check(change(song, scale::SetScale{kDorian}) == Error::NONE, "an earlier change applies");
 	const RecordingMode was = playbackHandler.recording;
-	playbackHandler.recording = RecordingMode::ARRANGEMENT; // no step opens while recording to the arrangement
-	check(change(song, scale::SetScale{PitchClassSet{0, 3, 5, 7, 10}}) == Error::NONE,
-	      "a change with no step to record into applies");
+	playbackHandler.recording = RecordingMode::ARRANGEMENT; // the arrangement's recording holds no undo
+	const PitchClassSet minor{0, 3, 5, 7, 10};
+	check(change(song, scale::SetScale{minor}) == Error::NONE, "a change while the arrangement records applies");
 	playbackHandler.recording = was;
-	// Its pairs fold into the newest step, as every edit's do: that step's undo takes both changes back, so no step
-	// replays onto moved rows
+	// No step holds it, and the steps before it stay: the older step, whose key it changed, refuses its undo and
+	// leaves the song as it is
 	check(!actionLogger.history_broken(), "and keeps the history");
-	check(undo_steps() == 1, "folding into the newest step");
-	undo();
-	check(song->project.scale.key.mode == start_mode, "whose undo takes both changes' key back");
-	check_shape(start, at.clip, "and both changes' rows");
+	check(undo_steps() == 1, "with no step of its own");
+	const std::vector<RowShape> held = shape_of(at.clip);
+	check(!actionLogger.revert(BEFORE, false, false), "the older step refuses its undo");
+	check(song->project.scale.key.mode == minor, "leaving the key");
+	check_shape(held, at.clip, "and the rows");
+	actionLogger.deleteAllLogs();
 }
 
 void a_long_run_of_transposes_keeps_the_edits_before_it() {
@@ -758,7 +747,7 @@ int scale_change_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	an_accidental_round_trips_an_in_key_transpose();
 	major_to_pentatonic_and_back_never_refuses();
 	sharpening_a_degree_keeps_accidentals_pitch();
-	a_merge_detaches_the_merged_away_row_whole();
+	a_merge_takes_the_merged_away_row_out();
 	undo_of_a_set_scale_is_exact();
 	undo_after_a_merge_brings_the_row_back_whole();
 	two_scale_changes_are_two_steps();
@@ -768,7 +757,7 @@ int scale_change_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	a_transpose_from_the_render_lands_off_it();
 	a_run_of_transposes_is_one_undo_step();
 	a_user_edit_breaks_a_run_of_transposes();
-	with_no_step_to_record_into_the_change_folds_into_the_newest();
+	while_the_arrangement_records_the_change_is_held_by_none();
 	a_long_run_of_transposes_keeps_the_edits_before_it();
 	an_undo_whose_redo_cannot_be_recorded_still_undoes();
 	a_clip_out_of_scale_mode_is_not_copied();

@@ -30,6 +30,7 @@
 #include "support/note_edit_rig.h"
 #include "support/printers/pitch_class_set_printer.h"
 #include "support/printers/song_settings_printer.h"
+#include "support/scale_presets.h"
 #include "support/scene_steps.h"
 #include "support/song_fixture.h"
 #include "support/song_load.h"
@@ -39,6 +40,7 @@
 #include <cstdint>
 #include <initializer_list>
 #include <ostream>
+#include <regex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -182,6 +184,14 @@ void automate_mpe(spec::SongFixture& f, int32_t pitch) {
 	mpe->refreshAutomationFlags(*row->params().getExpressionParamSetSummary()); // as a write flags it
 }
 
+/// @return The song as `ne::model_digest` gives it, less the rows with no notes and the row count: a press on a
+///         square with no row makes one, and its undo leaves the empty row behind.
+[[nodiscard]] std::string notes_digest() {
+	static const std::regex kEmptyRow{R"( \[r[0-9]+ [^\]]*:\])"};
+	static const std::regex kRowCount{R"(rows=[0-9]+ )"};
+	return std::regex_replace(std::regex_replace(ne::model_digest(), kEmptyRow, ""), kRowCount, "");
+}
+
 /// @brief BACK: an undo, as the user presses it.
 void press_undo(ne::TwinRun& run) {
 	run.feed({Step::press(ButtonId::Back, true), Step::press(ButtonId::Back, false)});
@@ -215,6 +225,7 @@ describe scale_records("a scale change undone by its pairs and its views", ${
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();
 		InstrumentClip* const clip = getCurrentInstrumentClip();
+		expect(clip->isScaleModeClip()).to_equal(true);
 		actionLogger.deleteAllLogs();
 		const project::SongKey before = currentSong->project.scale.song_key();
 		const int32_t scroll = clip->yScroll;
@@ -225,6 +236,7 @@ describe scale_records("a scale change undone by its pairs and its views", ${
 		}
 		const project::SongKey after = currentSong->project.scale.song_key();
 		expect(after).not_().to_equal(before, "the transposes moved the key");
+		expect(clip->yScroll).not_().to_equal(scroll, "and scrolled the clip with its rows");
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
 		expect(actionLogger.firstAction[BEFORE]->nextAction).to_be_null();
 		expect(spec::inverses_in(actionLogger.firstAction[BEFORE])).to_equal(std::size_t{0});
@@ -242,30 +254,78 @@ describe scale_records("a scale change undone by its pairs and its views", ${
 		InstrumentClip* const clip = getCurrentInstrumentClip();
 		(void)deluge::edits::leave_scale_mode(*currentSong, *clip);
 		actionLogger.deleteAllLogs();
-		const std::string start = ne::model_digest();
+		// Entering scale mode is a scale change of its own kind: it ends the run, a step between the transposes
+		const std::string start = ne::model_digest() + " scroll=" + std::to_string(clip->yScroll);
 		expect(deluge::edits::change_scale(*currentSong, scale::Transpose{.amount = 1, .chromatic = false},
 		                                   kTransposeStep))
 		    .to_equal(Error::NONE);
-		const std::string transposed = ne::model_digest();
+		const std::string transposed = ne::model_digest() + " scroll=" + std::to_string(clip->yScroll);
 		expect(deluge::edits::change_scale(*currentSong,
 		                                   scale::EnterScaleMode{.clip = {.clip_id = clip->id()}, .root = 0}))
 		    .to_equal(Error::NONE);
-		const std::string entered = ne::model_digest();
+		const std::string entered = ne::model_digest() + " scroll=" + std::to_string(clip->yScroll);
 		expect(deluge::edits::change_scale(*currentSong, scale::Transpose{.amount = 2, .chromatic = false},
 		                                   kTransposeStep))
 		    .to_equal(Error::NONE);
-		const std::string last = ne::model_digest();
+		const std::string last = ne::model_digest() + " scroll=" + std::to_string(clip->yScroll);
 		expect(last).not_().to_equal(entered, "the transpose moved the clip now in scale mode");
 		press_undo(run);
-		expect(ne::model_digest()).to_equal(entered);
+		expect(ne::model_digest() + " scroll=" + std::to_string(clip->yScroll)).to_equal(entered);
 		press_undo(run);
+		expect(ne::model_digest() + " scroll=" + std::to_string(clip->yScroll)).to_equal(transposed);
+		press_undo(run);
+		expect(ne::model_digest() + " scroll=" + std::to_string(clip->yScroll)).to_equal(start);
+		press_redo(run);
+		press_redo(run);
+		press_redo(run);
+		expect(ne::model_digest() + " scroll=" + std::to_string(clip->yScroll)).to_equal(last);
+	});
+
+	it("puts the key back before the rows, a note edit after the change undone first", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		const project::SongKey start_key = currentSong->project.scale.song_key();
+		const std::string start = notes_digest();
+		expect(deluge::edits::change_scale(*currentSong, scale::SetPresetScale{.scale = deluge::test::preset(
+		                                                                           "pentatonicMinor")}))
+		    .to_equal(Error::NONE);
+		const project::SongKey changed_key = currentSong->project.scale.song_key();
+		const std::string changed = notes_digest();
+		expect(changed_key).not_().to_equal(start_key, "the change moved the key");
+		// A note made under the new key, on a square with no note: its row is laid out by that key
+		run.feed({Step::pad(9, 3, true), Step::pad(9, 3, false)});
+		const std::string noted = notes_digest();
+		expect(noted).not_().to_equal(changed, "the press made a note");
+		press_undo(run);
+		expect(currentSong->project.scale.song_key()).to_equal(changed_key);
+		expect(notes_digest()).to_equal(changed);
+		press_undo(run);
+		expect(currentSong->project.scale.song_key()).to_equal(start_key);
+		expect(notes_digest()).to_equal(start);
+		press_redo(run);
+		press_redo(run);
+		expect(currentSong->project.scale.song_key()).to_equal(changed_key);
+		expect(notes_digest()).to_equal(noted);
+	});
+
+	it("undoes a song transpose, the Y encoder's in the song view, as a step of its own", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		actionLogger.deleteAllLogs();
+		const project::SongKey before = currentSong->project.scale.song_key();
+		const std::string start = ne::model_digest();
+		expect(currentSong->transpose(2)).to_equal(true);
+		const project::SongKey after = currentSong->project.scale.song_key();
+		expect(after.key.root).to_equal(static_cast<int16_t>(before.key.root + 2));
+		const std::string transposed = ne::model_digest();
+		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
+		press_undo(run);
+		expect(currentSong->project.scale.song_key()).to_equal(before);
+		press_redo(run);
+		expect(currentSong->project.scale.song_key()).to_equal(after);
 		expect(ne::model_digest()).to_equal(transposed);
 		press_undo(run);
 		expect(ne::model_digest()).to_equal(start);
-		press_redo(run);
-		press_redo(run);
-		press_redo(run);
-		expect(ne::model_digest()).to_equal(last);
 	});
 
 	it("gives a merged row its automated set back", _ {

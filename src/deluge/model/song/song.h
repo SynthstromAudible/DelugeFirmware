@@ -639,7 +639,8 @@ public:
 
 	// Song level transpose control (encoder actions)
 	int32_t masterTransposeInterval = 0;
-	/// @brief Transpose every scale-mode clip by @p interval (times the master interval, when it is set).
+	/// @brief Transpose every scale-mode clip by @p interval semitones (times the master interval, when it is set), as
+	///        a scale change of its own undo step (edits::change_scale, scale::Transpose chromatic).
 	/// @return Whether any clip is in scale mode: false changes nothing.
 	[[nodiscard]] bool transpose(int32_t interval);
 	void adjustMasterTransposeInterval(int32_t interval);

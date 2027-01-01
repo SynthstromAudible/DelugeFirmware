@@ -54,16 +54,24 @@ import std.compat;
 
 namespace deluge::project {
 
-/// @brief The song's key and user scale, as written: each in place in ScaleSettings (Song::write_song_key).
+/// @brief The song's key and user scale, as written: each in place in ScaleSettings (Song::write_song_key). The handle
+///        holds the render off while it lives, as ScaleRecord's restore does, so the render never reads a key half
+///        written: take it for one statement's write.
 class SongKeyWrite {
 public:
 	explicit SongKeyWrite(ScaleSettings& scale) noexcept : scale_(&scale) {}
+	SongKeyWrite(const SongKeyWrite&) = delete;
+	SongKeyWrite& operator=(const SongKeyWrite&) = delete;
+	SongKeyWrite(SongKeyWrite&&) = delete;
+	SongKeyWrite& operator=(SongKeyWrite&&) = delete;
+	~SongKeyWrite() = default;
 	/// @return The key, to write.
 	[[nodiscard]] music::Key& key() const noexcept { return scale_->key; }
 	/// @return The user scale, to write.
 	[[nodiscard]] music::PitchClassSet& user_scale() const noexcept { return scale_->user_scale_notes; }
 
 private:
+	EditGuard guard_{ModelEdit::Nodes};
 	ScaleSettings* scale_;
 };
 

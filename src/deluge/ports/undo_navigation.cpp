@@ -194,8 +194,10 @@ public:
 		}
 		for (ClipViewMemo& memo : view->clips) {
 			if (memo.clip == std::to_underlying(clip)) {
-				memo.y_scroll[BEFORE] = y_scroll;
-				memo.edit_moved_y_scroll = true;
+				if (!memo.edit_moved_y_scroll) { // the step's first edit to move it had the scroll from before
+					memo.y_scroll[BEFORE] = y_scroll;
+					memo.edit_moved_y_scroll = true;
+				}
 				return;
 			}
 		}
@@ -398,9 +400,11 @@ void UndoNavigation::reverting(const ::deluge::model::RevertNote& note) {
 	else if (whichAnimation == Animation::CLIP_MINDER_TO_SESSION) {
 		sessionTransitionToSessionView();
 	}
-	else if (whichAnimation == Animation::SESSION_TO_CLIP_MINDER && step_clip_ != nullptr) {
-		return; // the transition draws the clip as the revert leaves it (reverted()), and makes it current
+	else if (whichAnimation == Animation::SESSION_TO_CLIP_MINDER && step_clip_ == nullptr) {
+		animation_ = Animation::NONE; // no clip to go into
 	}
+	// The transition into a clip starts once the records are back (reverted()): the clip is current through the revert
+	// as the step's clip, as every other revert makes it
 
 	// Swap currentClip over. Can only do this after calling transitionToSessionView()
 	if (step_clip_ != nullptr) { // none for a song not yet in a clip view, or a clip the revert brings back
@@ -498,9 +502,10 @@ void UndoNavigation::reverted(const ::deluge::model::RevertNote& note) {
 		break;
 	case Animation::SESSION_TO_CLIP_MINDER:
 		// Into the step's clip once its records are back: its rows are laid out by the key and the mode they went
-		// back to
-		if (step_clip_ != nullptr) {
-			sessionTransitionToViewForClip(step_clip_);
+		// back to. The clip is found again, for the revert may have taken it away
+		if (::Clip* const clip =
+		        note.current_clip ? currentSong->clipForId(std::to_underlying(*note.current_clip)) : nullptr) {
+			sessionTransitionToViewForClip(clip);
 		}
 		break;
 	default:

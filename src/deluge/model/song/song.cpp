@@ -36,6 +36,7 @@
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/new_colour.h"
+#include "model/edits/change_scale.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/clip_edits.h"
 #include "model/edits/delete_param_automation.h"
@@ -48,6 +49,7 @@
 #include "model/edits/param_address_for.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/runtime_follow_ups.h"
+#include "model/edits/scale_change_request.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
 #include "model/edits/track_edits.h"
@@ -6522,9 +6524,10 @@ bool Song::transpose(int32_t interval) {
 		return false;
 	}
 	if (masterTransposeInterval != 0) {
-		interval *= currentSong->masterTransposeInterval;
+		interval *= masterTransposeInterval;
 	}
-	transposeAllScaleModeClips(interval);
+	// A scale change as any other: the key and the rows it moves are its step's pairs
+	(void)deluge::edits::change_scale(*this, deluge::edits::scale::Transpose{.amount = interval, .chromatic = true});
 	displayCurrentRootNoteAndScaleName();
 	return true;
 }

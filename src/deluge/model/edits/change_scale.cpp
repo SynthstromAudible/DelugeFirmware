@@ -23,6 +23,7 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/commit.h"
 #include "model/edits/edit.h"
 #include "model/edits/owner_lanes.h"
 #include "model/edits/reversible_edit.h"
@@ -34,8 +35,11 @@
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "playback/playback_handler.h"
 #include "project/param_address.h"
+#include "project/param_automation.h"
 #include "project/topology/ids.h"
+#include "util/exceptions.h"
 
 import std.compat;
 import deluge.music.core;
@@ -69,26 +73,24 @@ std::optional<uint32_t> named_clip(const ScaleChangeRequest& request) {
 	return std::nullopt;
 }
 
-/// @return The melodic clips @p request can touch: each in scale mode, and the one it names.
-std::vector<InstrumentClip*> touched_clips(::Song& song, const ScaleChangeRequest& request) {
-	const std::optional<uint32_t> also = named_clip(request);
-	std::vector<InstrumentClip*> clips;
-	for (InstrumentClip* clip : InstrumentClips::everywhere(&song)) {
-		if (clip->output->type != OutputType::KIT && (clip->isScaleModeClip() || also == clip->id())) {
-			clips.push_back(clip);
-		}
-	}
-	return clips;
+/// @return Whether @p request can merge rows: all but a chromatic transpose, which moves every row by the same
+///         semitones.
+bool can_merge(const ScaleChangeRequest& request) {
+	const auto* transpose = std::get_if<scale::Transpose>(&request);
+	return transpose == nullptr || !transpose->chromatic;
 }
 
-/// @brief Notes every lane of each row of @p clips that holds an expression set: a row the change merges away is
-///        gone before the transaction could note its lanes, and its lanes' pairs make its set again on undo.
+/// @brief Notes every lane of each row of @p clips that holds an automated one (its nodes, or a value off the
+///        default): a row the change merges away is gone before the transaction could note its lanes, and its lanes'
+///        pairs make its expression set again on undo. A lane with neither plays as no lane, so it needs no noting.
 void note_row_lanes(::Song& song, const std::vector<InstrumentClip*>& clips) {
 	for (InstrumentClip* clip : clips) {
 		for (NoteRow& row : clip->noteRows) {
 			if (const std::optional<LaneOwnerSpan> owner = row_owner(song, *clip, row)) {
-				for_each_lane(song, owner->key, [&](const project::ParamAddress& address, project::DocAutoParam&) {
-					song.project.note_lane_as_is(address, recorder());
+				for_each_lane(song, owner->key, [&](const project::ParamAddress& address, project::DocAutoParam& lane) {
+					if (!lane.nodes().empty() || lane.clip_offset != 0) {
+						song.project.note_lane_as_is(address, recorder());
+					}
 				});
 			}
 		}
@@ -161,9 +163,35 @@ struct ClipScroll {
 
 } // namespace
 
+std::vector<InstrumentClip*> touched_clips(::Song& song, const ScaleChangeRequest& request) {
+	const std::optional<uint32_t> also = named_clip(request);
+	std::vector<InstrumentClip*> clips;
+	for (InstrumentClip* clip : InstrumentClips::everywhere(&song)) {
+		if (clip->output->type != OutputType::KIT && (clip->isScaleModeClip() || also == clip->id())) {
+			clips.push_back(clip);
+		}
+	}
+	return clips;
+}
+
 Error ChangeScale::apply(Context& ctx) {
-	note_row_lanes(ctx.song, touched_clips(ctx.song, request_));
-	const Error error = apply_request(ctx.song, request_);
+	try {
+		// What the change may replace before any of it is written, so no room half way leaves nothing half noted: the
+		// key (its writes below find it noted), and the lanes of rows a merge may take away
+		(void)ctx.song.project.write_song_key(recorder());
+		if (can_merge(request_)) {
+			note_row_lanes(ctx.song, clips_);
+		}
+	} catch (deluge::exception&) {
+		actionLogger.note_record_failed(); // the change still applies; the history it cannot be held in goes
+	}
+	Error error = Error::NONE;
+	try {
+		error = apply_request(ctx.song, request_);
+	} catch (deluge::exception&) {
+		actionLogger.note_record_failed(); // part of it written, and not all of that held: no step may replay onto it
+		return Error::INSUFFICIENT_RAM;
+	}
 	if (error == Error::NONE) {
 		// The rows' pitches, and so their colours, follow the scale and its root
 		base::notify::raise(base::notify::Dirty::RowColours);
@@ -177,18 +205,29 @@ Error change_scale(::Song& song, ScaleChangeRequest request) {
 }
 
 Error change_scale(::Song& song, ScaleChangeRequest request, StepOpening opening) {
+	std::vector<InstrumentClip*> clips;
 	std::vector<ClipScroll> scrolls;
-	for (InstrumentClip* clip : touched_clips(song, request)) {
+	try {
+		clips = touched_clips(song, request);
+		scrolls.reserve(clips.size());
+	} catch (deluge::exception&) {
+		return Error::INSUFFICIENT_RAM; // nothing changed
+	}
+	for (InstrumentClip* clip : clips) {
 		scrolls.push_back({.clip = project::ClipId{clip->id()}, .y_scroll = clip->yScroll});
 	}
-	const Action* const newest = actionLogger.firstAction[BEFORE];
 	Context ctx{song, song.project};
-	ChangeScale edit{std::move(request)};
+	ChangeScale edit{std::move(request), std::move(clips)};
+	if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
+		return apply_unheld(ctx, edit); // the arrangement's recording holds no undo: no step, and the history stays
+	}
+	const Action* const newest = actionLogger.firstAction[BEFORE];
+	const std::optional<uint32_t> newest_id = newest != nullptr ? std::optional{newest->id} : std::nullopt;
 	Action* step = nullptr;
 	const Error error = apply(ctx, edit, opening, &step);
 	// The step opens once the change has moved the scrolls: its view puts back the scrolls from before. A step joined
 	// (a run of transposes) keeps the run's first
-	if (step != nullptr && step != newest) {
+	if (step != nullptr && newest_id != step->id) {
 		for (const ClipScroll& scroll : scrolls) {
 			actionLogger.note_clip_y_scroll_before(*step, scroll.clip, scroll.y_scroll);
 		}

@@ -44,7 +44,8 @@ struct SongKeyNoted {
 /// @brief Scale/key settings of a song: the current key (root note + mode notes), which preset scales are
 /// disabled, the user-defined scale, and the mapper that computes note remappings on a scale change.
 /// A component of deluge::project::Song. The key and the user scale are the song's key record (ScaleRecord): a write of
-/// either outside a load goes through Song::write_song_key, which notes it first.
+/// either outside a load or a new song's setup goes through Song::write_song_key, which notes it first. The fields stay
+/// public for their readers (the schema binds them, and some 175 sites read the key).
 struct ScaleSettings {
 	deluge::music::Key key;
 	deluge::music::ScaleSet disabled_scales; ///< the presets the song does not offer
