@@ -10,6 +10,8 @@
 /dbt-build*
 # From-scratch Rust Deluge instrument (self-contained app; keep out of this repo)
 /deluge-rust/
+# Local-only KEOS signal-flow reference (Mermaid diagram; not for GitHub)
+/KEOS_SIGNAL_FLOW.md
 *.launch
 /toolchain/*
 compile_commands.json

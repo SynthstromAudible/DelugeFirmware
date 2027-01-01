@@ -254,34 +254,34 @@ PLACE_SDRAM_TEXT void Sound::initParams(ParamManager* paramManager) {
 	patchedParams->params[params::LOCAL_MODULATOR_1_PITCH_ADJUST].setCurrentValueBasicForSetup(0); // Don't change
 
 	// SynthMode::KEOS (src/dsp/keos). Set explicitly so an unset param reads as knob 0, not knob-mid (AGENTS.md
-	// §3.2): a clean starting patch — a mid-ladder shape at a moderate level through an open filter, everything
-	// else off. These are harmless in the other modes, which don't read them
+	// §3.2): a fuller starting patch — a bright-ish shape at a moderate level with the sub (an octave down),
+	// supersaw, air and width blended in through a mostly-open filter. These are harmless in the other modes,
+	// which don't read them
 	auto keosDefault = [patchedParams](params::ParamType p, int8_t userValue) {
 		patchedParams->params[p].setCurrentValueBasicForSetup(getParamFromUserValue(p, userValue));
 	};
-	keosDefault(params::LOCAL_KEOS_SHAPE_A, 25);
-	keosDefault(params::LOCAL_KEOS_LEVEL_A, 40);
-	keosDefault(params::LOCAL_KEOS_SUB_LEVEL, 0);
-	keosDefault(params::LOCAL_KEOS_SUB_OCTAVE, 0);
+	keosDefault(params::LOCAL_KEOS_SHAPE_A, 31);
+	keosDefault(params::LOCAL_KEOS_LEVEL_A, 20);
+	keosDefault(params::LOCAL_KEOS_SUB_LEVEL, 40);
+	keosDefault(params::LOCAL_KEOS_SUB_OCTAVE, 25); // knob thirds: 0-16 = -2 oct, 17-33 = -1, 34-50 = 0; 25 = -1 octave
 	keosDefault(params::LOCAL_KEOS_FILTER_TYPE, 0);
-	keosDefault(params::LOCAL_KEOS_AIR_AMOUNT, 0);
+	keosDefault(params::LOCAL_KEOS_AIR_AMOUNT, 30);
 	keosDefault(params::LOCAL_KEOS_AIR_TONE, 0);
 	keosDefault(params::LOCAL_KEOS_FOLD_A, 0);
 	keosDefault(params::LOCAL_KEOS_DRIVE_A, 0);
-	keosDefault(params::LOCAL_KEOS_CUTOFF, 50); // open
+	keosDefault(params::LOCAL_KEOS_CUTOFF, 45); // mostly open
 	keosDefault(params::LOCAL_KEOS_RESONANCE, 0);
 	keosDefault(params::LOCAL_KEOS_SUB_SHAPE, 0);
-	keosDefault(params::LOCAL_KEOS_KEY_FOLLOW, 0);
+	keosDefault(params::LOCAL_KEOS_KEY_FOLLOW, 30);
 	keosDefault(params::LOCAL_KEOS_OCTAVE, 25); // the osc is always audible: centre = 0 octaves = today's pitch
-	keosDefault(params::LOCAL_KEOS_WIDTH, 30);  // default on: every patch loads fuller; 0 = today's exact sound
+	keosDefault(params::LOCAL_KEOS_WIDTH, 40);  // default on: every patch loads fuller; 0 = today's exact sound
 	keosDefault(params::LOCAL_KEOS_SUPERSAW,
-	            0);                             // off by default: knob 0 bypasses, so existing patches render unchanged
-	keosDefault(params::LOCAL_KEOS_SPREAD, 25); // the spread's centre (the menu's 0..50 range): only matters once
-	                                            // the supersaw is up — it scales the detune, never mutes it
+	            25);                            // on by default: the 6 side saws thicken the core; knob 0 = dry bypass
+	keosDefault(params::LOCAL_KEOS_SPREAD, 35); // side-saw detune + stereo pan; 25 = centre, 35 = a wider image
 	keosDefault(params::GLOBAL_KEOS_LIMITER, 11); // the limiter starts at about -6 dBFS: headroom for the FX (sound.cpp
 	                                              // maps 0..2^30 onto -1..-25 dBFS, knob 0 bypassing it)
 	keosDefault(params::GLOBAL_KEOS_CHORUS, 0); // off by default: knob 0 bypasses, so existing patches render unchanged
-	keosDefault(params::GLOBAL_KEOS_DELAY, 25); // centre = no delay: existing patches render unchanged
+	keosDefault(params::GLOBAL_KEOS_DELAY, 26); // just off centre (25 = no delay): a hint of Haas stereo width
 }
 
 void Sound::setupSampleRowModes() {
