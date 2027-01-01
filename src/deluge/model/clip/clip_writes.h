@@ -20,6 +20,7 @@
 #include "project/topology/ids.h"
 
 import std.compat;
+import deluge.project.clip_places;
 
 class Clip;
 class Song;
@@ -27,11 +28,9 @@ enum class ArmState; // definitions_cxx.hpp
 
 namespace deluge::model {
 
-/// @brief Which of the song's clip lists.
-enum class ClipList : uint8_t {
-	SESSION,          ///< The session list: clips the grid shows and launches.
-	ARRANGEMENT_ONLY, ///< Clips only arrangement instances play.
-};
+/// @brief Which of the song's clip lists: the session list (clips the grid shows and launches), or the arrangement-only
+///        list (clips only arrangement instances play).
+using ClipList = project::ClipList;
 
 /// @brief What a clip plays as in the session and the views: handed from a clip to the one taking its place.
 struct ClipLaunch {
@@ -47,10 +46,11 @@ struct ClipLaunch {
 
 } // namespace deluge::model
 
-/// @brief Writes to the song's clip records: its session and arrangement-only lists and each clip's track. Two kinds:
-///        an Edit's writes, which the clips stage then makes the runtime follow; and the record-only writes of code
-///        that still changes the runtime lists itself (a load, a pending overdub), which record
-///        the change it made. Each runs inside a RecordOperation, so the outermost one reconciles.
+/// @brief Writes to the song's clip places (project::ClipPlaces): each clip's list, its place there and its track, and
+///        the session macros that launch a clip leaving the session. Two kinds: an Edit's writes, which the clips stage
+///        then makes the runtime follow; and the record-only writes of code that still changes the runtime lists itself
+///        (a load, a pending overdub), which record the change it made. Each notes into the open recorder
+///        (edits::recorder()) and runs inside a RecordOperation, so the outermost one reconciles.
 namespace deluge::model::clip_writes {
 
 /// @brief [interaction] Records where the runtime holds @p clip now: its place in the session or arrangement-only list
@@ -71,23 +71,17 @@ void forget(::Song& song, project::ClipId clip);
 /// @param song The song.
 void adopt_all(::Song& song);
 
-/// @brief [interaction] An Edit's write: @p clip, on @p track, joins the session list at @p index (clamped to the
-///        list). The clips stage makes the runtime follow.
+/// @brief [interaction] An Edit's write: @p clip, on @p track, joins @p list at @p index (clamped to the list). The
+///        clips stage makes the runtime follow.
 /// @param song The song.
 /// @param clip The clip's id.
+/// @param list The list it joins.
 /// @param track Its track.
-/// @param index Its place in the session list.
-void insert_session(::Song& song, project::ClipId clip, project::TrackId track, int32_t index);
+/// @param index Its place in the list.
+void insert(::Song& song, project::ClipId clip, ClipList list, project::TrackId track, int32_t index);
 
-/// @brief [interaction] An Edit's write: @p clip, on @p track, joins the arrangement-only list at @p index (clamped to
-///        the list). The clips stage makes the runtime follow.
-/// @param song The song.
-/// @param clip The clip's id.
-/// @param track Its track.
-/// @param index Its place in the arrangement-only list.
-void insert_arrangement(::Song& song, project::ClipId clip, project::TrackId track, int32_t index);
-
-/// @brief [interaction] An Edit's write: @p clip leaves whichever list holds it, and the model.
+/// @brief [interaction] An Edit's write: @p clip leaves whichever list holds it, and the model; the session macros that
+///        launched it are cleared.
 /// @param song The song.
 /// @param clip The clip's id.
 void remove(::Song& song, project::ClipId clip);
@@ -107,7 +101,8 @@ void move_session(::Song& song, project::ClipId clip, int32_t index);
 void set_track(::Song& song, project::ClipId clip, project::TrackId track, bool keep_rows_with_midi_input = true);
 
 /// @brief [interaction] An Edit's write: session clip @p clip moves to @p index (clamped) in the arrangement-only list
-///        (a deleted session clip that arrangement instances still play).
+///        (a deleted session clip that arrangement instances still play); the session macros that launched it are
+///        cleared.
 /// @param song The song.
 /// @param clip A session clip's id.
 /// @param index Its place in the arrangement-only list.

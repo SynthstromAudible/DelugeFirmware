@@ -104,25 +104,19 @@ private:
 
 /// @brief Puts the instrument the song's pool holds under one track id on another instrument's track
 ///        (model::replace_track_records), or an audio output on a track with no clips left (a convert to audio). Its
-///        undo is the versions of the records it wrote, and an inverse moving the clips back (their track records are
-///        not versioned).
+///        undo is the versions of the records it wrote: the tracks', then the clips' places, which move them back.
 class ReplaceTrack final : public ReversibleEdit {
 public:
 	/// @param old_track The track whose instrument is replaced: a listed instrument.
 	/// @param new_track The replacing output's id: one the song's pool holds (park_new_output); an audio output only
 	///                  for a track with no clips.
 	/// @param keep_rows_with_midi_input The clips' rows with a learned MIDI input stay rows of their clips.
-	/// @param moves_clips_back Its undo moves the clips back: not within a run, whose first replace's undo moves them
-	///                         back from wherever the run left them (and whose pairs then fold, holding no device the
-	///                         run passed over).
-	ReplaceTrack(project::TrackId old_track, project::TrackId new_track, bool keep_rows_with_midi_input = true,
-	             bool moves_clips_back = true)
-	    : old_track_{old_track}, new_track_{new_track}, keep_rows_with_midi_input_{keep_rows_with_midi_input},
-	      moves_clips_back_{moves_clips_back} {}
+	ReplaceTrack(project::TrackId old_track, project::TrackId new_track, bool keep_rows_with_midi_input = true)
+	    : old_track_{old_track}, new_track_{new_track}, keep_rows_with_midi_input_{keep_rows_with_midi_input} {}
 
-	/// @return A SetClipsTrack moving the clips back beside the versions (none for a kit on either side, an audio
-	///         output, or @p moves_clips_back false); Error::BUG, with nothing changed, when either output is missing,
-	///         the old one is audio, or an audio output would replace a track with clips.
+	/// @return No inverse (its undo is the versions of the records it wrote, the clips' places among them); Error::BUG,
+	///         with nothing changed, when either output is missing, the old one is audio, or an audio output would
+	///         replace a track with clips.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
@@ -130,27 +124,6 @@ public:
 private:
 	project::TrackId old_track_;
 	project::TrackId new_track_;
-	bool keep_rows_with_midi_input_;
-	bool moves_clips_back_;
-};
-
-/// @brief Moves clips onto a track's output, their track records naming it (the clips stage moves them). The inverse a
-///        ReplaceTrack keeps beside its versions: it reverts after them, once the track it names is listed again.
-class SetClipsTrack final : public ReversibleEdit {
-public:
-	SetClipsTrack(std::vector<project::ClipId> clips, project::TrackId track, bool keep_rows_with_midi_input)
-	    : clips_{std::move(clips)}, track_{track}, keep_rows_with_midi_input_{keep_rows_with_midi_input} {}
-
-	/// @return A SetClipsTrack back to the track the first clip was on; a clip the records no longer hold is left out.
-	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
-	[[nodiscard]] bool follows_versions() const noexcept override { return true; }
-	[[nodiscard]] std::size_t memory_bytes() const noexcept override {
-		return sizeof(*this) + (clips_.capacity() * sizeof(project::ClipId));
-	}
-
-private:
-	std::vector<project::ClipId> clips_;
-	project::TrackId track_;
 	bool keep_rows_with_midi_input_;
 };
 

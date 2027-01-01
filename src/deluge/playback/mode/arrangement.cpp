@@ -615,8 +615,8 @@ Error Arrangement::doUniqueCloneOnClipInstance(Output& output, deluge::project::
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
 	const std::expected<deluge::project::ClipId, Error> handed =
 	    *step == nullptr && opening
-	        ? deluge::edits::hand_in(ctx, *newClip, deluge::model::ClipList::ARRANGEMENT_ONLY, 0, *opening, step)
-	        : deluge::edits::hand_in(ctx, *newClip, deluge::model::ClipList::ARRANGEMENT_ONLY, 0, *step);
+	        ? deluge::edits::hand_in(ctx, *newClip, deluge::model::ClipList::ArrangementOnly, 0, *opening, step)
+	        : deluge::edits::hand_in(ctx, *newClip, deluge::model::ClipList::ArrangementOnly, 0, *step);
 	if (!handed) {
 		return handed.error();
 	}

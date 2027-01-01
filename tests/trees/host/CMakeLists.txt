@@ -188,7 +188,8 @@ add_library(deluge_spec STATIC
 # sound's headers import deluge.synth.voice. deluge_instruments_classic_public: definitions_cxx.hpp imports the
 # instrument's words. deluge_note_devices_arp: the param sets' and the players' headers import
 # deluge.note_devices.arp.params. deluge_instruments_classic_audio: the instrument's sound state imports its engine
-# table. deluge_project: the project headers the guest's ports reach import deluge.project.row_order.
+# table. deluge_project: the project headers the guest's ports reach import deluge.project.row_order and
+# deluge.project.clip_places.
 target_link_libraries(deluge_spec PUBLIC
   eyalroz_printf deluge_dsp_vector deluge_dsp_drivers deluge_dsp_fixed deluge_dsp_fp deluge_midi deluge_serialization
   deluge_ui_widgets_oled deluge_ui_gfx_oled deluge_ui_gfx_grid deluge_ui_widgets_core deluge_ui_widgets_grid

@@ -1204,7 +1204,7 @@ bool Clip::possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* m
 
 			// Pending until the next commit hands it to the model. Room was checked above; on the interaction tier the
 			// render may have taken the last of it since
-			if (!deluge::channel::note_made_clip(*newClip, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+			if (!deluge::channel::note_made_clip(*newClip, deluge::model::ClipList::ArrangementOnly, 0,
 			                                     deluge::channel::MadeKind::TAKE)) {
 				modelStack->song->deleteClipObject(newClip, false, InstrumentRemoval::NONE);
 				modelStack->setTimelineCounter(this);

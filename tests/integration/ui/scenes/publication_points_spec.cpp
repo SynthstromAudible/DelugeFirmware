@@ -21,10 +21,11 @@
 #include "memory/heaps.h"
 #include "model/clip/clip.h"
 #include "model/project_bridge/topology_bridge.h"
+#include "model/session/session_model.h"
 #include "model/song/song.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/topology_snapshot.h"
-#include "model/topology/track_table.h"
+#include "ui/scenes/bind/ports/session_edits.h"
 
 #include <cstddef>
 
@@ -89,7 +90,9 @@ describe publication_points("the render's publication points", ${
 	it("names a clip replaced in place when the replace ends", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		deluge::test::make_current(f.song);
-		Clip* const replaced = f.song->replaceInstrumentClipWithAudioClip(f.clip, 0);
+		const std::expected<Clip*, deluge::ui::scenes::bind::EditRefusal> converted =
+		    deluge::model::session_model::convert_to_audio(*f.clip);
+		Clip* const replaced = converted.value_or(nullptr);
 		expect(replaced).not_().to_be_null();
 		const deluge::model::TopologySnapshot* const snapshot = deluge::model::render_topology(*f.song);
 		expect(snapshot).not_().to_be_null();

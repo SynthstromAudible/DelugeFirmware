@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "model/clip/clip_writes.h"
 #include "project/topology/ids.h"
 
 import std;
@@ -25,29 +26,32 @@ class Song;
 
 namespace deluge::model {
 
-/// @brief A clip an Edit moved to another track, and how it goes.
+/// @brief A clip to move to the track its place names, and how it goes.
 struct ClipMove {
 	project::ClipId clip;
 	/// An instrument clip's rows with a learned MIDI input stay rows of its clip (InstrumentClip::changeInstrument).
 	bool keep_rows_with_midi_input{true};
 	/// A copy this stage just made, which may move to or from a kit: its original keeps its rows.
 	bool copy{false};
+	/// A restore put its place back on another track: the clip keeps the arp its fields' record holds, which the
+	/// restore put back too, rather than take the synth's it moves to.
+	bool keeps_arp{false};
 	bool operator==(const ClipMove&) const = default;
 };
 
-/// @brief What the clips stage has still to do: whether an Edit wrote the clip lists since it last ran, the clips those
-///        writes added as clones or removed, and the clips Edits moved to another track. Writes that record a change
-///        the runtime already made (a load, a take) leave it alone, so the stage never acts on a list a gesture is part
-///        way through changing.
+/// @brief What the clips stage has still to do beyond what the clip places say: the clips Edits added as clones, with
+///        their sources, and the clips Edits moved to another track, with how each goes. Which clips the lists gained,
+///        lost or reordered the places tell (ClipPlaces::take_written).
 struct ClipStagePending {
-	/// Whether an Edit wrote the clip lists since the stage last ran.
-	bool lists_written{false};
 	/// Each clip an Edit added as a clone, with its source.
 	std::vector<std::pair<project::ClipId, project::ClipId>> clone_sources;
-	/// The clips Edits took out of the model: the only runtime clips the stage stops and keeps unlisted.
-	std::vector<project::ClipId> removed;
 	/// The clips Edits moved to another track: the stage moves each runtime clip its records' track no longer matches.
 	std::vector<ClipMove> moved;
+	/// Clips placed, in a revert, whose kept clip cannot go back yet: its output is not listed or adopted yet, or holds
+	/// no params for it to take (bridge::can_take_parked). One revert's pairs put a clip back before the next puts its
+	/// track or lanes back (a kit swap's copy, redone); the stage lists them once they are. None outlives the revert
+	/// (ActionLogger::revert settles them).
+	std::vector<project::ClipId> waiting;
 };
 
 /// @brief [interaction] The clips stage is to make @p clip, which the model holds and the runtime lacks, as a clone of
@@ -58,12 +62,19 @@ struct ClipStagePending {
 /// @param source The clip to clone.
 void clone_source(::Song& song, project::ClipId clip, project::ClipId source);
 
-/// @brief [interaction] The clips stage: after an Edit wrote the clip lists, makes the runtime lists match the
-///        model's. A clip the model holds and the runtime lacks is taken from the unlisted clips (a removed one back on
-///        its output, stopped; a made one as its maker left it), or cloned from its noted source; a clip an Edit
-///        removed is stopped, detached from its output with its links kept among the unlisted clips; both lists take
-///        the model's order. A clip an Edit moved to another track is moved onto that track's output.
+/// @brief [interaction] The clips stage: after a write or a restore changed the clip places, makes the runtime lists
+///        match them. A clip placed that the runtime lacks is taken from the unlisted clips (a removed one back on its
+///        output, stopped; a made one as its maker left it), or cloned from its noted source; a clip whose place went
+///        is stopped, detached from its output with its links kept among the unlisted clips; both lists take the
+///        places' order. A clip whose place names another track than its output's (an Edit's move, or a restore's) is
+///        moved onto that track's output.
 /// @param song The song.
 void reconcile_clips(::Song& song);
+
+/// @brief [interaction] Ends a revert's waits: each clip still waiting (ClipStagePending::waiting) is taken back, or
+///        left unmade as a clip there is nothing to make from, by a reconcile outside the revert. Called once a revert
+///        is whole.
+/// @param song The song.
+void settle_waiting_clips(::Song& song);
 
 } // namespace deluge::model

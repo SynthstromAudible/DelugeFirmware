@@ -1455,7 +1455,7 @@ void testTwoOutputsOneIdInFile() {
 	check(deluge::bridge::read_topology(*song, song->project.topology) == topology,
 	      "topology: reading the runtime again gives the records the load made");
 	const std::optional<deluge::model::TopologySnapshot> snapshot =
-	    deluge::model::build_topology_snapshot(topology, *song);
+	    deluge::model::build_topology_snapshot(topology, song->project.clip_places, *song);
 	check(snapshot.has_value(), "snapshot: every recorded id names a runtime object");
 	if (snapshot && snapshot->tracks.size() == 2) {
 		check(snapshot->tracks[0].runtime == synths[0] && snapshot->tracks[1].runtime == synths[1],
@@ -1482,7 +1482,7 @@ void testTwoOutputsOneIdInFile() {
 		deluge::bridge::refresh_topology_if_dirty(*song); // a job's end: nothing noted since the load
 		(void)moved->setAudioInstrument(synths[1], song, false, nullptr, nullptr);
 		deluge::bridge::refresh_topology_if_dirty(*song); // the next job's end
-		check(topology.track_of(deluge::project::ClipId{moved->id()})
+		check(song->project.track_of(deluge::project::ClipId{moved->id()})
 		          == std::optional{deluge::project::TrackId{synths[1]->id().value_or(0)}},
 		      "topology: a clip moved to another output belongs to that output's track");
 		check(deluge::harness::topology_incoherence(*song).empty(), "topology: the records follow the moved clip");
