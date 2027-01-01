@@ -2907,7 +2907,7 @@ deluge::effects::MasterChainInputs Song::renderAudio(std::span<StereoSample> out
 	});
 	// If recording the "MIX", this is the place where we want to grab it - before any master FX or volume applied
 	// Go through each SampleRecorder, feeding them audio
-	for (SampleRecorder* recorder = AudioEngine::firstRecorder; recorder; recorder = recorder->next) {
+	for (SampleRecorder* recorder = AudioEngine::recorders.fed(); recorder; recorder = recorder->links.feedNext) {
 
 		if (recorder->status >= RecorderStatus::FINISHED_CAPTURING_BUT_STILL_WRITING) {
 			continue;

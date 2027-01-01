@@ -83,8 +83,9 @@ TrackChannel::~TrackChannel() {
 	});
 
 	SampleRecorder* recorder = block.recorder;
-	const bool recording =
-	    recorder != nullptr && recorder->status < RecorderStatus::FINISHED_CAPTURING_BUT_STILL_WRITING;
+	// Fed once the render has attached it and worked out its start
+	const bool recording = recorder != nullptr && recorder->attached()
+	                       && recorder->status < RecorderStatus::FINISHED_CAPTURING_BUT_STILL_WRITING;
 	// A stutter replays what the chain held, so it brings the chain back even over silent content
 	const bool stuttering = currentSong != nullptr && currentSong->live.stutter.isStuttering(core());
 	if (skipping_) {

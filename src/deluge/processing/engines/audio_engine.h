@@ -26,6 +26,7 @@
 #include "plugin/clap/ext/budget.h"
 #include "plugin/types/sync.h"
 #include "processing/engines/input_monitor.h"
+#include "processing/engines/recorder_lists.h"
 #include "processing/engines/sample_clock.h"
 #include "processing/engines/voice_budget.h"
 #include "runtime/app_loop.h"
@@ -268,8 +269,6 @@ void noteCreateTick();
 /// @brief Record one finalize tick.
 void noteFinalizeTick();
 
-int32_t getNumSamplesLeftToOutputFromPreviousRender();
-
 void registerSideChainHit(int32_t strength);
 
 SampleRecorder* getNewRecorder(int32_t numChannels, AudioRecordingFolder folderID, AudioInputChannel mode,
@@ -277,6 +276,20 @@ SampleRecorder* getNewRecorder(int32_t numChannels, AudioRecordingFolder folderI
                                bool shouldNormalize, Output* outputRecordingFrom, RecorderConfig config = {});
 void discardRecorder(SampleRecorder* recorder);
 bool isAnyInternalRecordingHappening();
+#ifdef DELUGE_HOST
+/// @brief [interaction] Host-only test seam: run @p hook once, the next time getNewRecorder() has set a recorder up and
+///        before the render can feed it; nullptr clears it. A spec renders a block from it to stand for a render that
+///        runs between a recorder's build and its attach.
+void setRecorderBuildInjection(void (*hook)());
+/// @brief [interaction] Host-only test seam, with the render held: put the render's cursor where a render that had
+///        rendered a window of @p backlogFrames, none of it output yet, would leave it, with the input ring's cursor
+///        @p inputOffsetFrames frames into the ring.
+void hostSetRenderCursor(uint32_t inputOffsetFrames, uint32_t backlogFrames);
+/// @brief [interaction] Host-only test seam: while @p leave is true, a tier holding the render out leaves the recorder
+///        requests for the render's next block to take, as a tier with the render free does. A spec, which holds the
+///        render for the whole file, sets it to reach the render's own attach and detach.
+void hostLeaveRecorderRequestsToRender(bool leave);
+#endif
 
 #ifdef FLIGHTDATA
 char log[32][64];
@@ -372,8 +385,12 @@ extern ParamManagerForTimeline* paramManagerForSamplePreview;
 /// @brief [render], or [interaction] with the render held off. Bind the preview drum's player to its params, every
 ///        value derived from their bases (the preview has no clip: nothing automated).
 void bindPreviewPlayer();
-extern SampleRecorder* firstRecorder;
-/// Whether any SampleRecorder still refers to @p sample (it is still recording or finishing writing it).
+/// @brief The recorders alive, the interaction tier's (RecorderLists::roster()), and the recorders the render feeds,
+///        the render's (RecorderLists::fed()). getNewRecorder() adds a recorder; discardRecorder() and the card
+///        routine let go of one.
+extern RecorderLists<SampleRecorder> recorders;
+/// @brief [interaction] Whether any SampleRecorder still refers to @p sample (it is still recording or finishing
+///        writing it).
 bool isSampleBeingRecorded(Sample const* sample);
 extern Metronome metronome;
 extern uint32_t timeLastSideChainHit;
