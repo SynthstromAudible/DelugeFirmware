@@ -18,8 +18,9 @@ from common import ROOT, need
 MAC = sys.platform == "darwin"
 ARM = "--arm" in sys.argv
 BUILD = "specs-arm" if ARM else "specs-mac" if MAC else "specs"
-# The heading of its table in the README.
+# The headings of their tables in the README.
 DEVICE = "For the device's processor"
+SPECS = "For the specs"
 # What no test runs.
 UNTESTED = (
     ("schema_lock",) if ARM else ("schema_lock", "StarfieldPreview", "RainfallPreview")
@@ -217,7 +218,7 @@ def main():
         targets = common.queried(run, BUILD, tested(run))
         theirs = common.cmake_commands(build, UNUSED)
         common.compare_flags(
-            common.commands_of(targets), theirs, [DEVICE] if ARM else []
+            common.commands_of(targets), theirs, [SPECS, DEVICE] if ARM else [SPECS]
         )
         common.compare_generated(build, targets)
         theirs = cmake_tests(build, options.flags_only)

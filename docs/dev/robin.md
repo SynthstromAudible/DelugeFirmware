@@ -41,15 +41,18 @@ worktree takes from there what the first has compiled. It has no use for `DELUGE
 to `cargo build`, as without `--robin`. `./dbt run` and `./dbt gdb` still use CMake's image; `./dbt run --file
 .robin/out/firmware/deluge.elf` loads Robin's.
 
-It runs two steps, which also work by themselves. `robin build firmware:app` compiles the code and lists it in
-`.robin/out/firmware/app.link.json`. `robin/image.py firmware` has Cargo link that with the Rust half, runs the checks
-that `./dbt build` runs on an image, and writes `deluge.elf`, `.hex` and `.uf2` beside the list. What comes after `--`,
-it passes on to `cargo build`.
+It runs `robin build firmware:image`, which also works by itself. Robin compiles the code and lists it in
+`.robin/out/firmware/app.link.json`. Then `image`, a [product][products] in `robin.toml`, runs `robin/image.py`: Cargo
+links that list with the Rust half, and the script runs the checks that `./dbt build` runs on an image, and writes
+`deluge.elf`, `.hex` and `.uf2`. Robin shows what Cargo and the script say once they are done. If anything fails, there
+is no image at all, not even the last one. `DELUGE_CARGO_ARGS` has more arguments for `cargo build`.
 
-`robin build firmware`, without `:app`, builds the same and the libraries that only other programs use. For the builds of
-the app and the plugins, name the target, as below.
+`robin build firmware:app` only compiles. `robin build firmware`, without a name, makes the image and the libraries that
+only other programs use. For the builds of the app and the plugins, name the target, as below.
 
-`--option` changes a build, as in `robin build firmware-dev:app --option log_floor=info`:
+[products]: https://github.com/FirestormAudio/robin-build/blob/main/docs/manifest.md#products
+
+`--option` changes a build, as in `robin build firmware-dev:image --option log_floor=info`:
 
 | Option | CMake's name | What it does |
 |---|---|---|
@@ -88,16 +91,21 @@ CMake's `DELUGE_ANALYZER` has no counterpart, and the runtimes are always the `l
 ## The app and the plugins
 
 `host-app` is the whole app with the scenarios that drive it, and `host-app-arm`, `-asan`, `-cov` and `-tsan` are the
-same for the device's processor, with sanitizers or with coverage. Cargo links it into a simulator from Robin's list:
+same for the device's processor, with sanitizers or with coverage. Cargo links it into a simulator from Robin's list.
+For `host-app`, the product `simulator` does that:
 
 ```sh
-robin build host-app:host_app
-DELUGE_HOSTAPP_LINK_LIST=$PWD/.robin/out/host-app/host_app.link.json cargo build -p golden_vt_render --profile harness
+robin build host-app:simulator                             # .robin/out/host-app/golden_vt_render
 robin build clap:deluge-modern clap:deluge-fx              # .robin/out/clap/deluge-modern.clap and deluge-fx.clap
 ```
 
-The other builds take more, with Cargo's link list from their own folder in `.robin/out`. `scripts/tasks/test_builds.py`
-does the same for `./dbt test`:
+For the others, build the list, as in `robin build host-app-asan:host_app`, and run Cargo with it:
+
+```sh
+DELUGE_HOSTAPP_LINK_LIST=$PWD/.robin/out/<build>/host_app.link.json cargo build -p golden_vt_render --profile harness
+```
+
+Each takes more than that. `scripts/tasks/test_builds.py` does the same for `./dbt test`:
 
 | Build | More arguments for Cargo | More variables |
 |---|---|---|
@@ -116,7 +124,8 @@ specs have a source or a flag in only one of them:
 
 - A new source file needs nothing where the `robin.toml` has a pattern such as `*.cpp`, and a line where it lists files.
   All of `src/deluge` is a pattern, but for `bench`.
-- A library that imports a module of another has to list it in `deps`. Robin says so where it does not.
+- A library that imports a module of another has to list it in `deps`. `robin check` finds where one does not, in all
+  builds and without compiling, and `robin check --fix` adds what is missing. CI runs it for some of the builds.
 - `src/deluge/sdram_sources.txt` is the one list of what runs from SDRAM, for both.
 - The compilers, builds, options and fetched libraries are in the root `robin.toml`; `robin/` has the scripts and the
   rule `specs`, which makes a program and its tests from a folder of specs.
