@@ -13,12 +13,13 @@ import deluge.instruments.classic.audio.backend;
 #include "modulation/params/param.h"
 #include "voice_rig.h"
 
-#include "instruments/classic/audio/engines/slot_engine.h"
+import deluge.instruments.classic.audio.engines;
 import deluge.instruments.classic.audio.sources;
 
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <format>
 #include <functional>
 #include <memory>
 #include <span>
@@ -41,6 +42,10 @@ using namespace deluge::instruments::classic::audio::sources;
 
 using namespace deluge::instruments::classic::types;
 using namespace deluge::synth::test;
+using deluge::instruments::classic::audio::engines::mark_active;
+using deluge::instruments::classic::audio::engines::retire_slot_parts;
+using deluge::instruments::classic::audio::engines::Silence;
+using deluge::instruments::classic::audio::engines::SlotEngine;
 
 namespace {
 
@@ -183,6 +188,24 @@ NoteSetup own_rate(int32_t transpose, OscType type = OscType::Sample) {
 	return setup;
 }
 
+/// Part 0's stored increment after a slot engine's note-on of a sample (its root at 2^24) at transposed code @p code;
+/// 0 when the slot went inactive.
+uint32_t own_rate_word(int32_t code) {
+	auto rig = std::make_unique<Rig>();
+	DroneEngine engine;
+	const NoteSetup setup = own_rate(code - 60);
+	const SoundConfig snap = snapshot(SynthMode::Subtractive);
+	(void)engine.note_on({.parts = rig->voice.unison_parts,
+	                      .setup = &setup,
+	                      .config = &snap,
+	                      .note_code = 60,
+	                      .velocity = 100,
+	                      .reset = true,
+	                      .noise = &rig->noise});
+	const SourceSlot& slot = rig->voice.unison_parts[0].slots[0];
+	return slot.active ? slot.phase_increment_stored_value.raw() : 0;
+}
+
 /// The slot engine's paths as they render, recorded on the code before its rewrite: name and digest.
 struct Pinned {
 	std::string_view name;
@@ -268,6 +291,53 @@ describe synth_engine_spec_body("synth engines", ${
 			expect(engine.owns_envelope()).to_be_false();
 			expect(engine.sound_stage()).to_be_null();
 			expect(source.takes_input()).to_be_false();
+		});
+	});
+
+	context("the slot events", _{
+		it("mark each source that can sound active, and refuse a note when asked, the sources before marked", _{
+			auto rig = std::make_unique<Rig>();
+			NoteSetup setup = note_setup(OscType::Saw);
+			setup.sources[1] = {.osc_type = OscType::Square, .ever_active = true, .playable = false};
+			SoundConfig snap = snapshot(SynthMode::Subtractive);
+			snap.voicing.unison = derive_unison(2, 20, 0);
+			const EngineNote on{.parts = rig->voice.unison_parts, .setup = &setup, .config = &snap, .note_code = 60,
+			                    .velocity = 100, .reset = true, .noise = &rig->noise};
+			rig->voice.unison_parts[0].slots[1].active = true;
+			expect(mark_active(on, Silence::Refused)).to_be_false();
+			expect(std::pair{rig->voice.unison_parts[0].slots[0].active, rig->voice.unison_parts[1].slots[0].active})
+			    .to_equal(std::pair{true, true});
+			expect(rig->voice.unison_parts[0].slots[1].active).to_be_true();
+			expect(mark_active(on, Silence::Allowed)).to_be_true();
+			expect(rig->voice.unison_parts[0].slots[1].active).to_be_false();
+		});
+
+		it("retire every slot of the parts from a count up, and no other", _{
+			auto rig = std::make_unique<Rig>();
+			for (UnisonPart& part : rig->voice.unison_parts) {
+				for (SourceSlot& slot : part.slots) {
+					slot.active = true;
+				}
+			}
+			SlotEngine::retire_parts(rig->voice.unison_parts, 2);
+			for (int32_t u = 0; u < kMaxNumVoicesUnison; u++) {
+				for (const SourceSlot& slot : rig->voice.unison_parts[u].slots) {
+					expect(std::pair{u, slot.active}).to_equal(std::pair{u, u < 2});
+				}
+			}
+			retire_slot_parts(rig->voice.unison_parts, 0, /*deleting_song=*/true);
+			expect(rig->voice.unison_parts[0].slots[0].active).to_be_false();
+		});
+	});
+
+	context("a source at its own rate", _{
+		it("plays an octave down at half the increment, however far below its root", _{
+			// Within 2: a fine tune keeps its product's word to a multiple of 4, before or after the halving
+			for (int32_t code = -170; code <= 100; code++) {
+				expect(int64_t{own_rate_word(code - 12)})
+				    .to_be_within(int64_t{2}, std::format("at code {}", code))
+				    .of(int64_t{own_rate_word(code) >> 1});
+			}
 		});
 	});
 

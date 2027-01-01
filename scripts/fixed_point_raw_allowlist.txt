@@ -181,7 +181,7 @@ src/instruments/classic/audio/engines/fm.cpp raw=2 boundary=26
 src/instruments/classic/audio/controls/pitch.cppm raw=0 boundary=2
 src/instruments/classic/audio/controls/source_levels.cppm raw=0 boundary=1
 src/instruments/classic/audio/engines/ring_mod.cpp raw=0 boundary=1
-src/instruments/classic/audio/engines/slot_engine.cpp raw=0 boundary=5
+src/instruments/classic/audio/engines/slot.cpp raw=0 boundary=4
 src/instruments/classic/audio/matrix/evaluator.cpp raw=0 boundary=1
 src/instruments/classic/audio/matrix/matrix_fixed.h raw=0 boundary=18
 src/instruments/classic/audio/matrix/param_format.h raw=0 boundary=1

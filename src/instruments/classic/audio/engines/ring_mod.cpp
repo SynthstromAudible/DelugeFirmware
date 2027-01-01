@@ -38,7 +38,7 @@ extern "C++" {
 namespace deluge::instruments::classic::audio::engines {
 
 bool RingModEngine::note_on(const backend::EngineNote& note) {
-	if (!mark_active(note, /*refuse_silent=*/true)) {
+	if (!mark_active(note, Silence::Refused)) {
 		return false;
 	}
 	calculate_phase_increments(note);

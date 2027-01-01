@@ -24,4 +24,5 @@ export import :dual_source;
 export import :engine_set;
 export import :fm;
 export import :ring_mod;
+export import :slot;
 export import :subtractive;

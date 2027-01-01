@@ -17,7 +17,6 @@
 
 module;
 
-#include "instruments/classic/audio/engines/slot_engine.h"
 #include "instruments/classic/audio/voice/voice_inputs.h" // IWYU pragma: keep — B::VoiceInputs, B::Setup and B::Release, which the engine contract's blocks name
 
 export module deluge.instruments.classic.audio.engines:fm;
@@ -30,6 +29,7 @@ import deluge.instruments.classic.audio.controls;
 import deluge.instruments.classic.audio.voicing;
 import deluge.instruments.classic.types;
 import deluge.synth.engine;
+import :slot;
 
 // global-module attachment: engine_table forward-declares this type; the cycle is removed in classic's rewrites
 // NOLINTBEGIN(misc-use-internal-linkage): the block exports them; the check misses an export of a linkage block
@@ -39,7 +39,7 @@ export extern "C++" {
 	/// @brief The FM engine: a whole-voice generator of two modulators (modulator 1 optionally into modulator 0) and
 	/// two carriers, each with feedback, in every unison part. It ignores the slots' sources: the carriers render over
 	/// each slot's @c osc_pos and @c carrier_feedback, which every mode shares; the modulator grid is its own.
-	class FMEngine : public synth::SlotEngine {
+	class FMEngine : public SlotEngine {
 	public:
 		/// A modulator's phase increment when it is too high to render, and is not rendered.
 		static constexpr dsp::UQ<32> kInactive = dsp::UQ<32>::max();

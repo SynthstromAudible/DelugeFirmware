@@ -17,7 +17,6 @@
 
 module;
 
-#include "instruments/classic/audio/engines/slot_engine.h"
 #include "instruments/classic/audio/voice/voice_inputs.h"
 
 module deluge.instruments.classic.audio.engines;
@@ -379,7 +378,7 @@ void sine_wave(Q<31>* buffer_start, int32_t num_samples, UQ<32> phase_now, Q<31>
 } // namespace
 
 bool FMEngine::note_on(const backend::EngineNote& note) {
-	if (!synth::SlotEngine::note_on(note)) {
+	if (!SlotEngine::note_on(note)) {
 		return false;
 	}
 	const int32_t num_unison = note.config->voicing.unison.count;
@@ -407,7 +406,7 @@ void FMEngine::randomize_part(int32_t u, dsp::fixed::Cong& noise) {
 }
 
 void FMEngine::calculate_phase_increments(const backend::EngineNote& note) {
-	synth::SlotEngine::calculate_phase_increments(note);
+	SlotEngine::calculate_phase_increments(note);
 
 	const voicing::SoundConfig& config = *note.config;
 	const int32_t note_code_with_master_transpose = note.note_code + config.voicing.transpose;
