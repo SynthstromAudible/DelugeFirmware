@@ -530,7 +530,8 @@ RecorderLists<SampleRecorder> recorders;
 
 bool isSampleBeingRecorded(Sample const* sample) {
 	for (SampleRecorder* recorder = recorders.roster(); recorder != nullptr; recorder = recorder->links.rosterNext) {
-		if (recorder->sample == sample) {
+		// A discarded recorder is settled: it stays on the roster only until the render lets go of it
+		if (recorder->sample == sample && !recorder->discardWanted) {
 			return true;
 		}
 	}
@@ -2277,9 +2278,18 @@ deluge::dsp::fixed::timestretch::StretchContext stretchContext() {
 bool createdNewRecorder;
 
 namespace {
+#ifdef DELUGE_HOST
+bool leaveRecorderRequestsToRender = false; // hostLeaveRecorderRequestsToRender()
+#endif
+
 /// [interaction] While the render is held, or has never run, take the recorder requests in its place: the render takes
 /// none until the hold ends, and a spec or the boot that holds it reads a recorder's start before it would.
 void takeRecorderRequestsWhileHeld() {
+#ifdef DELUGE_HOST
+	if (leaveRecorderRequestsToRender) {
+		return;
+	}
+#endif
 	if (audioTicksHeld() || renderDomain().audio_epoch() == 0) {
 		AudioExcludedSection section;
 		takeRecorderRequests();
@@ -2420,6 +2430,10 @@ void setRecorderBuildInjection(void (*hook)()) {
 	recorderBuildInjection = hook;
 }
 
+void hostLeaveRecorderRequestsToRender(bool leave) {
+	leaveRecorderRequestsToRender = leave;
+}
+
 void hostSetRenderCursor(uint32_t inputOffsetFrames, uint32_t backlogFrames) {
 	inputRingPos = reinterpret_cast<uintptr_t>(
 	    inputRing + (inputOffsetFrames % SSI_RX_BUFFER_NUM_SAMPLES) * NUM_MONO_INPUT_CHANNELS);
@@ -2427,6 +2441,35 @@ void hostSetRenderCursor(uint32_t inputOffsetFrames, uint32_t backlogFrames) {
 	renderingBufferOutputEnd = renderingMemory.data() + std::min<uint32_t>(backlogFrames, renderingMemory.size());
 }
 #endif
+
+namespace {
+/// Claim @p recorder's output, if it records one, and hand it to the render: attached at once when the render built
+/// it, else at the render's next block's top, which works out the take's start from its own cursor. Built on the
+/// interaction tier, it holds the render out while it does, so a render on another thread never reads an output's
+/// recorder that a refusal then frees.
+/// @return false, having changed nothing, when the output already has a recorder or the render's queue is full.
+bool publishRecorder(SampleRecorder& recorder) {
+	const bool rendered = deluge::memory::onRenderTier();
+	std::optional<AudioExcludedSection> section;
+	if (!rendered) {
+		section.emplace();
+	}
+	Output* const output =
+	    (recorder.mode == AudioInputChannel::SPECIFIC_OUTPUT) ? recorder.outputRecordingFrom : nullptr;
+	if (output != nullptr && !output->addRecorder(&recorder)) {
+		audio_log::debug("Tried to attach to an occupied output"_f);
+		recorder.outputRecordingFrom = nullptr; // the occupant is not this recorder's to take down as it goes
+		return false;
+	}
+	const bool queued =
+	    rendered ? recorders.attach_now(recorder, [](SampleRecorder& built) { built.startAt(startCursor()); })
+		         : recorders.add(recorder);
+	if (!queued && output != nullptr) {
+		(void)output->removeRecorder(); // this recorder's own claim; it is aborted, and freed by the caller
+	}
+	return queued;
+}
+} // namespace
 
 // will need to take in the config argument
 SampleRecorder* getNewRecorder(int32_t numChannels, AudioRecordingFolder folderID, AudioInputChannel mode,
@@ -2455,26 +2498,11 @@ errorAfterAllocation:
 	}
 #endif
 
-	if (mode == AudioInputChannel::SPECIFIC_OUTPUT) {
-		if (!outputRecordingFrom) {
-			audio_log::debug("Specific output recorder with no output provided"_f);
-			goto errorAfterAllocation;
-		}
-		bool success = outputRecordingFrom->addRecorder(newRecorder);
-		if (!success) {
-			audio_log::debug("Tried to attach to an occupied output"_f);
-			goto errorAfterAllocation;
-		}
+	if (mode == AudioInputChannel::SPECIFIC_OUTPUT && !outputRecordingFrom) {
+		audio_log::debug("Specific output recorder with no output provided"_f);
+		goto errorAfterAllocation;
 	}
-
-	// The render attaches the recorder, working out its start from its own cursor: at once when the render built it,
-	// else at its next block's top
-	if (deluge::memory::onRenderTier()
-	        ? !recorders.attach_now(*newRecorder, [](SampleRecorder& recorder) { recorder.startAt(startCursor()); })
-			: !recorders.add(*newRecorder)) {
-		if (mode == AudioInputChannel::SPECIFIC_OUTPUT) {
-			outputRecordingFrom->removeRecorder();
-		}
+	if (!publishRecorder(*newRecorder)) {
 		goto errorAfterAllocation;
 	}
 	if (!deluge::memory::onRenderTier()) {
@@ -2500,7 +2528,7 @@ void discardRecorder(SampleRecorder* recorder) {
 
 bool isAnyInternalRecordingHappening() {
 	for (SampleRecorder* recorder = recorders.roster(); recorder; recorder = recorder->links.rosterNext) {
-		if (recorder->mode >= AUDIO_INPUT_CHANNEL_FIRST_INTERNAL_OPTION) {
+		if (recorder->mode >= AUDIO_INPUT_CHANNEL_FIRST_INTERNAL_OPTION && !recorder->discardWanted) {
 			return true;
 		}
 	}

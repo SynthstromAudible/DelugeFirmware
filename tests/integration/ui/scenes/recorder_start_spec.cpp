@@ -2,16 +2,19 @@
 /// @brief Where a recorder's take starts: the frames it skips and where it starts reading its input, worked out from
 ///        the render's own cursor as the render first feeds it (AudioEngine::getNewRecorder, SampleRecorder::startAt).
 ///
-/// The render is held for every example, and the spec renders its blocks itself (scenarios::renderCodecBlock), so
-/// nothing renders between a write and its check. AudioEngine::hostSetRenderCursor puts the render's cursor where a
-/// render would leave it, and AudioEngine::setRecorderBuildInjection renders a block between a recorder's build and
-/// its attach, as a render on the audio tier can. Every take is set up with the threshold off, so it captures from its
-/// start, and is freed with no file made.
+/// The spec renders its blocks itself (scenarios::renderCodecBlock), so nothing renders between a write and its check.
+/// The render is held for every example, so the interaction tier attaches each take as it builds it, but one that
+/// leaves the requests to the render's next block (AudioEngine::hostLeaveRecorderRequestsToRender), as a tier with the
+/// render free does. AudioEngine::hostSetRenderCursor puts the render's
+/// cursor where a render would leave it, and AudioEngine::setRecorderBuildInjection renders a block between a
+/// recorder's build and its attach, as a render on the audio tier can. Every take is set up with the threshold off, so
+/// it captures from its start, and is freed with no file made.
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "integration/scenarios/support/render_block.h"
 #include "libdeluge/types.h"
+#include "memory/heaps.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_recorder.h"
 #include "processing/engines/audio_engine.h"
@@ -123,6 +126,66 @@ describe recorder_start("where a recorder's take starts", $ {
 		expect(recorder->numSamplesCaptured).to_equal(kFrames - 40);
 		expect(recorder->numSamplesBeenRunning).to_equal(kFrames);
 		drop(recorder);
+	});
+
+	it("moves a take with margins' file start, not its loop start, by the frames still to go out", _ {
+		AudioEngine::AudioTickHold held;
+		AudioEngine::hostSetRenderCursor(SSI_RX_BUFFER_NUM_SAMPLES - 100, 40);
+		SampleRecorder* const recorder = take(AudioInputChannel::STEREO, kAudioRecordLagCompensation, true);
+		const int32_t fileStart = frameIn(AudioInputChannel::STEREO, recorder->sourcePos);
+		expect(fileStart).to_equal(2 * SSI_TX_BUFFER_NUM_SAMPLES - 100 + 40);
+		// The loop starts at the input paired with the first frame rendered after the take: 40 on from the cursor
+		const int32_t loopStart = (fileStart + static_cast<int32_t>(recorder->sample->fileLoopStartSamples))
+		                          % static_cast<int32_t>(SSI_RX_BUFFER_NUM_SAMPLES);
+		expect(loopStart).to_equal(static_cast<int32_t>(SSI_RX_BUFFER_NUM_SAMPLES) - 60);
+		drop(recorder);
+	});
+
+	it("skips nothing of a mix take for the frames still to go out, which reach it before the output", _ {
+		AudioEngine::AudioTickHold held;
+		AudioEngine::hostSetRenderCursor(0, 40);
+		SampleRecorder* const recorder = take(AudioInputChannel::MIX, 0);
+		expect(recorder->attached()).to_be_true();
+		expect(recorder->numSamplesToRunBeforeBeginningCapturing).to_equal(0);
+		drop(recorder);
+	});
+
+	it("leaves a take built with the render free for the render's next block to attach", _ {
+		AudioEngine::AudioTickHold held;
+		AudioEngine::hostLeaveRecorderRequestsToRender(true);
+		AudioEngine::hostSetRenderCursor(0, 40);
+		SampleRecorder* const recorder = take(AudioInputChannel::OUTPUT, 0);
+		expect(recorder->attached()).to_be_false();
+		renderOneBlock();
+		// Attached at the block's top, where 40 frames were still to go out
+		expect(recorder->attached()).to_be_true();
+		expect(recorder->numSamplesCaptured).to_equal(kFrames - 40);
+		Sample* const sample = recorder->sample;
+		drop(recorder);
+		// Still on the roster until the render lets go of it, but settled: its sample is no longer being recorded
+		expect(AudioEngine::recorders.roster()).to_equal(recorder);
+		expect(AudioEngine::isSampleBeingRecorded(sample)).to_be_false();
+		// Let go of at the next block's top, then freed
+		renderOneBlock();
+		AudioEngine::hostLeaveRecorderRequestsToRender(false);
+		AudioEngine::doRecorderCardRoutines();
+		expect(AudioEngine::recorders.roster()).to_be_null();
+	});
+
+	it("attaches a take the render builds at once, and gives it to the roster", _ {
+		AudioEngine::AudioTickHold held;
+		AudioEngine::hostSetRenderCursor(0, 40);
+		SampleRecorder* recorder = nullptr;
+		{
+			deluge::memory::RenderBlock render; // a clip's take, begun on the tick
+			recorder = take(AudioInputChannel::OUTPUT, 0);
+			expect(recorder->attached()).to_be_true();
+			expect(recorder->numSamplesToRunBeforeBeginningCapturing).to_equal(40);
+		}
+		expect(AudioEngine::recorders.roster()).to_equal(recorder);
+		expect(AudioEngine::isSampleBeingRecorded(recorder->sample)).to_be_true();
+		drop(recorder);
+		expect(AudioEngine::recorders.roster()).to_be_null();
 	});
 
 	it("goes back into the input for a button press later than the input's lag", _ {

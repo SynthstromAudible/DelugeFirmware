@@ -285,6 +285,10 @@ void setRecorderBuildInjection(void (*hook)());
 ///        rendered a window of @p backlogFrames, none of it output yet, would leave it, with the input ring's cursor
 ///        @p inputOffsetFrames frames into the ring.
 void hostSetRenderCursor(uint32_t inputOffsetFrames, uint32_t backlogFrames);
+/// @brief [interaction] Host-only test seam: while @p leave is true, a tier holding the render out leaves the recorder
+///        requests for the render's next block to take, as a tier with the render free does. A spec, which holds the
+///        render for the whole file, sets it to reach the render's own attach and detach.
+void hostLeaveRecorderRequestsToRender(bool leave);
 #endif
 
 #ifdef FLIGHTDATA
