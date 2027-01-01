@@ -80,7 +80,7 @@ describe patcher_spec_body("today's patching", ${
 				with_sound += compiled->build.num_destinations[kGlobal] != 0 ? 1 : 0;
 				bool depth = false;
 				for (int32_t i = 0; i < compiled->build.num_cables; ++i) {
-					depth = depth || compiled->build.cables[i].range_index >= 0;
+					depth = depth || compiled->build.cables[i].range.has_value();
 				}
 				with_depth += depth ? 1 : 0;
 			}

@@ -17,11 +17,9 @@
 
 #include "processing/players/param_reads.h"
 #include "definitions_cxx.hpp"
-#include "instruments/classic/audio/modulation/patch_routing.h"
 import deluge.instruments.classic.audio.voicing;
 #include "libdeluge/system.h"
 #include "modulation/params/arp_param_set.h"
-#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/compiled_routing.h"
@@ -31,6 +29,7 @@ import deluge.instruments.classic.audio.voicing;
 
 import std.compat;
 import deluge.note_devices.arp.params;
+import deluge.instruments.classic.audio.matrix;
 
 namespace deluge::players {
 
@@ -87,16 +86,16 @@ bool ManagerReads::has_arp() const {
 	return manager_->getArpParamSet() != nullptr;
 }
 
-const synth::matrix::MatrixProgram* ManagerReads::program() const {
+const instruments::classic::audio::matrix::Program* ManagerReads::program() const {
 	return manager_->getPatchCableSet()->program();
 }
 
-const synth::RoutedDestination* ManagerReads::destination(int32_t p) const {
+const instruments::classic::audio::matrix::RoutedDestination* ManagerReads::destination(int32_t p) const {
 	return manager_->getPatchCableSet()->getDestinationForParam(p);
 }
 
-uint32_t ManagerReads::sources_patched(int32_t globality) const {
-	return manager_->getPatchCableSet()->sourcesPatchedToAnything(globality);
+uint32_t ManagerReads::sources_patched(instruments::classic::audio::matrix::Scope scope) const {
+	return manager_->getPatchCableSet()->sourcesPatchedToAnything(scope);
 }
 
 bool ManagerReads::contains_something(int32_t p, uint32_t neutral) const {
@@ -129,18 +128,20 @@ const ExpressionParamSet* ManagerReads::expression() const {
 	return manager_->getExpressionParamSet();
 }
 
-const synth::RoutedDestination* destination_in(const modulation::CompiledRouting* routing, int32_t p) {
+const instruments::classic::audio::matrix::RoutedDestination* destination_in(const modulation::CompiledRouting* routing,
+                                                                             int32_t p) {
 	if (routing == nullptr) {
 		return nullptr;
 	}
-	const int32_t globality = (p < modulation::params::FIRST_GLOBAL) ? GlobalityLocal : GlobalityGlobal;
-	const synth::RoutedDestination* destinations = routing->destinations(globality);
+	const instruments::classic::audio::matrix::RoutedDestination* destinations =
+	    routing->destinations(instruments::classic::audio::matrix::scope_at(static_cast<uint8_t>(p)));
 	if (destinations == nullptr) {
 		return nullptr;
 	}
 	const instruments::classic::patch::CableTarget target =
 	    instruments::classic::patch::CableTarget::param(static_cast<uint8_t>(p));
-	for (const synth::RoutedDestination* destination = destinations; destination->sources != 0; destination++) {
+	for (const instruments::classic::audio::matrix::RoutedDestination* destination = destinations;
+	     destination->sources != 0; destination++) {
 		if (destination->target == target) {
 			return destination;
 		}

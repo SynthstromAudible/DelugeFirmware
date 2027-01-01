@@ -12,7 +12,6 @@
 
 #pragma once
 
-#include "instruments/classic/audio/modulation/patch_routing.h"
 #include "modulation/params/param.h"
 #include "patch_cases.h"
 #include "reference_patcher.h"
@@ -24,10 +23,12 @@
 #include <span>
 
 import deluge.instruments.classic.patch;
+import deluge.instruments.classic.audio.matrix;
 
 namespace deluge::synth::test {
 
 using namespace deluge::instruments::classic::patch;
+using namespace deluge::instruments::classic::audio::matrix;
 
 /// Which of the uniform rules apply; a rule left off keeps the Patcher's form.
 struct Rules {
@@ -50,7 +51,7 @@ public:
 
 private:
 	[[nodiscard]] int32_t range_of_(const RoutedCable& cable) const {
-		return cable.range_index < 0 ? 536870912 : depth_results()[cable.range_index];
+		return cable.range.has_value() ? depth_results()[cable.range.index()] : 536870912;
 	}
 	int32_t combine_cables_linear_for_range_param(const RoutedDestination* destination,
 	                                              const ReferenceBlock& control_block);

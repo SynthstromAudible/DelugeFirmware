@@ -44,6 +44,7 @@ using namespace deluge::instruments::classic::audio::ports;
 
 using namespace deluge::instruments::classic::types;
 using namespace deluge::synth::test;
+namespace params = deluge::modulation::params;
 
 namespace {
 

@@ -12,23 +12,22 @@
 
 #pragma once
 
-#include "instruments/classic/audio/modulation/patch_routing.h"
-#include "modulation/params/param.h"
-
 #include <array>
 #include <cstdint>
 #include <span>
 
 import deluge.instruments.classic.patch;
+import deluge.instruments.classic.audio.matrix;
 
 namespace deluge::synth::test {
 
 using namespace deluge::instruments::classic::patch;
+using namespace deluge::instruments::classic::audio::matrix;
 
 /// What one patching call reads: the routing, each param's preset, each routed cable's depth.
 struct ReferenceBlock {
 	PatchRouting routing;
-	std::array<int32_t, modulation::params::kNumParams> preset_values{};
+	std::array<int32_t, kNumPatched> preset_values{};
 	std::array<int32_t, kMaxCables> depths{};
 	[[nodiscard]] int32_t preset_value(int32_t p) const { return preset_values[p]; }
 };
@@ -54,7 +53,7 @@ public:
 
 private:
 	[[nodiscard]] int32_t range_of_(const RoutedCable& cable) const {
-		return cable.range_index < 0 ? 536870912 : range_final_values_[cable.range_index];
+		return cable.range.has_value() ? range_final_values_[cable.range.index()] : 536870912;
 	}
 	int32_t combine_cables_linear_for_range_param(const RoutedDestination* destination,
 	                                              const ReferenceBlock& control_block);

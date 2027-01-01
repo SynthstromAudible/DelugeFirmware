@@ -277,14 +277,14 @@ operation: on the x86 host through SIMDe, and under qemu on the A9's own instruc
   bitcrush lowers it by a run-time `scale_shr_floor`, and the mod FX and grain scale it in place. The bench's chain and
   impulse-response references keep their raw arithmetic, written independently of what they check, and so does its
   legacy analog case, the arithmetic the kernel is compared against.
-- **Params:** the param arrays (`param_final_values`, the patcher's preset values) stay words, read and written through
-  `instruments/classic/audio/matrix/param_format.h`: `param_value<P>`, `global_param_value<P>`, `param_value_at<First, N>` and
-  `param_neutral<P>` give each param's final value in its format: Q31 by default, Q29 for resonance and morph, Q24 for
+- **Params:** a matrix plane's final values stay words, read through the plane (`deluge.instruments.classic.audio.matrix`):
+  `ParamPlane::value<Id>`, `value_at<First, N>` and `neutral<Id>` give each patched param's final value in its format,
+  which its rules row names: Q31 by default, Q29 for resonance and morph, Q24 for
   the pitch adjusts and the delay and arp rates, `UQ<32>` for the LFO and mod FX rates, Q27 for the post-FX and
   post-reverb volumes, an integer for envelope attack, decay and release. A stored word is a knob position,
   `ParamSet::getKnob(p)` its `Q<31>`; a patch cable's depth is `PatchCable::depth()`, `Q<30>`.
 - **Legacy synth:** the matrix's sources are Q31, its depths Q30 and its combinations Q29 ("1" is 2^29), as
-  `MatrixFixed`'s lanes and the evaluator's working values: a cable's term is its Q31 source times its Q30 depth, times
+  its arithmetic's lanes and the pass's working values: a cable's term is its Q31 source times its Q30 depth, times
   its Q29 range, held to [−1, 1) (so a multiply chain's 1 + term never wraps); a multiply step is held to [−4, 4); an
   add step saturates; the depth square and its lanes' integer square stay raw. Envelopes are Q31 levels over UQ23 stage
   positions (2^23 a stage's end), stepped in 64 bits and held at the end; LFO phases are `UQ<32>` and their output Q31;

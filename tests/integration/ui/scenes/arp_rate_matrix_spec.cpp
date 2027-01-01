@@ -3,10 +3,6 @@
 // cable's sources with one.
 
 #include "definitions_cxx.hpp"
-#include "instruments/classic/audio/matrix/descriptors.h"
-#include "instruments/classic/audio/matrix/matrix_block.h"
-#include "instruments/classic/audio/matrix/matrix_fixed.h"
-#include "instruments/classic/audio/matrix/param_format.h"
 #include "instruments/classic/cables.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
@@ -25,7 +21,6 @@
 
 #include "support/song_fixture.h"
 
-#include "instruments/classic/audio/modulation/patch_routing.h"
 #include "processing/players/player_commands.h"
 #include "support/current_song.h"
 
@@ -35,8 +30,10 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.dsp.core;
 import deluge.instruments.classic.params;
 import deluge.note_devices.arp.params;
+import deluge.instruments.classic.audio.matrix;
 
 namespace {
 
@@ -52,16 +49,16 @@ constexpr int32_t kPatchedWord = -(1 << 30);
 
 /// The final arp rate the matrix last computed for @p sound, as its word.
 int32_t final_arp_rate(const Sound& sound) {
-	return deluge::synth::matrix::global_param_value<params::GLOBAL_ARP_RATE>(sound.params.param_final_values).raw();
+	return sound.params.value<classic::params::kArpRate>().raw();
 }
 
 /// The arp rate the matrix's add chain gives @p word with no cable: the word as its base, then the destination's curve.
 int32_t uncabled_arp_rate(int32_t word) {
-	using deluge::synth::matrix::MatrixFixed;
-	const MatrixFixed::Combination base =
-	    MatrixFixed::preset_term(MatrixFixed::Source::from_raw(word), params::GLOBAL_ARP_RATE);
-	return MatrixFixed::curve(deluge::synth::matrix::CurveKind::EXPONENTIAL, params::GLOBAL_ARP_RATE,
-	                          MatrixFixed::add_step(MatrixFixed::Combination{}, base));
+	namespace matrix = deluge::instruments::classic::audio::matrix;
+	const matrix::ParamRules& rules = matrix::rules_of(classic::params::kArpRate);
+	return matrix::final_word(classic::params::kArpRate,
+	                          matrix::uncabled_combination(
+	                              rules.chain, matrix::preset_term(deluge::dsp::Q<31>::from_raw(word), rules.reach)));
 }
 
 /// Set @p synth's arp rate to @p word as a knob turn does.
@@ -101,8 +98,8 @@ describe arp_rate_matrix("a sound's arp rate, from its arp's set", ${
 		                            deluge::players::PlayerCommand::Kind::TEMPORARY, kArpWord);
 		deluge::players::postPlayed(patched, params::GLOBAL_ARP_RATE, deluge::players::PlayerCommand::Kind::TEMPORARY,
 		                            kPatchedWord);
-		const deluge::synth::matrix::MatrixBlock block = synth->matrixBlock(manager, Sound::PresetGather::ALL);
-		expect(block.preset_value(params::GLOBAL_ARP_RATE).raw()).to_equal(kArpWord);
+		const deluge::instruments::classic::audio::matrix::Block block = synth->matrixBlock(manager, Sound::PresetGather::ALL);
+		expect(block.preset(classic::params::kArpRate).raw()).to_equal(kArpWord);
 		deluge::test::make_current(before);
 	});
 
@@ -150,7 +147,7 @@ describe arp_rate_matrix("a sound's arp rate, from its arp's set", ${
 			deluge::edits::Context ctx{*f.song, f.song->project};
 			deluge::edits::SetPatchCable make{cable, 1 << 28, Polarity::Bipolar, deluge::project::WhileRecording::Record};
 			expect(deluge::edits::apply(ctx, make)).to_equal(Error::NONE);
-			const deluge::synth::RoutedDestination* destination =
+			const deluge::instruments::classic::audio::matrix::RoutedDestination* destination =
 			    f.clip->paramManager.getPatchCableSet()->getDestinationForParam(params::GLOBAL_ARP_RATE);
 			expect(destination).not_().to_be_null();
 			if (destination != nullptr) {

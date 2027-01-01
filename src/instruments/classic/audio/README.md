@@ -24,17 +24,17 @@ Its modules, each `<name>.cppm` with its partitions in `<name>/`:
 - `deluge.instruments.classic.audio.modulation`: a voice's and a sound's envelopes and LFOs, plain state with member
   events: the envelope a program on dsp's fixed stepper (`dsp.fixed.envelope`), the LFO and its waves, and a synced
   LFO's tick arithmetic.
+- `deluge.instruments.classic.audio.matrix`: the modulation matrix: each patched param's rules, the routing, the
+  compiled program, the arithmetic, and the param planes and their pass.
 
 And its family headers:
 
 - `voice/`: the voice kernel and its inputs.
-- `matrix/`: the modulation matrix: its descriptors, the compiler and the evaluator.
-- `modulation/`: the cable depth, the param plane and the patch routing.
 
 Rules:
-- Its words are the instrument's public modules (`deluge.instruments.classic.types`, `.state`, `.patch`) and the synth
-  contracts (`deluge.synth.source`, `.engine`, `.voice`). It includes `dsp/`, `base/`, `plugin/`, `synth/`,
-  `effects/saturation.h`, the three app headers below and the standard library
+- Its words are the instrument's public modules (`deluge.instruments.classic.types`, `.state`, `.patch`, `.params`)
+  and the synth contracts (`deluge.synth.source`, `.engine`, `.voice`). It includes `dsp/`, `base/`, `plugin/`,
+  `synth/`, `effects/saturation.h`, the three app headers below and the standard library
   (`scripts/layers.toml`, library `instruments-classic-audio`).
 - Nothing outside `src/instruments/classic` includes or imports it (`classic-audio-private`): the legacy runtime's
   includes and imports, and the integration scenarios' that drive it, are counted in `scripts/layers_baseline.txt` and
