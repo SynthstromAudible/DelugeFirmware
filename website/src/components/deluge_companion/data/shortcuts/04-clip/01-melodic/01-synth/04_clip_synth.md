@@ -7,11 +7,13 @@ sub-sub-capability-order: 1
 
 # Create new synth
 
-#OFFICIAL #SYNTH
+#OFFICIAL #COMMUNITY #SYNTH
 
 ```shortcut
-hold(SHIFT) + press(SYNTH)
+hold(SHIFT) + press(SYNTH), turn(SELECT), press(SELECT)
 ```
+
+Opens a list of synth modes: turn Select to highlight one and press Select to create the synth, or press Back to cancel. In a kit, hold a row's audition pad as well to put the new synth on that row.
 
 # View synth preset browser
 

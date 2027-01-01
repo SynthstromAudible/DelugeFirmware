@@ -2012,7 +2012,7 @@ TEST(InstrumentInputTests, AnInstrumentIsReplacedInASongWhichGoesOn) {
 		auto* replacement =
 		    static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &new_params));
 		CHECK(replacement != nullptr);
-		replacement->setupAsBlankSynth(&new_params);
+		replacement->setupAsNewSynth(&new_params);
 		world.song->backUpParamManager(replacement, nullptr, &new_params, true);
 		// The new synth's parameters wait in the backups, bound to the new synth's baselines.
 		CHECK(world.backupsAreBound());

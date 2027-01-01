@@ -91,7 +91,7 @@ public:
 		ParamManagerForTimeline synth_params;
 		synth = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &synth_params));
 		CHECK(synth != nullptr);
-		synth->setupAsBlankSynth(&synth_params);
+		synth->setupAsNewSynth(&synth_params);
 		// The tests turn these from where they start, so they start in range whatever the init patch sets them to
 		PatchedParamSet* patched = synth_params.getPatchedParamSet();
 		patched->params[params::LOCAL_OSC_B_VOLUME].setCurrentValueBasicForSetup(0x47AE1457);

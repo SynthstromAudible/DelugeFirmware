@@ -22,6 +22,7 @@
 #include "hid/display/oled_canvas/canvas.h"
 #include "model/clip/clip_minder.h"
 #include "model/scale/preset_scales.h"
+#include "processing/sound/sound_template.h"
 
 #include <cstdint>
 
@@ -37,7 +38,9 @@ public:
 	InstrumentClipMinder();
 	static void redrawNumericDisplay();
 	virtual void displayOrLanguageChanged();
-	bool createNewInstrument(OutputType newOutputType, bool is_dx = false);
+	/// Whether the clip can take an instrument of this type: only an empty one can change to or from a kit
+	static bool mayChangeOutputTypeTo(OutputType newOutputType);
+	bool createNewInstrument(OutputType newOutputType, deluge::SynthType synthType = {});
 	void setLedStates();
 	virtual void focusRegained();
 	virtual ActionResult buttonAction(deluge::hid::Button b, bool on, bool inCardRoutine);

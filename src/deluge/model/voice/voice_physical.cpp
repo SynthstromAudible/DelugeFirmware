@@ -41,7 +41,7 @@
 ///   exciter 1 and resonator 2 on exciter 2; Chain and Parallel feed a resonator from the other exciter too, so it
 ///   sounds while its own osc doesn't (physicalResonatorNeeded()).
 /// - Mod m's PW damps its resonator, from none at its bottom, where switching into the mode leaves it
-///   (Sound::setupPhysicalPatching()): the envelope and lowpass gate end the note.
+///   (Sound::changeSynthMode()): the envelope and lowpass gate end the note.
 /// - Mod m's level is its resonator's output level: 1 at 50, where switching into the mode leaves it. A new sound's
 ///   (level 0) is silent.
 /// - Osc s's volume is how hard its exciter drives its resonator: a resonator rings on after it's gone to 0, so an

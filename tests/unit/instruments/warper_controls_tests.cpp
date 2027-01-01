@@ -336,7 +336,7 @@ TEST(PhysicalRoutingTests, SwitchingIntoThePhysicalModeLeavesTheResonatorsUndamp
 		set.params[p].setCurrentValueBasicForSetup(0);
 	}
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
-	CHECK(world.synth->changeSynthMode(SynthMode::PHYSICAL, world.song, synthStack(world, memory)) == Error::NONE);
+	world.synth->changeSynthMode(SynthMode::PHYSICAL, world.song, synthStack(world, memory));
 	for (const int32_t p : {LOCAL_MODULATOR_0_PHASE_WIDTH, LOCAL_MODULATOR_1_PHASE_WIDTH}) {
 		CHECK_EQUAL(kMinMenuRelativeValue, computeCurrentValueForPan(world.ofSynth(p)));
 		// A voice reads it as −1, the bottom of a hybrid param's final values: no damping
@@ -386,12 +386,11 @@ TEST(PhysicalRoutingTests, SwitchingIntoThePhysicalModeStartsInPairs) {
 	world.synth->setSynthMode(SynthMode::VIRTUAL_ANALOG, world.song);
 	world.synth->setSynthMode(SynthMode::PHYSICAL, world.song);
 	CHECK_TRUE(world.synth->physicalRouting == PhysicalRouting::PAIRS);
-	// The user's edit, which also adds the mode's cables, the same
+	// The user's edit, which also sets the mode's params, the same
 	world.synth->physicalRouting = PhysicalRouting::PARALLEL;
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
-	CHECK(world.synth->changeSynthMode(SynthMode::VIRTUAL_ANALOG, world.song, synthStack(world, memory))
-	      == Error::NONE);
-	CHECK(world.synth->changeSynthMode(SynthMode::PHYSICAL, world.song, synthStack(world, memory)) == Error::NONE);
+	world.synth->changeSynthMode(SynthMode::VIRTUAL_ANALOG, world.song, synthStack(world, memory));
+	world.synth->changeSynthMode(SynthMode::PHYSICAL, world.song, synthStack(world, memory));
 	CHECK_TRUE(world.synth->physicalRouting == PhysicalRouting::PAIRS);
 }
 
