@@ -96,18 +96,29 @@ const link = {
   },
   async open() {
     if (!navigator.requestMIDIAccess) throw new Error("This browser has no Web MIDI. Use Chrome or Edge.");
-    this.access ??= await navigator.requestMIDIAccess({ sysex: true });
+    await this.close();
+    this.access = await navigator.requestMIDIAccess({ sysex: true });
     this.access.onstatechange = () => {
       listPorts();
       if (this.output && this.output.state !== "connected") lost("The Deluge has been disconnected.");
     };
     listPorts();
   },
+  // Once the Deluge has been away, as when its card's been shared as a USB drive, the ports we had may never work again
+  async close() {
+    this.output = this.input = null;
+    if (!this.access) return;
+    this.access.onstatechange = null;
+    const ports = [...this.access.inputs.values(), ...this.access.outputs.values()];
+    this.access = null;
+    for (const port of ports) port.onmidimessage = null;
+    await settled(ports.map((port) => port.close()));
+  },
   // Asks each of the outputs, and takes the first one a Deluge answers on
   async find(outputs) {
     this.output = this.input = null;
     const inputs = [...this.access.inputs.values()];
-    await Promise.allSettled(inputs.map((port) => port.open()));
+    await settled(inputs.map((port) => port.open()));
     for (const output of outputs) {
       const answer = await new Promise((resolve) => {
         const timer = setTimeout(() => resolve(null), 400);
@@ -133,6 +144,10 @@ const link = {
     return false;
   },
 };
+
+// Waits for them all, but not for long: a port whose device has gone may never answer
+const settled = (promises) =>
+  Promise.race([Promise.allSettled(promises), new Promise((resolve) => setTimeout(resolve, 1000))]);
 
 function listPorts() {
   const chosen = $("port").value;
