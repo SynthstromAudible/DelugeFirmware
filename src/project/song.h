@@ -269,7 +269,7 @@ public:
 	/// Each clip's list, place and track: the model holds a clip exactly while it has a place.
 	ClipPlaces clip_places; // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
 	/// What each recording pass began and the launches clips took from the clips they replaced (takes.cppm): state the
-	/// take handler follows on undo and redo. Never saved: a load makes a song with none.
+	/// take follower follows on undo and redo. Never saved: a load makes a song with none.
 	TakeStore takes; // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
 
 	/// @brief The track a clip belongs to (ClipPlaces::track_of).

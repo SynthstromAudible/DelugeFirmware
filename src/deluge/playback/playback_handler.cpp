@@ -146,7 +146,7 @@ int32_t tempoKnobMode = 1;
 bool currentlyActioningSwungTickOrResettingPlayPos = false;
 
 PlaybackHandler::PlaybackHandler() {
-	deluge::playback::install_take_handler(); // what a take's undo does to the session and playback
+	deluge::playback::install_take_actions(); // what a take's undo does to the session and playback
 	tapTempoNumPresses = 0;
 	playbackState = 0;
 	analogInTicksPPQN = 24;

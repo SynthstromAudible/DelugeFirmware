@@ -71,6 +71,10 @@ void end_pass_runs_before(playback::RecordingPass pass) {
 	});
 }
 
+void end_pass_runs() noexcept {
+	pass_runs().clear(); // the wiped history holds none of their steps: ending each closes nothing
+}
+
 std::size_t pass_runs_open() noexcept {
 	return pass_runs().size();
 }

@@ -23,6 +23,7 @@
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
+#include "model/action/history.h"
 #include "model/action/step_owner.h"
 #include "model/action/step_views.h"
 #include "model/channel/instance_copy.h"
@@ -587,6 +588,7 @@ void ActionLogger::deleteAllLogs() {
 	if (currentSong != nullptr) {
 		currentSong->live.takes.forget(); // no redo is left to turn an undone overdub on again
 	}
+	deluge::model::end_pass_runs();
 }
 
 void ActionLogger::drop_newest_step_if_empty() {
@@ -685,9 +687,6 @@ void ActionLogger::close_fold() {
 			}
 			last->next = into->firstConsequence;
 			into->firstConsequence = std::exchange(newest->firstConsequence, nullptr);
-		}
-		if (held) {
-			into->take_facts_of(*newest);
 		}
 		deleteLastAction();
 	}

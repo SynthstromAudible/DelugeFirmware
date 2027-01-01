@@ -265,7 +265,7 @@ struct MappingRecords {
 };
 
 /// @brief What each recording pass began and the launches clips took, by kind and clip (takes.cppm). It has no parts.
-///        The take handler follows its pairs after the step's other records are back, whichever way.
+///        The take follower follows its pairs after the step's other records are back, whichever way.
 struct TakeRecords {
 	using Key = TakeKey;
 	using Record = TakeMark;
@@ -281,7 +281,7 @@ struct TakeRecords {
 ///        lanes are, a kit clip's row order after its rows (the rows it orders are made and dropped first), the lanes
 ///        after the managers that hold them, a clip's mode before its records, a clip's fields before its rows (a
 ///        length put back after them would trim what they put back), and the song's settings after the clips their
-///        sync scaling names, and the take records last: the take handler follows them once every other record is
+///        sync scaling names, and the take records last: the take follower follows them once every other record is
 ///        back, so no slot needs to order them.
 using CapturedStores = StoreList<OutputRecords, BaselineRecords, TrackRecords, TrackOrderRecord, ClipPlaceRecords,
                                  SessionMacrosRecord, DrumRecords, ClipModeRecords, AudioClipRecords, ClipFieldRecords,

@@ -22,7 +22,7 @@ module;
 
 /// @file
 /// @brief What each recording pass began (a take, an overdub, playback) and the launch a clip took from the clip it
-/// replaced, one record each: state the take handler follows on undo and redo, never saved.
+/// replaced, one record each: state the take follower follows on undo and redo, never saved.
 export module deluge.project.takes;
 
 import std.compat;

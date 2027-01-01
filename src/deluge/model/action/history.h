@@ -39,6 +39,10 @@ void label_step(commands::StepId step, ActionType type) noexcept;
 /// @brief [interaction] Ends the runs of the passes before @p pass: their steps take nothing more.
 void end_pass_runs_before(playback::RecordingPass pass);
 
+/// @brief [interaction] Ends every pass's run: the history they record into is wiped (a load's, a song swap's), so no
+///        run outlives the song it recorded for.
+void end_pass_runs() noexcept;
+
 /// @return How many passes' runs are open, for the specs.
 [[nodiscard]] std::size_t pass_runs_open() noexcept;
 

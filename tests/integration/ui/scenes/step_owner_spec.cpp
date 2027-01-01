@@ -283,6 +283,16 @@ describe step_owner("an undo step found by its owner", ${
 		fresh();
 	});
 
+	it("lets go of every pass's run when the history is wiped", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		expect(mark_take(*f.song, *f.clip, deluge::playback::current_pass())).to_equal(deluge::Error::NONE);
+		expect(deluge::model::pass_runs_open()).to_equal(std::size_t{1});
+		actionLogger.deleteAllLogs();
+		expect(deluge::model::pass_runs_open()).to_equal(std::size_t{0});
+		fresh();
+	});
+
 	it("drops a take's step when its abort leaves only its take record", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		fresh();

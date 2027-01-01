@@ -5,7 +5,6 @@
 #include "model/clip/clip.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/unlisted_clips.h"
-#include "model/edits/take_facts.h"
 #include "model/edits/take_follower.h"
 #include "model/model_stack.h"
 #include "model/output.h"
@@ -122,33 +121,6 @@ void start_take_playback() {
 	}
 }
 
-/// @brief What the session and playback make of a take's facts.
-class SessionTakeHandler final : public edits::TakeHandler {
-public:
-	void undo(::Song& song, edits::TakeFact& fact) override {
-		std::visit([&](auto& f) { undo_fact(song, f); }, fact);
-	}
-	void redo(::Song& song, edits::TakeFact& fact) override {
-		std::visit([&](auto& f) { redo_fact(song, f); }, fact);
-	}
-
-private:
-	static void undo_fact(::Song& song, edits::TakeBegan& fact) { undo_take(song, fact.clip); }
-	static void redo_fact(::Song& song, edits::TakeBegan& fact) { redo_take(song, fact.clip); }
-	static void undo_fact(::Song& song, edits::OverdubBegan& fact) {
-		if (::Clip* const clip = song.clipForId(std::to_underlying(fact.clip)); clip != nullptr) {
-			fact.was_on = stop_overdub(song, *clip);
-		}
-	}
-	static void redo_fact(::Song& song, edits::OverdubBegan& fact) {
-		if (::Clip* const clip = song.clipForId(std::to_underlying(fact.clip)); clip != nullptr) {
-			restart_overdub(song, *clip, fact.was_on);
-		}
-	}
-	static void undo_fact(::Song& /*song*/, edits::PlaybackBegan& /*fact*/) { end_take_playback(); }
-	static void redo_fact(::Song& /*song*/, edits::PlaybackBegan& /*fact*/) { start_take_playback(); }
-};
-
 /// @brief What the session and playback make of a take record put back.
 class SessionTakeActions final : public edits::TakeActions {
 public:
@@ -173,10 +145,8 @@ public:
 
 } // namespace
 
-void install_take_handler() noexcept {
-	static SessionTakeHandler handler;
+void install_take_actions() noexcept {
 	static SessionTakeActions actions;
-	edits::set_take_handler(&handler);
 	edits::set_take_actions(&actions);
 }
 

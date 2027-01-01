@@ -1201,7 +1201,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		fresh(*f.song);
 	});
 
-	it("holds no take fact in a pass's step", _ {
+	it("holds a take's start as its pass's take record alone", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		fresh(*f.song);
 		deluge::channel::note_recording_start(*f.clip, deluge::channel::RecordingStart::CLIP);
@@ -1209,7 +1209,6 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		const Action* const step = actionLogger.firstAction[BEFORE];
 		expect(step).not_().to_be_null();
 		if (step != nullptr) {
-			expect(step->holds_facts()).to_be_false();
 			expect(step->sole_take_of(id_of(*f.clip)).has_value()).to_be_true();
 		}
 		fresh(*f.song);
