@@ -19,7 +19,6 @@
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "instruments/classic/audio/matrix/descriptors.h" // kParamNeutral, kParamRange
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/clip/audio_clip.h"
@@ -31,7 +30,6 @@
 #include "model/model_stack.h"
 #include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/param_held.h"
-#include "model/project_bridge/param_reads.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
@@ -63,6 +61,7 @@ import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fixed.mix;
 import deluge.dsp.fixed.curves;
+import deluge.instruments.classic.audio.matrix;
 
 namespace params = deluge::modulation::params;
 EnumStringMap<AudioOutputMode, kNumAudioOutputModes> aoModeStringMap({{
@@ -297,12 +296,12 @@ bool AudioOutput::renderContent(ModelStackWithTimelineCounter* modelStack, std::
 		auto& activeAudioClip = static_cast<AudioClip&>(*activeClip);
 		if (activeAudioClip.voiceSample) {
 
-			int32_t attackNeutralValue = deluge::synth::matrix::kParamNeutral[deluge::bridge::patchedIndex(
-			    deluge::instruments::classic::params::kEnv1Attack)];
 			// The attack's neutral read at Q31 (its units are the envelope's rate); the negated knob, a quarter, is
 			// its octaves at Q26
 			int32_t attack =
-			    deluge::dsp::fixed::exp_curve(deluge::dsp::Q<31>::from_raw(attackNeutralValue),
+			    deluge::dsp::fixed::exp_curve(deluge::instruments::classic::audio::matrix::rules_of(
+			                                      deluge::instruments::classic::params::kEnv1Attack)
+				                                  .neutral,
 				                              deluge::dsp::Q<26>::from_raw(-(activeAudioClip.attack() / 4)))
 			        .raw();
 

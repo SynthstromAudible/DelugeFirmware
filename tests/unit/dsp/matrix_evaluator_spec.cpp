@@ -13,9 +13,6 @@
 #include "param_regions.h"
 #include "patch_cases.h"
 
-#include "instruments/classic/audio/matrix/evaluator.h"
-#include "instruments/classic/audio/matrix/matrix_block.h"
-#include "instruments/classic/audio/matrix/matrix_fixed.h"
 #include "raw_matrix.h"
 #include "reference_patcher.h"
 
@@ -27,10 +24,11 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.instruments.classic.patch;
+import deluge.instruments.classic.audio.matrix;
 
 using namespace deluge::synth;
 using namespace deluge::instruments::classic::patch;
-using namespace deluge::synth::matrix;
+using namespace deluge::instruments::classic::audio::matrix;
 using namespace deluge::synth::test;
 
 // clang-format off
@@ -40,39 +38,36 @@ describe matrix_evaluator_spec_body("the matrix evaluator", ${
 		const PatchCase c = random_case(7);
 		compile_case(c, *compiled);
 		std::array<int32_t, kNumPatchSources> sources = c.sources[0];
-		std::array<int32_t, params::FIRST_GLOBAL> finals{};
 		std::array<int32_t, params::FIRST_GLOBAL> reference_finals{};
 		std::array<int32_t, kMaxCables> ranges{};
 		ReferencePatcher reference{kVoiceConfig, sources, reference_finals, ranges};
-		MatrixBlock block{};
+		Block block{};
 		block.preset_values = deluge::synth::test::raw_matrix::typed_words<deluge::dsp::Q<31>>(c.presets);
-		const ScopePass pass{.scope = 0, .sources = sources, .final_values = finals};
+		ParamPlane<Scope::Voice> plane{};
 		int32_t differing = 0;
 		for (int32_t p = 0; p < regions::kVoiceRegionsEnd; ++p) {
-			Evaluator<MatrixFixed>::run_uncabled_param(pass, block, p);
+			plane.patch_uncabled(block, patched_id(p));
 			reference.recalculate_final_value_for_param_with_no_cables(p, compiled->block);
-			differing += finals[p] != reference_finals[p] ? 1 : 0;
+			differing += plane.final_values[p] != reference_finals[p] ? 1 : 0;
 		}
 		expect(differing).to_equal(0);
 	});
 
 	it("gives each of the DX7's uncabled params the value its oscillator A counterpart has from the same preset", _{
 		const PatchCase c = random_case(11);
-		std::array<int32_t, kNumPatchSources> sources = c.sources[0];
-		std::array<int32_t, params::FIRST_GLOBAL> finals{};
-		const ScopePass pass{.scope = 0, .sources = sources, .final_values = finals};
+		ParamPlane<Scope::Voice> plane{};
 		int32_t differing = 0;
 		for (const int32_t dx7 : {params::LOCAL_DX7_LEVEL, params::LOCAL_DX7_AMP_MOD, params::LOCAL_DX7_PITCH_ADJUST}) {
 			const int32_t osc = regions::region_param(dx7);
 			for (const int32_t preset : c.presets) {
-				std::array<int32_t, params::kNumParams> presets{};
+				std::array<int32_t, kNumPatched> presets{};
 				presets[dx7] = preset;
 				presets[osc] = preset;
-				MatrixBlock block{};
+				Block block{};
 				block.preset_values = deluge::synth::test::raw_matrix::typed_words<deluge::dsp::Q<31>>(presets);
-				Evaluator<MatrixFixed>::run_uncabled_param(pass, block, dx7);
-				Evaluator<MatrixFixed>::run_uncabled_param(pass, block, osc);
-				differing += finals[dx7] != finals[osc] ? 1 : 0;
+				plane.patch_uncabled(block, patched_id(dx7));
+				plane.patch_uncabled(block, patched_id(osc));
+				differing += plane.final_values[dx7] != plane.final_values[osc] ? 1 : 0;
 			}
 		}
 		expect(differing).to_equal(0);

@@ -18,24 +18,19 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "instruments/classic/audio/modulation/patch_routing.h"
 #include "plugin/types/param.h"
 #include "util/misc.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.instruments.classic.patch;
 import deluge.note_devices.arp.params;
+import deluge.instruments.classic.audio.matrix;
 
 class ParamManager;
 class ExpressionParamSet;
 namespace deluge::modulation {
 class CompiledRouting;
 }
-namespace deluge::synth {
-namespace matrix {
-struct MatrixProgram;
-}
-} // namespace deluge::synth
 
 namespace deluge::players {
 
@@ -56,11 +51,12 @@ public:
 	[[nodiscard]] virtual note_devices::arp::params::Values arp_values() const = 0;
 	[[nodiscard]] virtual bool has_arp() const = 0;
 	/// @brief The matrix program compiled with the routing; nullptr with none.
-	[[nodiscard]] virtual const synth::matrix::MatrixProgram* program() const = 0;
+	[[nodiscard]] virtual const instruments::classic::audio::matrix::Program* program() const = 0;
 	/// @brief The routed destination of patched param @p p, or nullptr when no cable reaches it.
-	[[nodiscard]] virtual const synth::RoutedDestination* destination(int32_t p) const = 0;
-	/// @brief A bit per source any cable of @p globality reads.
-	[[nodiscard]] virtual uint32_t sources_patched(int32_t globality) const = 0;
+	[[nodiscard]] virtual const instruments::classic::audio::matrix::RoutedDestination*
+	destination(int32_t p) const = 0;
+	/// @brief A bit per source any cable of @p scope reads.
+	[[nodiscard]] virtual uint32_t sources_patched(instruments::classic::audio::matrix::Scope scope) const = 0;
 	/// @brief Whether patched param @p p holds something other than @p neutral: automated, or away from it.
 	[[nodiscard]] virtual bool contains_something(int32_t p, uint32_t neutral) const = 0;
 	/// @brief Whether unpatched param @p p is automated.
@@ -86,9 +82,14 @@ public:
 	}
 	[[nodiscard]] bool modulated(int32_t p) const { return destination(p) != nullptr; }
 	[[nodiscard]] bool wired(PatchSource s) const {
-		return ((sources_patched(GlobalityLocal) | sources_patched(GlobalityGlobal)) >> util::to_underlying(s)) & 1u;
+		return ((sources_patched(instruments::classic::audio::matrix::Scope::Voice)
+		         | sources_patched(instruments::classic::audio::matrix::Scope::Sound))
+		        >> util::to_underlying(s))
+		       & 1u;
 	}
-	[[nodiscard]] uint32_t sources_wired(Globality scope) const { return sources_patched(scope); }
+	[[nodiscard]] uint32_t sources_wired(instruments::classic::audio::matrix::Scope scope) const {
+		return sources_patched(scope);
+	}
 	/// @brief Whether a patched param can sound: its value or automation rises above its minimum somewhere.
 	[[nodiscard]] bool can_sound(int32_t p) const {
 		return contains_something(p, static_cast<uint32_t>(std::numeric_limits<int32_t>::min()));
@@ -110,9 +111,9 @@ public:
 	[[nodiscard]] uint8_t usable_cables() const override;
 	[[nodiscard]] note_devices::arp::params::Values arp_values() const override;
 	[[nodiscard]] bool has_arp() const override;
-	[[nodiscard]] const synth::matrix::MatrixProgram* program() const override;
-	[[nodiscard]] const synth::RoutedDestination* destination(int32_t p) const override;
-	[[nodiscard]] uint32_t sources_patched(int32_t globality) const override;
+	[[nodiscard]] const instruments::classic::audio::matrix::Program* program() const override;
+	[[nodiscard]] const instruments::classic::audio::matrix::RoutedDestination* destination(int32_t p) const override;
+	[[nodiscard]] uint32_t sources_patched(instruments::classic::audio::matrix::Scope scope) const override;
 	[[nodiscard]] bool contains_something(int32_t p, uint32_t neutral) const override;
 	[[nodiscard]] bool automated(int32_t p) const override;
 	[[nodiscard]] bool unpatched_automated(int32_t p) const override;
@@ -145,6 +146,7 @@ void noteManagerRead(ManagerReadSite site);
 
 /// @brief The routed destination of patched param @p p in @p routing (nullptr with none): the linear search the cable
 ///        set has always made.
-[[nodiscard]] const synth::RoutedDestination* destination_in(const modulation::CompiledRouting* routing, int32_t p);
+[[nodiscard]] const instruments::classic::audio::matrix::RoutedDestination*
+destination_in(const modulation::CompiledRouting* routing, int32_t p);
 
 } // namespace deluge::players

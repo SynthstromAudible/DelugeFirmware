@@ -21,19 +21,15 @@
 #include "instruments/classic/audio/engines/dx7_engine.h" // IWYU pragma: keep — the voice's engine set holds the DX7 engine by value
 import deluge.instruments.classic.audio.controls;
 import deluge.instruments.classic.audio.engines;
-#include "instruments/classic/audio/matrix/evaluator.h"
-#include "instruments/classic/audio/matrix/matrix_block.h"
-#include "instruments/classic/audio/matrix/matrix_fixed.h"
-#include "instruments/classic/audio/matrix/param_format.h"
 #include "instruments/classic/audio/modulation/envelope.h"
 #include "instruments/classic/audio/modulation/lfo.h"
-#include "instruments/classic/audio/modulation/param_plane.h"
-#include "instruments/classic/audio/modulation/patch_routing.h" // Globality*
 import deluge.instruments.classic.audio.ports;
 import deluge.instruments.classic.audio.backend;
 import deluge.instruments.classic.audio.voicing;
+import deluge.instruments.classic.audio.matrix;
 #include "instruments/classic/audio/voice/voice_inputs.h"
 #include "modulation/params/param.h"
+#include "plugin/types/param.h"
 #include "plugin/types/voice_priority.h"
 import std.compat;
 import deluge.dsp.core;
@@ -42,6 +38,7 @@ import deluge.dsp.fixed.filter;
 import deluge.synth.voice;
 import deluge.instruments.classic.types;
 import deluge.instruments.classic.state;
+import deluge.instruments.classic.params;
 
 namespace deluge::synth {
 
@@ -74,16 +71,18 @@ public:
 	}
 	/// A note-off came while note tails were not allowed, and was only remembered.
 	[[nodiscard]] bool previously_ignored_note_off() const { return previously_ignored_note_off_; }
-	/// Recomputes param @p param's final value from its preset alone (it has no cables), from @p control_block.
-	void recalculate_param_with_no_cables(int32_t param, const matrix::MatrixBlock& control_block) {
-		Evaluator::run_uncabled_param(matrix_pass(), control_block, param);
+	/// Recomputes the patched param @p param's final value from its preset alone (it has no cables), from
+	/// @p control_block.
+	void recalculate_param_with_no_cables(plugin::ParamId param,
+	                                      const instruments::classic::audio::matrix::Block& control_block) {
+		params_.patch_uncabled(control_block, param);
 	}
 
 	dsp::UQ<32> get_local_lfo_phase_increment(const instruments::classic::state::LfoState& config,
 	                                          deluge::modulation::params::Local param,
 	                                          dsp::UQ<32> synced_phase_increment);
 	/// Renders one block, adding into @p args.buffer. @return false once the voice has ended and must be unassigned.
-	bool render(const matrix::MatrixBlock& control_block,
+	bool render(const instruments::classic::audio::matrix::Block& control_block,
 	            const instruments::classic::audio::voicing::SoundConfig& config,
 	            const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block,
 	            const VoiceRenderArgs& args);
@@ -176,24 +175,18 @@ public:
 	/// The voice's local params' final values, indexed by param, as its last matrix pass left them. Always inlined, so
 	/// a call whose result goes unused leaves nothing behind in app code, which inlines only the cheapest calls.
 	[[nodiscard, gnu::always_inline]] std::span<const int32_t> param_final_values() const {
-		return params_.param_final_values;
+		return params_.final_values;
 	}
 	/// Whether a source that can change during the note modulates source @p s's pitch, so its sample is not cached.
-	[[nodiscard]] bool pitch_mod_disallows_cache(const matrix::MatrixBlock& control_block,
+	[[nodiscard]] bool pitch_mod_disallows_cache(const instruments::classic::audio::matrix::Block& control_block,
 	                                             const instruments::classic::audio::backend::BlockValues& cfg,
 	                                             int32_t s) const;
 
 private:
-	using Evaluator = matrix::Evaluator<matrix::MatrixFixed>;
-	/// The voice's patching pass over its param plane: the local params from every source.
-	[[nodiscard]] matrix::ScopePass matrix_pass() {
-		return {.scope = GlobalityLocal, .sources = params_.source_values, .final_values = params_.param_final_values};
-	}
-
 	// The per-voice modulation data plane: the *local* param final values (specific to this Voice) plus the patch
 	// source values. At the start of source_values are local copies of the "global" sources — cheaper to copy them
 	// here than to make the matrix pick and choose where to look.
-	VoiceParams params_;
+	instruments::classic::audio::matrix::ParamPlane<instruments::classic::audio::matrix::Scope::Voice> params_;
 
 	std::bitset<instruments::classic::types::kNumExpressionDimensions> expression_sources_currently_smoothing_;
 	std::bitset<instruments::classic::types::kNumExpressionDimensions> expression_sources_final_value_changed_;
@@ -247,10 +240,12 @@ private:
 	[[nodiscard]] int32_t next_noise() { return static_cast<int32_t>(noise_->next()); }
 
 	/// The controls a dual-source engine renders this block from, derived from the voice's params.
-	[[nodiscard]] instruments::classic::audio::controls::DualSourceControls dual_source_controls(
-	    const matrix::MatrixBlock& control_block, const instruments::classic::audio::voicing::SoundConfig& config,
-	    const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block, dsp::Q<28> filter_gain,
-	    dsp::Q<24> overall_pitch_adjust, bool first_render, bool stereo_unison) const;
+	[[nodiscard]] instruments::classic::audio::controls::DualSourceControls
+	dual_source_controls(const instruments::classic::audio::matrix::Block& control_block,
+	                     const instruments::classic::audio::voicing::SoundConfig& config,
+	                     const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block,
+	                     dsp::Q<28> filter_gain, dsp::Q<24> overall_pitch_adjust, bool first_render,
+	                     bool stereo_unison) const;
 	/// The controls the DX7 engine renders this block from, derived from the voice's params.
 	[[nodiscard]] instruments::classic::audio::controls::Dx7Controls
 	dx7_controls(const VoiceBlock& block, dsp::Q<28> filter_gain, dsp::Q<24> overall_pitch_adjust, bool first_render,
@@ -280,7 +275,7 @@ private:
 
 	/// The envelopes, local LFOs, MPE smoothing and patching for this block. @return whether the amplitude envelope
 	/// has ended, so the voice is done after this block.
-	bool render_modulation(const matrix::MatrixBlock& control_block,
+	bool render_modulation(const instruments::classic::audio::matrix::Block& control_block,
 	                       const instruments::classic::audio::voicing::SoundConfig& config,
 	                       const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block,
 	                       int32_t num_samples, uint32_t sources_changed);
@@ -306,15 +301,15 @@ private:
 	void write_mono(const VoiceOutput& output);
 	/// Each FM modulator's volume param this block.
 	[[nodiscard]] std::array<dsp::Q<31>, instruments::classic::types::kNumModulators> modulator_volumes() const {
-		return {matrix::param_value<deluge::modulation::params::LOCAL_MODULATOR_0_VOLUME>(params_.param_final_values),
-		        matrix::param_value<deluge::modulation::params::LOCAL_MODULATOR_1_VOLUME>(params_.param_final_values)};
+		return {params_.value<instruments::classic::params::kModulator1Volume>(),
+		        params_.value<instruments::classic::params::kModulator2Volume>()};
 	}
 	void setup_porta(int32_t last_note_code);
 	/// Starts the release of a voice of play-once samples so that it ends with them.
 	void auto_release_if_due(const instruments::classic::audio::voicing::SoundConfig& config,
 	                         const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block,
 	                         dsp::Q<24> overall_pitch_adjust);
-	[[nodiscard]] int32_t combine_expression_values(int32_t synth_level_value, int32_t expression_dimension) const;
+	[[nodiscard]] dsp::Q<31> combine_expression_values(int32_t synth_level_value, int32_t expression_dimension) const;
 };
 
 } // namespace deluge::synth

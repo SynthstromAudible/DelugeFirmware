@@ -11,13 +11,7 @@
 
 #include "matrix_cases.h"
 #include "patch_cases.h"
-
-#include "instruments/classic/audio/matrix/compiler.h"
-#include "instruments/classic/audio/matrix/descriptors.h"
-#include "instruments/classic/audio/matrix/matrix_fixed.h"
-#include "instruments/classic/audio/matrix/program.h"
-#include "instruments/classic/audio/modulation/cable_depth.h"
-#include "instruments/classic/audio/modulation/patch_routing.h"
+#include "raw_matrix.h"
 
 #include <array>
 #include <cstddef>
@@ -30,11 +24,13 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.curves;
 import deluge.instruments.classic.patch;
+import deluge.instruments.classic.audio.matrix;
 
 using namespace deluge::synth;
 using namespace deluge::instruments::classic::patch;
-using namespace deluge::synth::matrix;
+using namespace deluge::instruments::classic::audio::matrix;
 using namespace deluge::synth::test;
 using deluge::dsp::Q;
 
@@ -69,16 +65,16 @@ std::array<int32_t, 72> combinations() {
 uint64_t curve_digest(int32_t p) {
 	Fnv f;
 	for (const int32_t c : combinations()) {
-		f.add(static_cast<uint32_t>(MatrixFixed::curve(curve_of(p), p, Q<29>::from_raw(c))));
+		f.add(static_cast<uint32_t>(final_word_at(static_cast<uint8_t>(p), Q<29>::from_raw(c))));
 	}
 	return f.h;
 }
 
 /// The program @p b compiles to, in storage the caller keeps.
-const MatrixProgram* program_of(const RoutingBuild& b, std::vector<std::byte>& storage) {
-	storage.assign(program_size(b) + alignof(MatrixProgram), std::byte{});
+const Program* program_of(const RoutingBuild& b, std::vector<std::byte>& storage) {
+	storage.assign(program_size(b) + alignof(Program), std::byte{});
 	std::byte* at = storage.data();
-	while (reinterpret_cast<std::uintptr_t>(at) % alignof(MatrixProgram) != 0) {
+	while (reinterpret_cast<std::uintptr_t>(at) % alignof(Program) != 0) {
 		++at;
 	}
 	return compile_program(b, {at, program_size(b)});
@@ -99,7 +95,7 @@ uint64_t compile_digest(uint32_t n) {
 			f.add(b.order[i]);
 			f.add(std::to_underlying(b.cables[i].source));
 			f.add(std::to_underlying(b.cables[i].polarity));
-			f.add(static_cast<uint32_t>(b.cables[i].range_index));
+			f.add(b.cables[i].range.has_value() ? uint32_t{b.cables[i].range.index()} : 0xFFFFFFFFu);
 		}
 		for (std::size_t g = 0; g < 2; ++g) {
 			f.add(b.num_destinations[g]);
@@ -112,7 +108,7 @@ uint64_t compile_digest(uint32_t n) {
 				f.add(r.end_cable);
 			}
 		}
-		const MatrixProgram* program = program_of(b, storage);
+		const Program* program = program_of(b, storage);
 		for (const ScopeView& v : program->scopes) {
 			f.add(v.num_reads);
 			f.add(v.num_cables);
@@ -128,7 +124,7 @@ uint64_t compile_digest(uint32_t n) {
 			for (uint32_t k = 0; k < v.num_cables; ++k) {
 				f.add(v.cable_read[k]);
 				f.add(v.cable_depth[k]);
-				f.add(v.cable_range[k]);
+				f.add(v.cable_range[k].has_value() ? uint32_t{v.cable_range[k].index()} : 0xFFu);
 				f.add(std::to_underlying(v.cable_mode[k]));
 			}
 			for (uint32_t d = 0; d < v.num_destinations; ++d) {
@@ -136,9 +132,11 @@ uint64_t compile_digest(uint32_t n) {
 				f.add(x.first_cable);
 				f.add(x.num_cables);
 				f.add(std::to_underlying(x.chain));
-				f.add(std::to_underlying(x.curve));
-				f.add(x.param);
-				f.add(x.wave_index_double ? 1u : 0u);
+				const bool depth = x.chain == ChainKind::Depth;
+				f.add(
+				    std::to_underlying(depth ? deluge::dsp::fixed::ParamCurve::LINEAR : rules_at(x.param_index).curve));
+				f.add(depth ? x.depth_index : x.param_index);
+				f.add(x.sum == CableSum::Doubled ? 1u : 0u);
 				f.add(x.sources);
 			}
 		}
@@ -187,7 +185,7 @@ constexpr std::array<uint64_t, 58> kCurveDigests{
     0xb307cedea7230d5cull, 0x1876e11aa5cf76b9ull, 0x640377f538ba483aull, 0xe872db1eea536625ull, 0x6b169cf86cfa4699ull,
     0x6b169cf86cfa4699ull, 0x6b169cf86cfa4699ull, 0xe872db1eea536625ull,
 };
-constexpr uint64_t kCompileDigest = 0xae3e46f3a72e355cull;
+constexpr uint64_t kCompileDigest = 0x1538f18bd24f1211ull;
 constexpr uint64_t kEvaluatorDigest = 0xffc4d37b95d65aa6ull;
 
 } // namespace
@@ -222,14 +220,15 @@ describe matrix_characterisation_spec_body("the fixed matrix as it computes", ${
 		expect(d).to_equal(kEvaluatorDigest);
 	});
 
-	it("shapes a cable's depth as the add chain's depth mode does, for every source and param", _{
+	it("shapes a cable's depth as the legacy patcher's modified depth did, for every source and param", _{
 		int32_t differing = 0;
 		for (int32_t p = 0; p < 58; ++p) {
 			for (int32_t s = 0; s < kNumPatchSources; ++s) {
 				for (const int32_t d : {-(1 << 30), -(1 << 30) + 1, -65536, -1, 0, 1, 65535, (1 << 29) + 3, 1 << 30}) {
 					const auto source = static_cast<PatchSource>(s);
 					const Q<30> depth = Q<30>::from_raw(d);
-					differing += modified_depth(depth, source, p) != MatrixFixed::depth(depth_mode_of(source, p), depth)
+					differing += raw_matrix::modified_depth(d, source, p)
+					                     != shape_depth(depth_mode_at(source, static_cast<uint8_t>(p)), depth).raw()
 					                 ? 1 : 0;
 				}
 			}
@@ -237,15 +236,15 @@ describe matrix_characterisation_spec_body("the fixed matrix as it computes", ${
 		expect(differing).to_equal(0);
 	});
 
-	it("reads a param cable's source as its conversion does", _{
+	it("reads a param cable's source as the legacy patcher's polarity read did", _{
 		int32_t differing = 0;
 		for (int32_t s = 0; s < kNumPatchSources; ++s) {
 			for (const CablePolarity polarity : {CablePolarity::Bipolar, CablePolarity::Unipolar}) {
 				for (const int32_t v : combinations()) {
 					const auto source = static_cast<PatchSource>(s);
 					const Q<31> value = Q<31>::from_raw(v);
-					differing += to_polarity(source, polarity, value)
-					                     != MatrixFixed::convert(conversion_of(source, polarity, false), value)
+					differing += raw_matrix::to_polarity(source, polarity, v)
+					                     != convert(conversion_of(source, polarity, CableRole::Param), value).raw()
 					                 ? 1 : 0;
 				}
 			}

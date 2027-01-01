@@ -15,7 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "instruments/classic/audio/modulation/patch_routing.h"
 #include "instruments/classic/cable_records.h"
 
 #include "modulation/params/param.h"
@@ -33,8 +32,9 @@
 #include <cppspec.hpp>
 
 import deluge.instruments.classic.patch;
+import deluge.instruments.classic.audio.matrix;
 
-using namespace deluge::synth;
+using namespace deluge::instruments::classic::audio::matrix;
 using namespace deluge::instruments::classic::patch;
 using deluge::instruments::classic::CableRecords;
 namespace params = deluge::modulation::params;
@@ -157,8 +157,7 @@ describe patch_routing("the synth library's cable routing", ${
 		    {PatchSource::LfoLocal1, CableTarget::param(kCutoff), CablePolarity::Bipolar},
 		});
 		const auto usable = usability_of(r.records(), [](PatchSource s, CableTarget) { return s != PatchSource::Envelope0; });
-		RoutingBuild b;
-		compile_routing(r.records(), usable, b);
+		const RoutingBuild b = compile_routing(r.records(), usable);
 		expect(int32_t{b.num_usable}).to_equal(2);
 		expect(order_of(b)).to_equal(std::vector<uint8_t>{2, 1, 0});
 	});
@@ -168,8 +167,7 @@ describe patch_routing("the synth library's cable routing", ${
 		    {PatchSource::X, CableTarget::depth_of(kCutoff, PatchSource::LfoLocal1), CablePolarity::Bipolar},
 		    {PatchSource::Envelope0, CableTarget::param(kCutoff), CablePolarity::Bipolar},
 		});
-		RoutingBuild b;
-		compile_routing(r.records(), all_usable(r), b);
+		const RoutingBuild b = compile_routing(r.records(), all_usable(r));
 		expect(int32_t{b.num_usable}).to_equal(1);
 		expect(order_of(b)).to_equal(std::vector<uint8_t>{1, 0});
 	});
@@ -181,8 +179,7 @@ describe patch_routing("the synth library's cable routing", ${
 		    {PatchSource::Velocity, CableTarget::param(kPitch), CablePolarity::Bipolar},
 		    {PatchSource::LfoGlobal1, CableTarget::param(kGlobalVolume), CablePolarity::Bipolar},
 		});
-		RoutingBuild b;
-		compile_routing(r.records(), all_usable(r), b);
+		const RoutingBuild b = compile_routing(r.records(), all_usable(r));
 		expect(order_of(b)).to_equal(std::vector<uint8_t>{0, 2, 1, 3});
 		expect(int32_t{b.num_destinations[0]}).to_equal(2);
 		expect(b.destinations[0][0].target.word < b.destinations[0][1].target.word).to_equal(true);
@@ -196,13 +193,13 @@ describe patch_routing("the synth library's cable routing", ${
 		    {PatchSource::Envelope0, CableTarget::param(kCutoff), CablePolarity::Bipolar},
 		    {PatchSource::X, CableTarget::depth_of(kCutoff, PatchSource::Envelope0), CablePolarity::Bipolar},
 		});
-		RoutingBuild b;
-		compile_routing(r.records(), all_usable(r), b);
+		const RoutingBuild b = compile_routing(r.records(), all_usable(r));
 		// The depth destination sorts first and takes range value 0; the modulated cable reads it.
 		const RoutedDestination& range = b.destinations[0][0];
 		expect(range.target).to_equal(CableTarget::depth_of(kCutoff, PatchSource::Envelope0));
 		const uint8_t modulated = b.destinations[0][1].first_cable;
-		expect(int32_t{b.cables[modulated].range_index}).to_equal(0);
+		expect(b.cables[modulated].range.has_value()).to_be_true();
+		expect(b.cables[modulated].range.index()).to_equal(uint8_t{0});
 		expect((b.destinations[0][1].sources >> std::to_underlying(PatchSource::X)) & 1u).to_equal(1u);
 		expect((range.sources >> std::to_underlying(PatchSource::Envelope0)) & 1u).to_equal(1u);
 	});
@@ -213,10 +210,9 @@ describe patch_routing("the synth library's cable routing", ${
 		    {PatchSource::LfoLocal1, CableTarget::param(kCutoff), CablePolarity::Unipolar},
 		    {PatchSource::Velocity, CableTarget::param(kPitch), CablePolarity::Bipolar},
 		});
-		RoutingBuild b;
-		compile_routing(r.records(), all_usable(r), b);
-		r.permute(std::span{b.order}.first(b.num_cables));
-		compile_routing(r.records(), all_usable(r), b);
+		const RoutingBuild first = compile_routing(r.records(), all_usable(r));
+		r.permute(std::span{first.order}.first(first.num_cables));
+		const RoutingBuild b = compile_routing(r.records(), all_usable(r));
 		expect(order_of(b)).to_equal(std::vector<uint8_t>{0, 1, 2});
 	});
 
@@ -241,8 +237,7 @@ describe patch_routing("the synth library's cable routing", ${
 		                     CablePolarity::Bipolar};
 		for (const bool d2_first : {true, false}) {
 			const CableRecords r = d2_first ? records_of({d2, d1}) : records_of({d1, d2});
-			RoutingBuild b;
-			compile_routing(r.records(), all_usable(r), b);
+			const RoutingBuild b = compile_routing(r.records(), all_usable(r));
 			expect(int32_t{b.num_usable}).to_equal(0);
 			expect(range_links_resolve(r, b)).to_equal(true);
 		}
@@ -255,8 +250,7 @@ describe patch_routing("the synth library's cable routing", ${
 		    {PatchSource::LfoLocal1, CableTarget::depth_of_depth(kCutoff, PatchSource::Envelope0, PatchSource::Envelope1),
 		     CablePolarity::Bipolar},
 		});
-		RoutingBuild b;
-		compile_routing(r.records(), all_usable(r), b);
+		const RoutingBuild b = compile_routing(r.records(), all_usable(r));
 		expect(int32_t{b.num_usable}).to_equal(2);
 		expect(int32_t{b.num_destinations[0]}).to_equal(2);
 		expect(range_links_resolve(r, b)).to_equal(true);
@@ -266,8 +260,7 @@ describe patch_routing("the synth library's cable routing", ${
 		int32_t failing = 0;
 		for (uint32_t seed = 1; seed <= 20000; ++seed) {
 			const auto [r, usable] = random_cable_set(seed);
-			RoutingBuild b;
-			compile_routing(r.records(), usable, b);
+			const RoutingBuild b = compile_routing(r.records(), usable);
 			failing += range_links_resolve(r, b) ? 0 : 1;
 		}
 		expect(failing).to_equal(0);

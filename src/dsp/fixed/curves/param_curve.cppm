@@ -25,7 +25,20 @@ export module deluge.dsp.fixed.curves:param_curve;
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.tables;
+import deluge.dsp.vector;
 import :exp_curve;
+
+namespace deluge::dsp::fixed::detail {
+
+/// @brief mul (smmul) of lanes whose @p a is never INT32_MIN: the doubling high multiply, then halved. NEON saturates
+/// only INT32_MIN times INT32_MIN; SIMDe's portable form, which the host and spec builds run, saturates whenever @p a
+/// is INT32_MIN.
+template <int A, int B>
+[[nodiscard, gnu::always_inline]] inline QVec<A + B - 32> mul_by_doubling(QVec<A> a, QVec<B> b) {
+	return as_floor<QVec<A + B - 32>>(mul_doubling_sat(a, b));
+}
+
+} // namespace deluge::dsp::fixed::detail
 
 export namespace deluge::dsp::fixed {
 
@@ -73,6 +86,30 @@ template <int F>
 	// A quarter of the neutral plus half the combination's raw value, at Q29: two shifted values, so no wrap
 	const Q<29> pre_limits = add_wrap(as_floor<Q<29>>(neutral), scale_shr_floor<1>(combination));
 	return as_wrap<Q<31>>(clamp_bits<29>(pre_limits));
+}
+
+// The four-lane forms of the square, linear and bipolar curves at Q31, for a pass computing four params at once: each
+// equals its scalar curve lane for lane for any neutral but INT32_MIN (a param's neutral never is).
+
+/// @brief Four lanes of @ref curve_square.
+[[nodiscard, gnu::always_inline]] inline QVec<31> curve_square(QVec<31> neutral, QVec<29> combination) {
+	const QVec<29> positive = add_wrap(combination, QVec<29>::splat(q<29>(1.0)));
+	// Raw: the square is an integer product of the two truncated factors, Q27, as the scalar curve's
+	const auto square = QVec<27>::from_raw(positive.raw().ShiftRight<16>() * positive.raw().ShiftRight<15>());
+	return as_wrap<QVec<31>>(clamp_bits<27>(detail::mul_by_doubling(neutral, square)));
+}
+
+/// @brief Four lanes of @ref curve_linear.
+[[nodiscard, gnu::always_inline]] inline QVec<31> curve_linear(QVec<31> neutral, QVec<29> combination) {
+	const QVec<29> positive = add_wrap(combination, QVec<29>::splat(q<29>(1.0)));
+	return as_wrap<QVec<31>>(clamp_bits<29>(detail::mul_by_doubling(neutral, positive)));
+}
+
+/// @brief Four lanes of @ref curve_bipolar.
+[[nodiscard, gnu::always_inline]] inline QVec<31> curve_bipolar(QVec<31> neutral, QVec<29> combination) {
+	// A quarter of the neutral plus half the combination, at Q29: two shifted values, so no wrap
+	const QVec<29> pre_limits = add_wrap(as_floor<QVec<29>>(neutral), scale_shr_floor<1>(combination));
+	return as_wrap<QVec<31>>(clamp_bits<29>(pre_limits));
 }
 
 /// @brief neutral · 2^(c / 2^26 + 2), saturating (exp_curve).

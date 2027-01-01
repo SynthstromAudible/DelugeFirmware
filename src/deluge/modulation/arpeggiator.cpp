@@ -17,12 +17,10 @@
 
 #include "modulation/arpeggiator.h"
 #include "definitions_cxx.hpp"
-#include "instruments/classic/audio/matrix/param_format.h"
 #include "model/model_log.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "modulation/arp_ratchet.h"
-#include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
 #include "modulation/sync.h"
 #include "playback/playback_handler.h"
@@ -47,6 +45,8 @@ import deluge.dsp.core;
 import deluge.dsp.fixed.curves;
 import deluge.serialization.version;
 import deluge.note_devices.arp.params;
+import deluge.instruments.classic.audio.matrix;
+import deluge.instruments.classic.params;
 
 using namespace deluge::log::literals;
 using deluge::model::model_log;
@@ -1678,7 +1678,7 @@ int32_t ArpeggiatorBase::doTickForward(ArpeggiatorSettings* settings, ArpReturnI
 
 deluge::dsp::Q<24> ArpeggiatorSettings::rate_from_knob(deluge::dsp::Q<31> knob) {
 	return deluge::dsp::fixed::curve_exponential(
-	    deluge::synth::matrix::param_neutral<deluge::modulation::params::GLOBAL_ARP_RATE>(),
+	    deluge::instruments::classic::audio::matrix::neutral<deluge::instruments::classic::params::kArpRate>(),
 	    deluge::dsp::fixed::preset_combination(knob));
 }
 

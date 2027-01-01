@@ -19,8 +19,6 @@
 
 #include "base/function_ref.h"
 #include "definitions_cxx.hpp"
-#include "instruments/classic/audio/matrix/program.h"
-#include "instruments/classic/audio/modulation/patch_routing.h"
 #include "instruments/classic/cable_records.h"
 #include "model/project_bridge/param_store_handle.h"
 #include "modulation/automation/auto_param.h"
@@ -34,6 +32,7 @@
 import std.compat;
 import deluge.midi.device;
 import deluge.instruments.classic.patch;
+import deluge.instruments.classic.audio.matrix;
 
 class Song;
 class ModelStackWithParamCollection;
@@ -228,22 +227,23 @@ public:
 	void grabVelocityToLevelFromMIDICable(deluge::midi::Device& cable);
 	PatchCable* getPatchCableFromVelocityToLevel();
 
-	const deluge::synth::RoutedDestination* getDestinationForParam(int32_t p);
+	const deluge::instruments::classic::audio::matrix::RoutedDestination* getDestinationForParam(int32_t p);
 	/// @brief The compiled routing, as the matrix compiler reads it; empty when there is none.
-	[[nodiscard]] deluge::synth::PatchRouting routing() const {
-		return compiled_ != nullptr ? compiled_->routing() : deluge::synth::PatchRouting{};
+	[[nodiscard]] deluge::instruments::classic::audio::matrix::PatchRouting routing() const {
+		return compiled_ != nullptr ? compiled_->routing()
+		                            : deluge::instruments::classic::audio::matrix::PatchRouting{};
 	}
 	/// @brief The routing setupPatching() last compiled, which the set's published snapshot shares.
 	/// @return It, or nullptr before setupPatching(), after it found no memory, or after a drop of a usable cable.
 	[[nodiscard]] const deluge::modulation::CompiledRouting* compiled() const { return compiled_; }
 
 	/// @brief The cables compiled for the matrix evaluator; null when there is no compiled routing.
-	[[nodiscard]] const deluge::synth::matrix::MatrixProgram* program() const {
+	[[nodiscard]] const deluge::instruments::classic::audio::matrix::Program* program() const {
 		return compiled_ != nullptr ? compiled_->program() : nullptr;
 	}
-	/// @brief The sources any cable of @p globality reads, one bit per source; 0 with no compiled routing.
-	[[nodiscard]] uint32_t sourcesPatchedToAnything(int32_t globality) const {
-		return compiled_ != nullptr ? compiled_->sources_patched(globality) : 0;
+	/// @brief The sources any cable of @p scope reads, one bit per source; 0 with no compiled routing.
+	[[nodiscard]] uint32_t sourcesPatchedToAnything(deluge::instruments::classic::audio::matrix::Scope scope) const {
+		return compiled_ != nullptr ? compiled_->sources_patched(scope) : 0;
 	}
 
 	deluge::modulation::params::Kind getParamKind() const override {

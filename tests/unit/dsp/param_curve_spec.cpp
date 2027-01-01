@@ -17,9 +17,10 @@
 
 // The param curves in the DSP library against verbatim copies of the app's functions they replace.
 
-#include "instruments/classic/audio/matrix/descriptors.h"
 #include "param_curve_reference.h"
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -27,10 +28,13 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.fixed.curves;
+import deluge.dsp.vector;
+import deluge.instruments.classic.audio.matrix;
 
 namespace curves = deluge::dsp::fixed;
 namespace ref = param_curve_reference;
 using deluge::dsp::Q;
+using deluge::dsp::QVec;
 
 namespace {
 /// Words a sweep can't miss: both ends, around zero and the half, and a deterministic spread between.
@@ -52,11 +56,39 @@ constexpr int32_t kMaxProductCombination = INT32_MAX - 536870912;
 
 std::vector<int32_t> neutrals() {
 	std::vector<int32_t> out{0, 1, INT32_MAX};
-	for (int32_t n : deluge::synth::matrix::kParamNeutral) {
-		out.push_back(n);
+	for (uint8_t p = 0; p < deluge::instruments::classic::audio::matrix::kNumPatched; ++p) {
+		out.push_back(deluge::instruments::classic::audio::matrix::rules_at(p).neutral.raw());
 	}
 	return out;
 }
+/// How many lanes of @p lanes differ from @p scalar, four combinations at a time over each neutral; a product curve
+/// only up to its largest combination.
+template <class Lanes, class Scalar>
+int32_t lanes_differing(Lanes lanes, Scalar scalar, bool product) {
+	int32_t bad = 0;
+	for (int32_t n : neutrals()) {
+		const auto neutral = Q<31>::from_raw(n);
+		alignas(16) std::array<Q<29>, 4> group{};
+		std::size_t filled = 0;
+		each_word([&](int32_t c) {
+			if (product && c > kMaxProductCombination) {
+				return;
+			}
+			group[filled++] = Q<29>::from_raw(c);
+			if (filled < group.size()) {
+				return;
+			}
+			filled = 0;
+			alignas(16) std::array<Q<31>, 4> out{};
+			lanes(QVec<31>::splat(neutral), QVec<29>::load(group.data())).store(out.data());
+			for (std::size_t l = 0; l < group.size(); ++l) {
+				bad += out[l].raw() != scalar(neutral, group[l]).raw() ? 1 : 0;
+			}
+		});
+	}
+	return bad;
+}
+
 } // namespace
 
 // clang-format off
@@ -102,6 +134,14 @@ describe param_curve_spec_body("the param curves", ${
 			bad += curves::release_rate(Q<29>::from_raw(step << 24)).raw() != ref::lookupReleaseRate(step << 24);
 		}
 		expect(bad).to_equal(0);
+	});
+	it("give the scalar curves' final values four lanes at a time", _ {
+		const auto square = [](auto n, auto c) { return curves::curve_square(n, c); };
+		const auto linear = [](auto n, auto c) { return curves::curve_linear(n, c); };
+		const auto bipolar = [](auto n, auto c) { return curves::curve_bipolar(n, c); };
+		expect(lanes_differing(square, square, true)).to_equal(0);
+		expect(lanes_differing(linear, linear, true)).to_equal(0);
+		expect(lanes_differing(bipolar, bipolar, false)).to_equal(0);
 	});
 	it("saturates the bipolar curve at ±2^30 in steps of 4", _ {
 		expect(curves::curve_bipolar(Q<31>::max(), Q<29>::max()).raw()).to_equal((1 << 30) - 4);

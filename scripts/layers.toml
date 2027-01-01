@@ -497,6 +497,7 @@ may_include = [
     "instruments/classic/state/",
     "instruments/classic/patch.cppm",
     "instruments/classic/patch/",
+    "instruments/classic/params.cppm",
     "board_config.h",
     "memory/memory_allocator_interface.h",
     "util/lookuptables/lookuptables.h",
@@ -806,7 +807,7 @@ reason = "the application reaches the hardware only through libdeluge"
 name = "classic-audio-boundary"
 files = ["src/instruments/classic/audio/**"]
 # Classic's render tier names the instrument's public modules; the rest of the instrument is not its words.
-pattern = '^(storage|model|processing|gui|playback|hid|io|bench|RZA1|bsp|drivers|memory|util|modulation|project)/|^instruments/(?!classic/((types|state|patch)(\.cppm$|/)|audio/))'
+pattern = '^(storage|model|processing|gui|playback|hid|io|bench|RZA1|bsp|drivers|memory|util|modulation|project)/|^instruments/(?!classic/((types|state|patch|params)(\.cppm$|/)|audio/))'
 allow = [
     "memory/memory_allocator_interface.h",
     "util/lookuptables/lookuptables.h",

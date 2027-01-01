@@ -58,7 +58,7 @@ struct BlockValues {
 
 	/// The sound's global patch-source values, copied into the voice's own before its patching. The sound's patching
 	/// runs first, so they are settled for the block.
-	std::array<int32_t, std::to_underlying(instruments::classic::patch::kFirstLocalSource)> global_source_values{};
+	std::array<dsp::Q<31>, std::to_underlying(instruments::classic::patch::kFirstLocalSource)> global_source_values{};
 
 	/// Note-offs release the voice. When false a note-off is only remembered, and taken once this is true again.
 	bool note_tails_allowed{};
