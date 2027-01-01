@@ -230,7 +230,7 @@ void AudioClip::abortRecording() {
 
 bool AudioClip::wantsToBeginLinearRecording(Song* song) {
 	return (Clip::wantsToBeginLinearRecording(song) && (!sampleHolder.audioFile || !shouldCloneForOverdubs())
-	        && ((AudioOutput*)output)->inputChannel > AudioInputChannel::NONE);
+	        && static_cast<AudioOutput*>(output)->playedInputChannel() > AudioInputChannel::NONE);
 }
 
 bool AudioClip::isAbandonedOverdub() {
@@ -245,8 +245,8 @@ Error AudioClip::beginLinearRecording(ModelStackWithTimelineCounter* modelStack,
 	bool shouldNormalize{false};
 	if (isEmpty()) {
 
-		inputChannel = ((AudioOutput*)output)->inputChannel;
-		outputRecordingFrom = ((AudioOutput*)output)->getOutputRecordingFrom();
+		inputChannel = static_cast<AudioOutput*>(output)->playedInputChannel();
+		outputRecordingFrom = static_cast<AudioOutput*>(output)->playedSource();
 		numChannels = (inputChannel >= AUDIO_INPUT_CHANNEL_FIRST_INTERNAL_OPTION
 		               || inputChannel == AudioInputChannel::STEREO || inputChannel == AudioInputChannel::USB)
 		                  ? 2

@@ -88,6 +88,18 @@ struct PendingSwap {
 };
 PendingSwap g_pendingSwap;
 
+/// [render] -> [interaction] A restart of playback on the section the launch tick armed with nothing to sync to, in a
+/// slot of its own: it runs after the queue's drain, never in it, because ending and setting up playback can run the
+/// requests again (a clip's retire, a song swap), and a drain is not re-entered. A newer one replaces it.
+struct PendingSectionRestart {
+	/// Written by the render before `pending` is set, read by the interaction tier after it is taken.
+	Song* song = nullptr;
+	uint8_t section = 0;
+	int32_t repeats = 0;
+	std::atomic<bool> pending{false};
+};
+PendingSectionRestart g_pendingSectionRestart;
+
 #if defined(DELUGE_HOST)
 /// Host only: fill the queue at the render's next swap, so the swap's marker overflows it.
 std::atomic<bool> g_floodNextSwap{false};
@@ -168,6 +180,14 @@ void applyPendingSwap() {
 	}
 }
 
+/// [interaction] Restart playback on the section the render asked for, if it asked: only in the song it was armed in.
+void applyPendingSectionRestart() {
+	if (g_pendingSectionRestart.pending.exchange(false, std::memory_order_acquire)
+	    && g_pendingSectionRestart.song == currentSong) {
+		session.restartPlaybackOnSection(g_pendingSectionRestart.section, g_pendingSectionRestart.repeats);
+	}
+}
+
 /// [interaction] Do what @p request asks for.
 void applyRequest(RenderRequest const& request) {
 	switch (request.kind) {
@@ -242,8 +262,21 @@ void songSwappedOut(Song* outgoing, Song* incoming, std::optional<SwapTempo> tem
 	request({.kind = RenderRequest::Kind::SONG_SWAPPED_OUT, .song = outgoing});
 }
 
-void launchRepeatCounted() {
-	request({.kind = RenderRequest::Kind::LAUNCH_REPEAT_COUNTED});
+void songSwappedOutRendered(Song* outgoing, Song* incoming, std::optional<SwapTempo> tempo) {
+	g_pendingSwap.incoming = incoming;
+	g_pendingSwap.tempo = tempo;
+	postRequest({.kind = RenderRequest::Kind::SONG_SWAPPED_OUT, .song = outgoing});
+}
+
+void launchRepeatCountedRendered() {
+	postRequest({.kind = RenderRequest::Kind::LAUNCH_REPEAT_COUNTED});
+}
+
+void sectionRestartWantedRendered(uint8_t section, int32_t repeats) {
+	g_pendingSectionRestart.song = currentSong;
+	g_pendingSectionRestart.section = section;
+	g_pendingSectionRestart.repeats = repeats;
+	g_pendingSectionRestart.pending.store(true, std::memory_order_release);
 }
 
 void postMidiTranspose(bool on, int32_t note) {
@@ -262,6 +295,8 @@ void applyRenderRequests() {
 	(void)g_requests.drain([](RenderRequest&& request) { applyRequest(request); }, g_requests.capacity());
 	// A swap whose marker the full queue dropped.
 	applyPendingSwap();
+	// After the drain and the swap: a restart's end of playback may run the requests again
+	applyPendingSectionRestart();
 	if (g_requestsOverflowed.exchange(false, std::memory_order_acq_rel)) {
 		deluge::project::edit_keep_alive().forget_all();
 		deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);

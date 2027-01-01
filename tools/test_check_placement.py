@@ -4,7 +4,10 @@ Gate placement-selftest:
     the placement gate reads llvm-objdump's functions with their direct branches and constants in order, follows
     lld's long-branch thunks to their targets, walks direct calls from its roots, cuts a boot function at a call or an
     instruction, reports SDRAM code reached, reads a vtable's entries with or without the Thumb
-    bit, strips Rust disambiguators before matching, fails a root that matches nothing, covers a known finding only for
+    bit, keeps each vtable's words and range by its symbol (two classes of one name keep their own), reports and
+    allows a vtable by its class's demangled name, roots the hot walk at every vtable entry for a
+    `[hot] dispatch` method, in SRAM or SDRAM, but not in a bench image, and fails a dispatch method no vtable names,
+    strips Rust disambiguators before matching, fails a root that matches nothing, covers a known finding only for
     its rule, reports a known entry that covers nothing as stale, sums each function's stack reservations against
     the frame limit and reports a function of the ARM libraries' namespaces whose linked symbol is Thumb
 """
@@ -98,10 +101,19 @@ class ReachTests(unittest.TestCase):
 
     def test_a_violation_names_the_sdram_function_reached(self):
         fns = cp.parse_functions(OBJDUMP)
-        found = cp.sdram_reached(
-            fns, cp.call_graph(fns), ["hot_root"], 0x0C000000, 0x10000000
-        )
+        parents = cp.reach(cp.call_graph(fns), ["hot_root"])
+        found = cp.sdram_reached(fns, parents, 0x0C000000, 0x10000000)
         self.assertEqual([v.function for v in found], ["ui_fn"])
+
+    def test_the_findings_come_from_the_walk_it_is_given(self):
+        fns = cp.parse_functions(OBJDUMP)
+        # A walk that reached only the thunk's target, from a root of its own
+        parents = {"hot_root": None, "ui_fn": "hot_root"}
+        found = cp.sdram_reached(fns, parents, 0x0C000000, 0x10000000, rule="pre_sdram")
+        self.assertEqual(
+            [(v.rule, v.function, v.chain) for v in found],
+            [("pre_sdram", "ui_fn", ["hot_root", "ui_fn"])],
+        )
 
 
 class PrefixTests(unittest.TestCase):
@@ -195,6 +207,104 @@ class VtableTests(unittest.TestCase):
         )
 
 
+ANON = "_ZTVN12_GLOBAL__N_13FooE"
+ANON_TOO = "_ZTVN12_GLOBAL__N_13FooE.llvm.7"
+
+
+def _blob(base: int, words: list[int]) -> tuple[int, bytes]:
+    return base, b"".join(w.to_bytes(4, "little") for w in words)
+
+
+VT_SYMS = {
+    ANON: (0x20300000, 8),
+    ANON_TOO: (0x20300010, 8),
+    "_ZTV5Empty": (0x20300020, 0),
+    "_ZTV5InDram": (0x0C400000, 8),
+    "not_a_vtable": (0x20300000, 8),
+}
+VT_BLOBS = [_blob(0x20300000, [0x20090001, 0x20090041, 0, 0, 0x20090101, 0x20090141])]
+VT_DEMANGLED = {
+    ANON: "vtable for (anonymous namespace)::Foo",
+    ANON_TOO: "vtable for (anonymous namespace)::Foo",
+    "_ZTV3Bar": "vtable for Bar",
+}
+VT_SDRAM_WORDS = {ANON: [0x0C200101], ANON_TOO: [0x0C200201], "_ZTV3Bar": [0x0C200301]}
+
+
+class VtableWordsTests(unittest.TestCase):
+    """The words of each SRAM vtable, by its symbol: two classes of one name (an anonymous namespace's in two
+    translation units) keep their own."""
+
+    def test_each_vtable_symbol_keeps_its_own_words(self):
+        words = cp.vtable_words(VT_BLOBS, VT_SYMS)
+        self.assertEqual(
+            words, {ANON: [0x20090001, 0x20090041], ANON_TOO: [0x20090101, 0x20090141]}
+        )
+
+    def test_a_vtable_of_size_zero_or_outside_sram_has_no_words(self):
+        words = cp.vtable_words(VT_BLOBS, VT_SYMS)
+        self.assertNotIn("_ZTV5Empty", words)
+        self.assertNotIn("_ZTV5InDram", words)
+
+
+RANGES_OBJDUMP = """
+20090000 <Foo::a()>:
+20090000:      \tbx\tlr
+
+20090040 <Foo::b()>:
+20090040:      \tbx\tlr
+
+20090100 <Foo::c()>:
+20090100:      \tbx\tlr
+"""
+
+
+class VtableRangesTests(unittest.TestCase):
+    def test_each_vtable_symbol_gives_its_range_with_its_own_entries(self):
+        fns = cp.parse_functions(RANGES_OBJDUMP)
+        syms = {ANON: (0x20300000, 8), ANON_TOO: (0x20300010, 8)}
+        # Thumb bit set on the first two; the last word names no function
+        words = {ANON: [0x20090001, 0x20090041], ANON_TOO: [0x20090101, 0x20097000]}
+        self.assertEqual(
+            sorted(cp.vtable_ranges(syms, words, fns)),
+            [
+                (0x20300000, 0x20300008, {"Foo::a()", "Foo::b()"}),
+                (0x20300010, 0x20300018, {"Foo::c()"}),
+            ],
+        )
+
+    def test_a_vtable_naming_no_function_or_of_size_zero_has_no_range(self):
+        fns = cp.parse_functions(RANGES_OBJDUMP)
+        syms = {ANON: (0x20300000, 8), ANON_TOO: (0x20300010, 0)}
+        words = {ANON: [0x20097000, 0], ANON_TOO: [0x20090001]}
+        self.assertEqual(cp.vtable_ranges(syms, words, fns), [])
+
+
+class VtableFindingTests(unittest.TestCase):
+    """The vtable rule reads symbols but reports and allows by the class's demangled name."""
+
+    def test_each_vtable_with_an_sdram_entry_is_a_finding_by_its_class(self):
+        found = cp.vtable_findings(
+            VT_SDRAM_WORDS, VT_DEMANGLED, 0x0C200000, 0x0C300000, [], [], {}
+        )
+        self.assertEqual(
+            [v.function for v in found],
+            ["(anonymous namespace)::Foo", "(anonymous namespace)::Foo", "Bar"],
+        )
+
+    def test_a_class_is_allowed_by_its_demangled_name(self):
+        found = cp.vtable_findings(
+            VT_SDRAM_WORDS,
+            VT_DEMANGLED,
+            0x0C200000,
+            0x0C300000,
+            [re.compile(r"^\(anonymous namespace\)::Foo$")],
+            [],
+            {},
+        )
+        self.assertEqual([v.function for v in found], ["Bar"])
+
+
 VT_OBJDUMP = """
 20090100 <render_tick>:
 20090100:      \tldr\tr0, [pc, #0x4]
@@ -218,7 +328,9 @@ class VirtualReachTests(unittest.TestCase):
         edges = cp.vtable_edges(fns, [(0x20300000, 0x20300010, {"Edit::apply"})])
         for name, extra in edges.items():
             graph[name] |= extra
-        found = cp.sdram_reached(fns, graph, ["render_tick"], 0x0C000000, 0x10000000)
+        found = cp.sdram_reached(
+            fns, cp.reach(graph, ["render_tick"]), 0x0C000000, 0x10000000
+        )
         self.assertEqual([v.function for v in found], ["record_pairs"])
         self.assertEqual(found[0].chain, ["render_tick", "Edit::apply", "record_pairs"])
 
@@ -226,6 +338,85 @@ class VirtualReachTests(unittest.TestCase):
         fns = cp.parse_functions(VT_OBJDUMP)
         self.assertEqual(
             cp.vtable_edges(fns, [(0x20400000, 0x20400010, {"Edit::apply"})]), {}
+        )
+
+
+DISPATCH_OBJDUMP = """
+20090000 <Session::doTickForward(long)>:
+20090000:      \tbl\t0x0c200200 <menu_redraw> @ imm = #0x0
+
+20090040 <Arrangement::doTickForward(long)>:
+20090040:      \tbx\tlr
+
+20090080 <Session::render()>:
+20090080:      \tbx\tlr
+
+Disassembly of section .sdram_init:
+
+0c200200 <menu_redraw>:
+0c200200:      \tbx\tlr
+
+0c200240 <Recorder::doTickForward(long)>:
+0c200240:      \tbx\tlr
+"""
+
+DISPATCH_SYMS = {
+    "_ZTV7Session": (0x20300000, 8),
+    "_ZTV11Arrangement": (0x20300010, 4),
+    "_ZTV8Recorder": (0x0C400000, 4),
+}
+DISPATCH_WORDS = {
+    "_ZTV7Session": [0x20090001, 0x20090081],
+    "_ZTV11Arrangement": [0x20090041],
+    "_ZTV8Recorder": [0x0C200241],
+}
+
+
+class DispatchRootTests(unittest.TestCase):
+    """The render calls some virtuals on objects built elsewhere: every vtable entry for one of them is a hot root."""
+
+    def roots(self, patterns):
+        fns = cp.parse_functions(DISPATCH_OBJDUMP)
+        ranges = cp.vtable_ranges(DISPATCH_SYMS, DISPATCH_WORDS, fns)
+        return cp.dispatch_roots(ranges, patterns, {n: n for n in fns})
+
+    def test_every_classs_entry_for_a_named_method_is_a_root(self):
+        self.assertEqual(
+            self.roots([r"::doTickForward\("]),
+            [
+                "Arrangement::doTickForward(long)",
+                "Recorder::doTickForward(long)",
+                "Session::doTickForward(long)",
+            ],
+        )
+
+    def test_a_method_no_vtable_names_is_an_error(self):
+        with self.assertRaises(cp.ConfigError):
+            self.roots([r"::doTickForward\(", r"::considerLaunchEvent\("])
+
+    def test_a_vtable_linked_in_sdram_has_its_words_read_for_the_roots(self):
+        blobs = [_blob(0x0C400000, [0x0C200241])]
+        self.assertEqual(
+            cp.vtable_words(blobs, DISPATCH_SYMS, lo=0), {"_ZTV8Recorder": [0x0C200241]}
+        )
+        self.assertEqual(cp.vtable_words(blobs, DISPATCH_SYMS), {})
+
+    def test_the_hot_walk_from_a_dispatch_root_reaches_what_it_calls(self):
+        fns = cp.parse_functions(DISPATCH_OBJDUMP)
+        roots = self.roots([r"^Session::doTickForward\("])
+        found = cp.sdram_reached(
+            fns, cp.reach(cp.call_graph(fns), roots), 0x0C000000, 0x10000000
+        )
+        self.assertEqual(
+            [(v.function, v.chain) for v in found],
+            [("menu_redraw", ["Session::doTickForward(long)", "menu_redraw"])],
+        )
+
+    def test_a_bench_image_takes_no_dispatch_roots(self):
+        config = {"hot": {"roots": [], "dispatch": [r"::doTickForward\("]}}
+        self.assertEqual(cp.dispatch_patterns(config, bench_image=True), [])
+        self.assertEqual(
+            cp.dispatch_patterns(config, bench_image=False), [r"::doTickForward\("]
         )
 
 
@@ -399,8 +590,8 @@ class IsaTests(unittest.TestCase):
             "deluge::synth::matrix::Evaluator<deluge::synth::matrix::MatrixFixed>::run()",
             "deluge::synth::SlotEngine::render(int)",
             "deluge::synth::Dx7Engine::render(int)",
-            "deluge::synth::SampleSource::render(int)",
-            "deluge::synth::InputSource::render_input(int)",
+            "deluge::instruments::classic::audio::sources::SampleSource::render(int)",
+            "deluge::instruments::classic::audio::sources::InputSource::render(int)",
             "deluge::synth::synced_period_ticks(int, int)",
             "Envelope::render()",
             "LFO::select_wave(int)",

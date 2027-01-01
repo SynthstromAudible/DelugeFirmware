@@ -667,6 +667,15 @@ void PlaybackHandler::setupPlayback(int32_t newPlaybackState, int32_t playFromPo
 }
 
 void PlaybackHandler::endPlayback() {
+	endPlaybackOn<false>();
+}
+
+void PlaybackHandler::endPlaybackRendered() {
+	endPlaybackOn<true>();
+}
+
+template <bool kRendered>
+void PlaybackHandler::endPlaybackOn() {
 	if (isInternalClockActive() && currentlySendingMIDIOutputClocks()) {
 		midiEngine.sendStop(this);
 	}
@@ -680,7 +689,13 @@ void PlaybackHandler::endPlayback() {
 	// Rohan: Must happen after currentSong->endInstancesOfActiveClips() is called (ok I can't
 	// remember why I wrote that, and now it needs to happen before so that
 	// Clip::beingRecordedFrom is still set when playback ends, so notes stop)
-	bool shouldDoInstantSongSwap = currentPlaybackMode->endPlayback();
+	bool shouldDoInstantSongSwap;
+	if constexpr (kRendered) {
+		shouldDoInstantSongSwap = currentPlaybackMode->endPlaybackRendered();
+	}
+	else {
+		shouldDoInstantSongSwap = currentPlaybackMode->endPlayback();
+	}
 
 	// Do this after calling currentPlaybackMode->endPlayback(), cos for arrangement that has to get the current
 	// tick, which needs to refer to which clock is active, which is stored in playbackState.
@@ -692,7 +707,13 @@ void PlaybackHandler::endPlayback() {
 
 	// Sometimes, ending playback will trigger an instant song swap
 	if (shouldDoInstantSongSwap) {
-		doSongSwap(); // Has to happen after setting playbackState = 0, above
+		// Has to happen after setting playbackState = 0, above
+		if constexpr (kRendered) {
+			doSongSwapRendered();
+		}
+		else {
+			doSongSwap();
+		}
 	}
 
 	// Or if not doing a song swap, some UI stuff to do
@@ -704,7 +725,12 @@ void PlaybackHandler::endPlayback() {
 			deluge::base::notify::raise(deluge::base::notify::Dirty::ViewLeds);
 		}
 		else if (wasRecordingArrangement) {
-			currentSong->endInstancesOfActiveClips(getActualArrangementRecordPos(), true);
+			if constexpr (kRendered) {
+				currentSong->endInstancesOfActiveClipsRendered(getActualArrangementRecordPos(), true);
+			}
+			else {
+				currentSong->endInstancesOfActiveClips(getActualArrangementRecordPos(), true);
+			}
 			recording = RecordingMode::OFF;
 			deluge::base::notify::raise(deluge::base::notify::Dirty::ViewLeds);
 		}
@@ -1083,8 +1109,8 @@ void PlaybackHandler::actionSwungTick() {
 			lastMIDIClockOutTickDone = -1;
 
 			// May not call audio routine during this, cos that'd try doing ticks before everything's set up
-			currentPlaybackMode->resetPlayPos(
-			    posToNextContinuePlaybackFrom); // Have to do this after calling AudioEngine::routine()
+			// Have to do this after calling AudioEngine::routine(); the render's form, as this tick is the render's
+			currentPlaybackMode->resetPlayPosRendered(posToNextContinuePlaybackFrom);
 
 			// Perhaps we'd like to send a MIDI "start" message, cos we didn't before
 			cvEngine.playbackBegun();
@@ -1524,6 +1550,15 @@ int32_t PlaybackHandler::getInternalTickTime(int64_t internalTickCount) {
 
 // Caller must remove OLED working animation.
 void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
+	doSongSwapOn<false>(preservePlayPosition);
+}
+
+void PlaybackHandler::doSongSwapRendered() {
+	doSongSwapOn<true>(false);
+}
+
+template <bool kRendered>
+void PlaybackHandler::doSongSwapOn(bool preservePlayPosition) {
 	// The tempo the swap keeps playing, if it keeps one: the clock plays it from the swap, and the swap's interaction
 	// side writes it into the incoming song's record. Nothing here writes a record: the swap may run on the render.
 	std::optional<deluge::playback::SwapTempo> kept;
@@ -1651,7 +1686,12 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 				currentPlaybackMode = &arrangement;
 				arrangement.setupPlayback();
 			}
-			arrangement.resetPlayPos(currentSong->persistentView.lastClipInstanceEnteredStartPos);
+			if constexpr (kRendered) {
+				arrangement.resetPlayPosRendered(currentSong->persistentView.lastClipInstanceEnteredStartPos);
+			}
+			else {
+				arrangement.resetPlayPos(currentSong->persistentView.lastClipInstanceEnteredStartPos);
+			}
 		}
 		resumeTicks(wasHeld);
 
@@ -1663,7 +1703,12 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 
 	// What the swap changes that only the interaction tier writes -- the knobs, MIDI follow's stored clips, the load's
 	// mode and animation: done at once on the interaction tier, asked for on the render (an armed launch).
-	deluge::playback::songSwappedOut(outgoing, currentSong, kept);
+	if constexpr (kRendered) {
+		deluge::playback::songSwappedOutRendered(outgoing, currentSong, kept);
+	}
+	else {
+		deluge::playback::songSwappedOut(outgoing, currentSong, kept);
+	}
 }
 
 void PlaybackHandler::analogClockRisingEdge(uint32_t time) {
@@ -2911,6 +2956,15 @@ bool PlaybackHandler::isCurrentlyRecording() {
 }
 
 void PlaybackHandler::switchToArrangement() {
+	switchToArrangementOn<false>();
+}
+
+void PlaybackHandler::switchToArrangementRendered() {
+	switchToArrangementOn<true>();
+}
+
+template <bool kRendered>
+void PlaybackHandler::switchToArrangementOn() {
 	// The session ends (its overdubs deleted, its sound stopped) between the mode's switch and the arrangement's
 	// moves, so no tick runs until the arrangement is positioned.
 	const bool wasHeld = holdTicks();
@@ -2920,12 +2974,22 @@ void PlaybackHandler::switchToArrangement() {
 		currentPlaybackMode = &arrangement;
 	}
 	stopOutputRecordingAtLoopEnd = false;
-	session.endPlayback();
+	if constexpr (kRendered) {
+		session.endPlaybackRendered();
+	}
+	else {
+		session.endPlayback();
+	}
 	{
 		deluge::playback::MoveSection section{"PlaybackHandler::switchToArrangement setup"};
 		arrangement.setupPlayback();
 	}
-	arrangement.resetPlayPos(arrangementPosToStartAtOnSwitch);
+	if constexpr (kRendered) {
+		arrangement.resetPlayPosRendered(arrangementPosToStartAtOnSwitch);
+	}
+	else {
+		arrangement.resetPlayPos(arrangementPosToStartAtOnSwitch);
+	}
 	resumeTicks(wasHeld);
 	deluge::outcome::follow_up(deluge::base::notify::FollowUp::ArrangerFollowReassess);
 	deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
@@ -3060,7 +3124,8 @@ doCreateNextOverdub:
 
 				// So long as it's got an input source...
 				if (clipToCreateOverdubFrom->type != ClipType::AUDIO
-				    || ((AudioOutput*)clipToCreateOverdubFrom->output)->inputChannel > AudioInputChannel::NONE) {
+				    || static_cast<AudioOutput*>(clipToCreateOverdubFrom->output)->playedInputChannel()
+				           > AudioInputChannel::NONE) {
 
 					// If that Clip wasn't armed to record linearly...
 					if (!clipToCreateOverdubFrom->armedForRecording) {

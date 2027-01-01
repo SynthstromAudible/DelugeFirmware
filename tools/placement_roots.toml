@@ -33,6 +33,18 @@ app_roots = [
   'TaskStorage<deluge_platform_device::audio::render::__render_task_task::.*>>::poll$',
   'TaskStorage<deluge_platform_device::storage::streaming_loader::__streaming_fill_task_task::.*>>::poll$',
 ]
+# Virtuals the render calls on an object built elsewhere, which no direct branch or loaded vtable leads the walk to:
+# every vtable entry naming one is a hot root (matched by name, so an unrelated class's method of that name only adds
+# roots). The playback modes' tick: PlaybackHandler::actionSwungTick calls them through currentPlaybackMode, from the
+# audio engine's tick. The render resets a mode's play position and stops it by their render forms,
+# resetPlayPosRendered() and endPlaybackRendered(): the interaction tier's resetPlayPos() and endPlayback() are no
+# roots. Skipped in a DSP bench image (check_placement.py --bench-image), which links no playback mode.
+dispatch = [
+  '::considerLaunchEvent\(',
+  '::doTickForward\(',
+  '::resetPlayPosRendered\(',
+  '::endPlaybackRendered\(',
+]
 
 [isa]
 # The functions only the ARM libraries (deluge_library_target ARM: the classic and modern render tiers) define: none
@@ -52,7 +64,7 @@ arm = [
   '^deluge::instruments::classic::audio::',
   '^deluge::instruments::modern::(audio|matrix)::',
   '^deluge::synth::Basic\w*<deluge::instruments::classic::audio::',
-  '^deluge::synth::(Voice|SlotEngine|Dx7Engine|SampleSource|InputSource)(::|<)',
+  '^deluge::synth::(Voice|SlotEngine|Dx7Engine)(::|<)',
   '^deluge::synth::matrix::',
   '^deluge::synth::synced_(phase_increment|period_ticks)$',
   '^(Envelope|LFO)::',

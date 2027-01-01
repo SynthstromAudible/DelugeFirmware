@@ -23,7 +23,6 @@
 #include "memory/general_memory_allocator.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
-#include "model/project_bridge/arp_bridge.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
@@ -57,9 +56,6 @@ std::expected<Drum*, Error> build_drum(::Song& song, ::Kit& kit, project::KitRow
 	}
 	drum->setId(std::to_underlying(id));
 	drum->kit = &kit;
-	if (record->arp) {
-		bridge::applyArpRecord(drum->arpSettings, *record->arp, record->identity->drum_type != DrumType::SOUND);
-	}
 	if (record->identity->drum_type == DrumType::SOUND && record->instrument) {
 		auto& sound = static_cast<Sound&>(*static_cast<SoundDrum*>(drum));
 		const auto* state = record->instrument->state.as<instruments::classic::DelugeSynth>();

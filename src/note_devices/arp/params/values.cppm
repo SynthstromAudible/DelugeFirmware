@@ -52,7 +52,10 @@ struct Values {
 		return v;
 	}
 
-	bool operator==(const Values&) const = default;
+	/// @brief Whether @p other holds the same words. Always inlined: the render compares an arp's settings when it
+	/// takes
+	///        a table's plays (Drum::playFrom()), and this namespace's code is placed in SDRAM (scripts/layers.toml).
+	[[gnu::always_inline]] constexpr bool operator==(const Values& other) const { return words == other.words; }
 };
 
 } // namespace deluge::note_devices::arp::params

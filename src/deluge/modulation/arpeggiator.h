@@ -131,7 +131,14 @@ struct ArpGeneratedState {
 /// @brief An arp in place: its settings, what it generated, and the restart its next render takes.
 class ArpeggiatorSettings : public ArpSettings, public ArpGeneratedState {
 public:
+	/// @brief An arp's defaults, with a note pattern drawn from the random generator.
 	ArpeggiatorSettings();
+
+	/// The tag of the constructor that draws no note pattern.
+	struct UndrawnPattern {};
+	/// @brief An arp's defaults with an empty note pattern: the random generator is not drawn from, so building one to
+	///        compare or copy settings from leaves what every later arp draws unchanged.
+	explicit ArpeggiatorSettings(UndrawnPattern);
 
 	/// @brief Take @p other's settings; what this arp generated stays.
 	void cloneFrom(ArpeggiatorSettings const* other);

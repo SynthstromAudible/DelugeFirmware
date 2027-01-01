@@ -90,6 +90,7 @@
 #include "model/song/track_state.h"
 #include "model/timeline_counter.h"
 #include "model/topology/render_instances.h"
+#include "model/topology/track_plays.h"
 #include "model/voice/voice_sample.h"
 #include "modulation/action/action_type.h"
 #include "modulation/automation/lane_ops.h"
@@ -264,6 +265,7 @@ namespace {
 /// @brief The engine takes what a write left in drum @p id's record: the drum store's written callback, with the
 /// song as @p context.
 void drumRecordWritten(const uint32_t& id, void* context) {
+	deluge::model::note_plays_written(); // what the render plays from the row: the next pass builds the table
 	auto& song = *static_cast<Song*>(context);
 	for (Output* const first : {song.live.media.first_output.head(), song.live.parked.parked().head()}) {
 		for (Output* output = first; output != nullptr; output = output->next) {
@@ -280,12 +282,19 @@ void drumRecordWritten(const uint32_t& id, void* context) {
 	}
 }
 
+/// @brief A write left in an output's record: the output store's written callback. What the render plays from the
+///        output, and from any output its monitoring names, may have changed: the next pass builds the table.
+void outputRecordWritten(const uint32_t& /*id*/, void* /*context*/) {
+	deluge::model::note_plays_written();
+}
+
 } // namespace
 
 Song::Song() {
 	const deluge::project::DefaultWriteScope record_scope{
 	    deluge::project::LaneWrite::Fresh}; // a new song: its records are built here, nothing holds them
 	project.drum_structure.by_id.on_written(&drumRecordWritten, this);
+	project.output_structure.by_id.on_written(&outputRecordWritten, this);
 	live.followers.follow_on(*this, live.feed);
 	live.drum_hibernation.follow_retains(*this);
 	live.parked.follow_retains(*this);
@@ -458,7 +467,8 @@ Song::~Song() {
 #include "project/baselines.h"
 #include "project/capture_stores.h"
 #include "project/param_layers.h"
-#include "util/played_automation.h"
+#include "project/param_notices.h"
+#include "util/sound_menu_open.h"
 #include "util/structural_edit_probe.h"
 
 import deluge.music.key_change;
@@ -1505,6 +1515,9 @@ void Song::adoptDrum(Drum* drum, bool arrive) {
 	    deluge::project::LaneWrite::Load}; // a drum joining the song: its records take what it holds
 	if (drum->doc() != nullptr) {
 		drum->projectRecord(); // its record may have been written while no kit of the song's lists held it
+		if (this == currentSong) {
+			drum->seedPlayed(); // and the render may reach it before a table names it
+		}
 		return;
 	}
 	deluge::players::AddressIndex::instance().mark_stale(); // a drum with its id now: an address may name it
@@ -1558,6 +1571,11 @@ void Song::adoptDrum(Drum* drum, bool arrive) {
 		drum->writeDoc()->controls.write() = std::move(controls); // its knobs are its record's from now on
 	}
 	drum->projectRecord();
+	// The render may reach a drum of the current song before a table names it; another song's (a load's) plays the
+	// table its incoming publish applies
+	if (this == currentSong) {
+		drum->seedPlayed();
+	}
 	if (arrive) {
 		drum_arrived(*drum);
 	}
@@ -1579,6 +1597,9 @@ bool Song::bind_drum_record(Drum& drum) {
 		    .bindSlot(project, deluge::project::SlotAddress{deluge::project::SlotAddress::Kind::DRUM, *drum.id()});
 	}
 	drum.projectRecord();
+	if (this == currentSong) {
+		drum.seedPlayed(); // a rebuilt drum the render may reach before a table names it
+	}
 	return true;
 }
 
@@ -1635,6 +1656,18 @@ void Song::claimOutputId(Output& output) {
 void Song::adoptOutput(Output* output) {
 	const deluge::project::DefaultWriteScope record_scope{
 	    deluge::project::LaneWrite::Load}; // an output joining the song: its records take what it holds
+	// Every way an output joins the current song (a new track, a replaced instrument, an undone deletion): the render
+	// may reach it before a table names it, so it plays its records from the end of its adoption. Another song's (a
+	// load's) plays the table its incoming publish applies
+	struct SeedAtEnd {
+		Song& song;
+		Output& output;
+		~SeedAtEnd() {
+			if (&song == currentSong && output.doc() != nullptr) {
+				output.seedPlayed(song);
+			}
+		}
+	} seed{*this, *output};
 	if (output->doc() != nullptr) {
 		return;
 	}
@@ -1659,6 +1692,7 @@ void Song::adoptOutput(Output* output) {
 			d->track_link = true;
 		}
 	}
+	output->recordUnboundSettings(); // its record made above: it takes what the output held without one
 	// All 15 Output-hierarchy identity fields are DOM-owned, seeded here so the record is correct at save for a
 	// freshly-loaded, never-edited output.
 	output->seedDocOutputIdentity();
@@ -2466,7 +2500,7 @@ loadOutput:
 		thisOutput->loaded_instances.clear();
 		if (thisOutput->type == OutputType::AUDIO) {
 			auto ao = (AudioOutput*)thisOutput;
-			if (ao->inputChannel == AudioInputChannel::SPECIFIC_OUTPUT) {
+			if (ao->playedInputChannel() == AudioInputChannel::SPECIFIC_OUTPUT) {
 				// getOutputFromIndex() falls back to the first output, so don't let a missing or bad index land there
 				int32_t index = ao->outputRecordingFromIndex;
 				ao->setOutputRecordingFrom((index >= 0 && index < getNumOutputs()) ? getOutputFromIndex(index)
@@ -3712,7 +3746,7 @@ void Song::addOutput(Output* output, bool atStart) {
 
 	// An output added to a running song joins the model now: its record and, for a synth, its sound's slot.
 	if (!readingFromFile_) {
-		adoptOutput(output);
+		adoptOutput(output); // which seeds what the render plays from it
 	}
 }
 
@@ -4903,6 +4937,14 @@ Error Song::placeFirstInstancesOfActiveClips(int32_t pos) {
 // resumeClipsClonedForArrangementRecording() is about to be called, and needs them attached, and will detach them
 // itself
 void Song::endInstancesOfActiveClips(int32_t pos, bool detachClipsToo) {
+	endInstancesOfActiveClipsRendered(pos, detachClipsToo);
+	// Into the store now, where the interaction tier reads it next, and the take's undo recorded
+	if (!deluge::memory::onRenderTier()) {
+		deluge::channel::finish_take(*this);
+	}
+}
+
+void Song::endInstancesOfActiveClipsRendered(int32_t pos, bool detachClipsToo) {
 
 	// For each Clip in session
 	for (int32_t c = 0; c < std::ssize(live.clips.session_clips); c++) {
@@ -4919,10 +4961,6 @@ void Song::endInstancesOfActiveClips(int32_t pos, bool detachClipsToo) {
 			// The take's instance ends here; one that would end where it began goes
 			deluge::channel::end_take_instance(*clip->output, *clipNow, pos);
 		}
-	}
-	// Into the store now, where the interaction tier reads it next, and the take's undo recorded
-	if (!deluge::memory::onRenderTier()) {
-		deluge::channel::finish_take(*this);
 	}
 }
 
@@ -5069,7 +5107,11 @@ void Song::setParamsInAutomationMode(bool newState) {
 		}
 	}
 
-	deluge::gui::ui::notify_param_automation(deluge::project::OwnerKey{deluge::project::OwnerId::song()}, true);
+	// The knobs and the sound menu showing the song's params take the change: posted, as the render may run this
+	if (deluge::project::post_param_automation(deluge::project::OwnerKey{deluge::project::OwnerId::song()},
+	                                           deluge::gui::ui::soundMenuOwner(), true)) {
+		deluge::base::notify::raise(deluge::base::notify::Dirty::PlayedAutomation);
+	}
 }
 
 // returns true if the whole instrument should be replaced, and not just the instrument for the given clip
@@ -5480,7 +5522,7 @@ AudioOutput* Song::createNewAudioOutput(Output* replaceOutput, bool list) {
 		defaultAudioOutputInputChannel = AudioInputChannel::LEFT;
 		for (Output* output = live.media.first_output; output; output = output->next) {
 			if (output->type == OutputType::AUDIO) {
-				defaultAudioOutputInputChannel = ((AudioOutput*)output)->inputChannel;
+				defaultAudioOutputInputChannel = ((AudioOutput*)output)->playedInputChannel();
 				break;
 			}
 		}
@@ -5862,9 +5904,34 @@ void Song::removeSessionClipLowLevel(Clip* clip, int32_t clipIndex) {
 	deluge::model::clip_writes::adopt(*this, *clip);
 }
 
+bool Song::deletePendingOverdubsRendered() {
+	return deletePendingOverdubsOn<true>(nullptr, nullptr);
+}
+
 // originalClipIndex is optional
 bool Song::deletePendingOverdubs(Output* onlyWithOutput, int32_t* originalClipIndex,
                                  bool createConsequencesForOtherLinearlyRecordingClips) {
+	return deletePendingOverdubsOn<false>(onlyWithOutput, originalClipIndex);
+}
+
+namespace {
+/// @brief Whether a tier-split body (`template <bool kRendered>`) takes its render arm: always in the render's form;
+///        in the other form, when called on the render tier. Its interaction arm follows as
+///        `else if constexpr (!kRendered)`, so the render's form compiles none of it (the placement walk sees no
+///        call there).
+template <bool kRendered>
+[[nodiscard]] bool takesRenderArm() {
+	if constexpr (kRendered) {
+		return true;
+	}
+	else {
+		return deluge::memory::onRenderTier();
+	}
+}
+} // namespace
+
+template <bool kRendered>
+bool Song::deletePendingOverdubsOn(Output* onlyWithOutput, int32_t* originalClipIndex) {
 
 	// You'd kind of think that we'd want to just not bother with this if playback isn't active, but we're not
 	// allowed to apply that logic, cos this will get called as playback ends, but after playbackState is set to 0
@@ -5884,12 +5951,12 @@ bool Song::deletePendingOverdubs(Output* onlyWithOutput, int32_t* originalClipIn
 			if (deluge::channel::dropped(*clip)) {
 				continue; // already on its way out
 			}
-			if (deluge::memory::onRenderTier()) {
+			if (takesRenderArm<kRendered>()) {
 				// The render may neither write the lists nor free a clip: the next commit removes it
 				clip->setArmState(ArmState::OFF);
 				(void)deluge::channel::note_dropped_clip(*clip); // with no room it stays, disarmed, for a later discard
 			}
-			else {
+			else if constexpr (!kRendered) {
 				removeSessionClip(clip, c, true);
 				if (originalClipIndex && *originalClipIndex > c) {
 					(*originalClipIndex)--;
@@ -5910,13 +5977,15 @@ bool Song::deletePendingOverdubs(Output* onlyWithOutput, int32_t* originalClipIn
 		    || deluge::channel::dropped(*clip)) {
 			continue;
 		}
-		if (deluge::memory::onRenderTier()) {
+		if (takesRenderArm<kRendered>()) {
 			clip->setArmState(ArmState::OFF);
 			(void)deluge::channel::note_dropped_clip(*clip);
 		}
-		else if (deluge::channel::drop_made_clip(*clip)) {
-			persistentView.songViewYScroll--; // the step its making took, as a listed one's removal takes it back
-			deleteClipObject(clip, false, InstrumentRemoval::DELETE_OR_HIBERNATE_IF_UNUSED);
+		else if constexpr (!kRendered) {
+			if (deluge::channel::drop_made_clip(*clip)) {
+				persistentView.songViewYScroll--; // the step its making took, as a listed one's removal takes it back
+				deleteClipObject(clip, false, InstrumentRemoval::DELETE_OR_HIBERNATE_IF_UNUSED);
+			}
 		}
 		anyDeleted = true;
 	}
@@ -6065,6 +6134,15 @@ void Song::restageOverdubSpares() {
 }
 
 Clip* Song::createPendingNextOverdubBelowClip(Clip* clip, int32_t clipIndex, OverDubType newOverdubNature) {
+	return createPendingNextOverdubOn<false>(clip, clipIndex, newOverdubNature);
+}
+
+Clip* Song::createPendingNextOverdubBelowClipRendered(Clip* clip, int32_t clipIndex, OverDubType newOverdubNature) {
+	return createPendingNextOverdubOn<true>(clip, clipIndex, newOverdubNature);
+}
+
+template <bool kRendered>
+Clip* Song::createPendingNextOverdubOn(Clip* clip, int32_t clipIndex, OverDubType newOverdubNature) {
 	Clip* newClip = clip; // we're returning the clip to be scheduled, default to this one
 	// No automatic overdubs are allowed during soloing, cos that's just too complicated
 	if (anyClipsSoloing) {
@@ -6076,7 +6154,7 @@ Clip* Song::createPendingNextOverdubBelowClip(Clip* clip, int32_t clipIndex, Ove
 			deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 			return nullptr;
 		}
-		if (deluge::memory::onRenderTier()) {
+		if (takesRenderArm<kRendered>()) {
 			// The render makes no clip: it takes the one the interaction tier staged for this clip's recording
 			newClip = newOverdubNature == OverDubType::ContinuousLayering
 			              ? clip->overdubSpare.exchange(nullptr, std::memory_order_acq_rel)
@@ -6086,7 +6164,7 @@ Clip* Song::createPendingNextOverdubBelowClip(Clip* clip, int32_t clipIndex, Ove
 				return nullptr;
 			}
 		}
-		else {
+		else if constexpr (!kRendered) {
 			alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 			ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
 
@@ -6100,19 +6178,23 @@ Clip* Song::createPendingNextOverdubBelowClip(Clip* clip, int32_t clipIndex, Ove
 			// Below its source, by id: the render notes it for the next commit; a gesture hands it in at once
 			if (!deluge::channel::note_made_clip(*newClip, deluge::model::ClipList::SESSION, clipIndex,
 			                                     deluge::channel::MadeKind::OVERDUB)) {
-				if (deluge::memory::onRenderTier()) {
+				if (takesRenderArm<kRendered>()) {
 					clip->overdubSpare.store(newClip, std::memory_order_release); // the render frees no clip
 					deluge::modulation::noteOverdubSpareMissed();
 					return nullptr;
 				}
-				// In no list, so nothing reaches it: freed as the clone's own failures free it
-				newClip->~Clip();
-				delugeDealloc(newClip);
-				deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
-				return nullptr;
+				else if constexpr (!kRendered) {
+					// In no list, so nothing reaches it: freed as the clone's own failures free it
+					newClip->~Clip();
+					delugeDealloc(newClip);
+					deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
+					return nullptr;
+				}
 			}
-			if (!deluge::memory::onRenderTier()) {
-				deluge::channel::hand_in_made_clips(*this, newClip);
+			if constexpr (!kRendered) {
+				if (!deluge::memory::onRenderTier()) {
+					deluge::channel::hand_in_made_clips(*this, newClip);
+				}
 			}
 			if (clipIndex != persistentView.songViewYScroll) {
 				persistentView.songViewYScroll++;
