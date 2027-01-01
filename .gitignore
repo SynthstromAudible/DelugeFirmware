@@ -8,6 +8,8 @@
 /build*
 /e2-build*
 /dbt-build*
+# From-scratch Rust Deluge instrument (self-contained app; keep out of this repo)
+/deluge-rust/
 *.launch
 /toolchain/*
 compile_commands.json

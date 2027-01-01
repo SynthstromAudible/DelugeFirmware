@@ -35,7 +35,10 @@ public:
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		Sound* sound = static_cast<Sound*>(modControllable);
-		return synth_mode::hasModulators(sound->synthMode);
+		// KEOS's engine ignores the modulators (renderKeos drops the voice's modulator state), so the pages are
+		// hidden in this mode even though the trait still reports modulators. Menu-scoped: params, rendering and
+		// save/load are untouched
+		return synth_mode::hasModulators(sound->synthMode) && sound->synthMode != SynthMode::KEOS;
 	}
 
 private:

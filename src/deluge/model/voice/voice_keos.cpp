@@ -88,6 +88,9 @@ keos::KeosParams keosParamsFromFinalValues(const std::array<int32_t, params::LOC
 
 	p.width = to127(pfv[params::LOCAL_KEOS_WIDTH]); // 0 = mono (today's tight sound); up = the side pair
 
+	p.supersaw = to127(pfv[params::LOCAL_KEOS_SUPERSAW]); // 0 = off (today's exact sound); up = the six side saws
+	p.spread = to127(pfv[params::LOCAL_KEOS_SPREAD]);     // the side saws' detune scale (tight -> wide)
+
 	// Neutral gates: the Deluge's envelope 0 × LOCAL_VOLUME is the amplitude
 	p.aenv_a = 0;
 	p.aenv_d = 0;

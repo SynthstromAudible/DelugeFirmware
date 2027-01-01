@@ -152,24 +152,26 @@ sample::Interpolation sample0InterpolationMenu{STRING_FOR_INTERPOLATION, STRING_
 sample::Start sample0StartMenu{STRING_FOR_START_POINT, 0};
 sample::End sample0EndMenu{STRING_FOR_END_POINT, 0};
 patched_param::IntegerKeos keosShapeAMenu{STRING_FOR_PARAM_LOCAL_KEOS_SHAPE_A, params::LOCAL_KEOS_SHAPE_A};
+patched_param::IntegerKeos keosOctaveMenu{STRING_FOR_PARAM_LOCAL_KEOS_OCTAVE, params::LOCAL_KEOS_OCTAVE};
 patched_param::IntegerKeos keosLevelAMenu{STRING_FOR_PARAM_LOCAL_KEOS_LEVEL_A, params::LOCAL_KEOS_LEVEL_A};
 patched_param::IntegerKeos keosFoldAMenu{STRING_FOR_PARAM_LOCAL_KEOS_FOLD_A, params::LOCAL_KEOS_FOLD_A};
 patched_param::IntegerKeos keosDriveAMenu{STRING_FOR_PARAM_LOCAL_KEOS_DRIVE_A, params::LOCAL_KEOS_DRIVE_A};
 patched_param::IntegerKeos keosSubLevelMenu{STRING_FOR_PARAM_LOCAL_KEOS_SUB_LEVEL, params::LOCAL_KEOS_SUB_LEVEL};
 patched_param::IntegerKeos keosSubOctaveMenu{STRING_FOR_PARAM_LOCAL_KEOS_SUB_OCTAVE, params::LOCAL_KEOS_SUB_OCTAVE};
-patched_param::IntegerKeos keosOctaveMenu{STRING_FOR_PARAM_LOCAL_KEOS_OCTAVE, params::LOCAL_KEOS_OCTAVE};
+patched_param::IntegerKeos keosSubShapeMenu{STRING_FOR_PARAM_LOCAL_KEOS_SUB_SHAPE, params::LOCAL_KEOS_SUB_SHAPE};
 patched_param::IntegerKeos keosAirAmountMenu{STRING_FOR_PARAM_LOCAL_KEOS_AIR_AMOUNT, params::LOCAL_KEOS_AIR_AMOUNT};
 patched_param::IntegerKeos keosAirToneMenu{STRING_FOR_PARAM_LOCAL_KEOS_AIR_TONE, params::LOCAL_KEOS_AIR_TONE};
 patched_param::IntegerKeos keosFilterTypeMenu{STRING_FOR_PARAM_LOCAL_KEOS_FILTER_TYPE, params::LOCAL_KEOS_FILTER_TYPE};
 patched_param::IntegerKeos keosCutoffMenu{STRING_FOR_PARAM_LOCAL_KEOS_CUTOFF, params::LOCAL_KEOS_CUTOFF};
 patched_param::IntegerKeos keosResonanceMenu{STRING_FOR_PARAM_LOCAL_KEOS_RESONANCE, params::LOCAL_KEOS_RESONANCE};
 patched_param::IntegerKeos keosWidthMenu{STRING_FOR_PARAM_LOCAL_KEOS_WIDTH, params::LOCAL_KEOS_WIDTH};
-patched_param::IntegerKeos keosSubShapeMenu{STRING_FOR_PARAM_LOCAL_KEOS_SUB_SHAPE, params::LOCAL_KEOS_SUB_SHAPE};
 patched_param::IntegerKeos keosKeyFollowMenu{STRING_FOR_PARAM_LOCAL_KEOS_KEY_FOLLOW, params::LOCAL_KEOS_KEY_FOLLOW};
 patched_param::IntegerKeos keosLimiterMenu{STRING_FOR_PARAM_GLOBAL_KEOS_LIMITER, params::GLOBAL_KEOS_LIMITER};
 patched_param::IntegerKeos keosChorusMenu{STRING_FOR_PARAM_GLOBAL_KEOS_CHORUS, params::GLOBAL_KEOS_CHORUS};
 patched_param::IntegerKeos keosDelayMenu{STRING_FOR_PARAM_GLOBAL_KEOS_DELAY, params::GLOBAL_KEOS_DELAY};
-std::array<MenuItem*, 34> child11 = {
+patched_param::IntegerKeos keosSupersawMenu{STRING_FOR_PARAM_LOCAL_KEOS_SUPERSAW, params::LOCAL_KEOS_SUPERSAW};
+patched_param::IntegerKeos keosSpreadMenu{STRING_FOR_PARAM_LOCAL_KEOS_SPREAD, params::LOCAL_KEOS_SPREAD};
+std::array<MenuItem*, 36> child11 = {
     &osc0TypeMenu,
     &deluge::gui::menu_item::file0SelectorMenu,
     &sample0RoundRobinMenu,
@@ -187,23 +189,25 @@ std::array<MenuItem*, 34> child11 = {
     &sample0StartMenu,
     &sample0EndMenu,
     &keosShapeAMenu,
+    &keosOctaveMenu,
     &keosLevelAMenu,
     &keosFoldAMenu,
     &keosDriveAMenu,
     &keosSubLevelMenu,
     &keosSubOctaveMenu,
-    &keosOctaveMenu,
+    &keosSubShapeMenu,
     &keosAirAmountMenu,
     &keosAirToneMenu,
     &keosFilterTypeMenu,
     &keosCutoffMenu,
     &keosResonanceMenu,
     &keosWidthMenu,
-    &keosSubShapeMenu,
     &keosKeyFollowMenu,
     &keosLimiterMenu,
     &keosChorusMenu,
     &keosDelayMenu,
+    &keosSupersawMenu,
+    &keosSpreadMenu,
 };
 submenu::ActualSource source0Menu{STRING_FOR_OSCILLATOR_1, child11, 0};
 osc::Type osc1TypeMenu{STRING_FOR_TYPE, STRING_FOR_OSC_TYPE_MENU_TITLE, 1};

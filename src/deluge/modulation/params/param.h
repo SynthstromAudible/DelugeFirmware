@@ -144,6 +144,8 @@ enum Local : ParamType {
 	LOCAL_KEOS_KEY_FOLLOW,  ///< How much the played note opens the cutoff, 0..127 (max: +36 semitones at the top)
 	LOCAL_KEOS_OCTAVE,      ///< The main osc's octave shift: -2..+2, five regions of the knob (centre = 0)
 	LOCAL_KEOS_WIDTH,       ///< Stereo width: a wide +-8-cent pair of osc 1 rides over the filtered core (0 = mono)
+	LOCAL_KEOS_SUPERSAW,    ///< The supersaw: six detuned copies of osc 1's shape ride over the core (0 = off)
+	LOCAL_KEOS_SPREAD,      ///< The supersaw's spread: scales the side saws' detune (tight -> wide); never mutes them
 
 	/// Special value used to chain in to the Global params.
 	LOCAL_LAST,

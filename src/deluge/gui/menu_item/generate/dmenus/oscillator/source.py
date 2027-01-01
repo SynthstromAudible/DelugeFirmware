@@ -172,6 +172,14 @@ for i in range(2):
             ),
             Menu(
                 "patched_param::IntegerKeos",
+                "keosOctaveMenu",
+                ["{name}", "params::LOCAL_KEOS_OCTAVE"],
+                None,
+                name="STRING_FOR_PARAM_LOCAL_KEOS_OCTAVE",
+                available_when="Synth mode is KEOS",
+            ),
+            Menu(
+                "patched_param::IntegerKeos",
                 "keosLevelAMenu",
                 ["{name}", "params::LOCAL_KEOS_LEVEL_A"],
                 None,
@@ -212,10 +220,10 @@ for i in range(2):
             ),
             Menu(
                 "patched_param::IntegerKeos",
-                "keosOctaveMenu",
-                ["{name}", "params::LOCAL_KEOS_OCTAVE"],
+                "keosSubShapeMenu",
+                ["{name}", "params::LOCAL_KEOS_SUB_SHAPE"],
                 None,
-                name="STRING_FOR_PARAM_LOCAL_KEOS_OCTAVE",
+                name="STRING_FOR_PARAM_LOCAL_KEOS_SUB_SHAPE",
                 available_when="Synth mode is KEOS",
             ),
             Menu(
@@ -268,14 +276,6 @@ for i in range(2):
             ),
             Menu(
                 "patched_param::IntegerKeos",
-                "keosSubShapeMenu",
-                ["{name}", "params::LOCAL_KEOS_SUB_SHAPE"],
-                None,
-                name="STRING_FOR_PARAM_LOCAL_KEOS_SUB_SHAPE",
-                available_when="Synth mode is KEOS",
-            ),
-            Menu(
-                "patched_param::IntegerKeos",
                 "keosKeyFollowMenu",
                 ["{name}", "params::LOCAL_KEOS_KEY_FOLLOW"],
                 None,
@@ -311,6 +311,26 @@ for i in range(2):
                 ["{name}", "params::GLOBAL_KEOS_DELAY"],
                 None,
                 name="STRING_FOR_PARAM_GLOBAL_KEOS_DELAY",
+                available_when="Synth mode is KEOS",
+            ),
+            # The supersaw: six detuned copies of osc 1's shape ride over the core before the character stage and
+            # the sub, so they blend with both oscillators through the same chain. 0 = off (today's exact sound)
+            Menu(
+                "patched_param::IntegerKeos",
+                "keosSupersawMenu",
+                ["{name}", "params::LOCAL_KEOS_SUPERSAW"],
+                None,
+                name="STRING_FOR_PARAM_LOCAL_KEOS_SUPERSAW",
+                available_when="Synth mode is KEOS",
+            ),
+            # The supersaw's spread: scales the side saws' detune (tight -> wide) and pans them across the stereo
+            # field — the width knob. Only matters once the supersaw is up
+            Menu(
+                "patched_param::IntegerKeos",
+                "keosSpreadMenu",
+                ["{name}", "params::LOCAL_KEOS_SPREAD"],
+                None,
+                name="STRING_FOR_PARAM_LOCAL_KEOS_SPREAD",
                 available_when="Synth mode is KEOS",
             ),
         ]

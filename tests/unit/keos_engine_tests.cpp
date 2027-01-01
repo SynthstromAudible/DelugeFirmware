@@ -40,6 +40,8 @@ keos::KeosParams neutral() {
 	p.fenv_s = 127;
 	p.fenv_r = 60;
 	p.volume = 100;
+	p.supersaw = 0; // off: the neutral patch is bit-identical to the pre-supersaw engine
+	p.spread = 64;
 	return p;
 }
 
@@ -328,6 +330,47 @@ TEST(KeosEngine, theWidthKnobSpreadsTheImage) {
 	std::vector<float> l2, r2, l2b, r2b;
 	renderNote(on, 96, 100, 16, &l2, &r2);
 	renderNote(on, 96, 100, 16, &l2b, &r2b);
+	CHECK(l2 == l2b);
+	CHECK(r2 == r2b);
+}
+
+TEST(KeosEngine, theSupersawThickensTheSound) {
+	keos::init(kRate);
+	// The supersaw: six detuned copies of o1's shape ride over the core before the character stage and the sub,
+	// blending with both oscillators through the same chain. At supersaw 0 the render is bit-identical to the
+	// pre-supersaw engine (the module is skipped entirely); above 0 the six side saws thicken the sound and the
+	// output stays bounded. The center IS o1, so the shape knob still applies to the whole stack.
+	keos::KeosParams off = neutral();
+	keos::KeosParams on = neutral();
+	// A saw-ish shape (the device's default region), not the neutral sine: the supersaw is a saw ensemble, and
+	// its harmonics are what keep the stack consistent — six detuned PURE sines beat coherently and can cancel
+	// per-note (measured 0.88x..1.99x across notes), while a saw stays thick (measured ~1.2x..1.6x).
+	off.o1_shape = 256;
+	on.o1_shape = 256;
+	on.supersaw = 127;
+	std::vector<float> lOff, rOff, lOn, rOn;
+	renderNote(off, 60, 100, 16, &lOff, &rOff);
+	float peak = renderNote(on, 60, 100, 16, &lOn, &rOn);
+
+	double maxDiff = 0.0;
+	for (size_t i = 0; i < lOff.size(); i++) {
+		double d = std::fabs((double)lOff[i] - lOn[i]);
+		if (d > maxDiff)
+			maxDiff = d;
+	}
+	CHECK(maxDiff > 1e-4); // the supersaw clearly changes the sound
+
+	// The thickening must be clearly audible, not a few percent — a regression guard against the original bug
+	// where the sides rode so quiet (and at the core's own level, so they could phase-cancel it) that the knob
+	// did nothing you could hear. At supersaw 127 the stack must be meaningfully louder than the core alone.
+	CHECK(rms(lOn) > rms(lOff) * 1.2);
+
+	CHECK(peak > 0.0f && peak <= 1.5f); // and stays bounded
+
+	// the engine is deterministic — the same note, the same patch, renders identically
+	std::vector<float> l2, r2, l2b, r2b;
+	renderNote(on, 60, 100, 16, &l2, &r2);
+	renderNote(on, 60, 100, 16, &l2b, &r2b);
 	CHECK(l2 == l2b);
 	CHECK(r2 == r2b);
 }

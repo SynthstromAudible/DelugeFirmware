@@ -179,6 +179,8 @@ char const* getPatchedParamShortName(ParamType type) {
 	    [LOCAL_KEOS_KEY_FOLLOW]          = "Keos key fol",
 	    [LOCAL_KEOS_OCTAVE]              = "Keos oct",
 	    [LOCAL_KEOS_WIDTH]               = "Keos width",
+	    [LOCAL_KEOS_SUPERSAW]            = "Keos supersaw",
+	    [LOCAL_KEOS_SPREAD]              = "Keos spread",
 	    [GLOBAL_VOLUME_POST_FX]          = "POSTFXLVL",
 	    [GLOBAL_VOLUME_POST_REVERB_SEND] = "Side level",
 	    [GLOBAL_REVERB_AMOUNT]           = "Reverb amt",
@@ -191,7 +193,7 @@ char const* getPatchedParamShortName(ParamType type) {
 	    [GLOBAL_ARP_RATE]                = "Arp. rate",
 	    [GLOBAL_KEOS_LIMITER]            = "Keos limiter",
 	    [GLOBAL_KEOS_CHORUS]             = "Keos chorus",
-	    [GLOBAL_KEOS_DELAY]              = "Keos stereo delay",
+	    [GLOBAL_KEOS_DELAY]              = "Keos stereo FX",
 	};
 	// clang-format on
 
@@ -357,6 +359,8 @@ char const* getPatchedParamDisplayName(int32_t p) {
 	    [LOCAL_KEOS_KEY_FOLLOW] = STRING_FOR_PARAM_LOCAL_KEOS_KEY_FOLLOW,
 	    [LOCAL_KEOS_OCTAVE] = STRING_FOR_PARAM_LOCAL_KEOS_OCTAVE,
 	    [LOCAL_KEOS_WIDTH] = STRING_FOR_PARAM_LOCAL_KEOS_WIDTH,
+	    [LOCAL_KEOS_SUPERSAW] = STRING_FOR_PARAM_LOCAL_KEOS_SUPERSAW,
+	    [LOCAL_KEOS_SPREAD] = STRING_FOR_PARAM_LOCAL_KEOS_SPREAD,
 	    [GLOBAL_VOLUME_POST_FX] = STRING_FOR_PARAM_GLOBAL_VOLUME_POST_FX,
 	    [GLOBAL_VOLUME_POST_REVERB_SEND] = STRING_FOR_PARAM_GLOBAL_VOLUME_POST_REVERB_SEND,
 	    [GLOBAL_REVERB_AMOUNT] = STRING_FOR_PARAM_GLOBAL_REVERB_AMOUNT,
@@ -915,6 +919,10 @@ constexpr char const* paramNameForFileConst(Kind const kind, ParamType const par
 			return "keosCutoff";
 		case LOCAL_KEOS_RESONANCE:
 			return "keosResonance";
+		case LOCAL_KEOS_SUPERSAW:
+			return "keosSupersaw";
+		case LOCAL_KEOS_SPREAD:
+			return "keosSpread";
 
 		case LOCAL_LAST:
 		    // Intentionally not handled

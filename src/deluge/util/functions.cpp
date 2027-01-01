@@ -208,9 +208,10 @@ int32_t getFinalParameterValueExpWithDumbEnvelopeHack(int32_t paramNeutralValue,
 	case params::LOCAL_KEOS_FOLD_A:
 	case params::LOCAL_KEOS_DRIVE_A:
 	case params::LOCAL_KEOS_CUTOFF:
-	case params::LOCAL_KEOS_RESONANCE:
 	case params::LOCAL_KEOS_KEY_FOLLOW:
 	case params::LOCAL_KEOS_WIDTH:    // the stereo width's amount: 0 = mono (today's tight sound)
+	case params::LOCAL_KEOS_SUPERSAW: // the supersaw's level: 0 = off (today's exact sound)
+	case params::LOCAL_KEOS_SPREAD:   // the supersaw's spread: 0 = tight, 2^30 = widest
 	case params::GLOBAL_KEOS_LIMITER: // the limiter's ceiling: 0 = bypass, 2^30 = -25 dBFS (sound.cpp maps it)
 	case params::GLOBAL_KEOS_CHORUS:  // the chorus's depth: 0 = bypass, 2^30 = max wet (sound.cpp maps it)
 		return std::clamp<int32_t>(patchedValue + 536870912, 0, 1073741824);
@@ -236,6 +237,15 @@ int32_t getFinalParameterValueExpWithDumbEnvelopeHack(int32_t paramNeutralValue,
 
 	case params::LOCAL_KEOS_FILTER_TYPE:
 		return std::clamp<int32_t>((patchedValue + 536870912) >> 28, 0, 3); // LP12, LP24, BP, HP, in knob quarters
+
+	case params::LOCAL_KEOS_RESONANCE: {
+		// Squared curve: resonance is perceptually exponential, and the old linear Q ramp made
+		// detents 2-3 already scream. Squaring keeps the bottom detents flat (Q ~0.5), spreads the
+		// musical peak (Q 1-4) over the middle of the knob, and still reaches full scream at 50.
+		// Runs once per knob turn — the render path is untouched, so this costs no CPU.
+		int32_t pos = std::clamp<int32_t>(patchedValue + 536870912, 0, 1073741824); // 0..2^30
+		return (int32_t)(((int64_t)pos * pos) >> 30);                               // 0..2^30
+	}
 
 	default:
 		break;

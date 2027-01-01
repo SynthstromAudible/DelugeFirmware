@@ -272,8 +272,12 @@ PLACE_SDRAM_TEXT void Sound::initParams(ParamManager* paramManager) {
 	keosDefault(params::LOCAL_KEOS_RESONANCE, 0);
 	keosDefault(params::LOCAL_KEOS_SUB_SHAPE, 0);
 	keosDefault(params::LOCAL_KEOS_KEY_FOLLOW, 0);
-	keosDefault(params::LOCAL_KEOS_OCTAVE, 25);   // the osc is always audible: centre = 0 octaves = today's pitch
-	keosDefault(params::LOCAL_KEOS_WIDTH, 30);    // default on: every patch loads fuller; 0 = today's exact sound
+	keosDefault(params::LOCAL_KEOS_OCTAVE, 25); // the osc is always audible: centre = 0 octaves = today's pitch
+	keosDefault(params::LOCAL_KEOS_WIDTH, 30);  // default on: every patch loads fuller; 0 = today's exact sound
+	keosDefault(params::LOCAL_KEOS_SUPERSAW,
+	            0);                             // off by default: knob 0 bypasses, so existing patches render unchanged
+	keosDefault(params::LOCAL_KEOS_SPREAD, 25); // the spread's centre (the menu's 0..50 range): only matters once
+	                                            // the supersaw is up — it scales the detune, never mutes it
 	keosDefault(params::GLOBAL_KEOS_LIMITER, 11); // the limiter starts at about -6 dBFS: headroom for the FX (sound.cpp
 	                                              // maps 0..2^30 onto -1..-25 dBFS, knob 0 bypassing it)
 	keosDefault(params::GLOBAL_KEOS_CHORUS, 0); // off by default: knob 0 bypasses, so existing patches render unchanged
@@ -520,6 +524,8 @@ constexpr KeosTagParam kKeosTagParams[] = {
     {"keosResonance", params::LOCAL_KEOS_RESONANCE},
     {"keosOctave", params::LOCAL_KEOS_OCTAVE},
     {"keosWidth", params::LOCAL_KEOS_WIDTH},
+    {"keosSupersaw", params::LOCAL_KEOS_SUPERSAW},
+    {"keosSpread", params::LOCAL_KEOS_SPREAD},
     {"keosLimiter", params::GLOBAL_KEOS_LIMITER},
     {"keosChorus", params::GLOBAL_KEOS_CHORUS},
     {"keosDelay", params::GLOBAL_KEOS_DELAY},
