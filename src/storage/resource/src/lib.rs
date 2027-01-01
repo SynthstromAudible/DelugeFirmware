@@ -965,8 +965,14 @@ mod tests {
         assert_eq!(unsafe { resource_loader_next(mgr) }, p1);
         assert_eq!(unsafe { resource_loader_next(mgr) }, p0);
 
-        // Once popped, an enqueue sets the priority afresh (the failed-read requeue).
+        // Popped, it takes no enqueue: its fill is in flight.
         unsafe { resource_loader_enqueue(mgr, s0, u32::MAX) };
+        assert!(
+            !unsafe { resource_loader_has_lowest(mgr) },
+            "an enqueue of a chunk in flight is refused"
+        );
+        // The drain's failed-read requeue sets the priority afresh.
+        unsafe { resource_loader_requeue_owned(mgr, s0, u32::MAX) };
         assert!(unsafe { resource_loader_has_lowest(mgr) });
         unsafe { resource_loader_remove(mgr, s0) };
 
@@ -1298,15 +1304,20 @@ mod tests {
         (buf, mgr, a, p, s)
     }
 
-    /// A reader that misses a chunk whose fill is in flight requests it again, which queues it
-    /// again. The fill then completes, and readers read it. The drain must not fill it a second
-    /// time: that read would write the card's bytes over a chunk readers are reading.
+    /// A reader that misses a chunk whose fill is in flight requests it again, and the fill then
+    /// completes while readers read it. The chunk must not be filled a second time: that read would
+    /// write the card's bytes over a chunk readers are reading.
     #[test]
     fn loader_next_never_serves_a_chunk_whose_fill_completed() {
         let (_buf, mgr, _a, p, s) = queued_request(14);
         let leases = |s| unsafe { resource_lease_count_by_slot(mgr, s) };
         assert_eq!(unsafe { resource_loader_next(mgr) }, p, "the fill pops it");
         unsafe { resource_loader_enqueue_owned(mgr, s, 0) }; // a reader's miss, mid-fill
+        assert_eq!(
+            leases(s),
+            2,
+            "the requester's and the fill's: the re-request took none"
+        );
         unsafe { resource_mark_ready(mgr, p) };
         assert!(
             unsafe { resource_loader_release_owned(mgr, s) },
@@ -1318,15 +1329,58 @@ mod tests {
         );
         assert_eq!(leases(s), 1, "only the requester's lease is left");
 
-        // Queued while ready (the reader's request hit the chunk just as it became ready): the
-        // entry goes, and so does the lease the queue took for it.
+        // Ready, it takes no enqueue and no queue lease.
         unsafe { resource_loader_enqueue_owned(mgr, s, 0) };
+        assert_eq!(leases(s), 1, "no queue lease for a ready chunk");
+        assert!(!unsafe { resource_loader_has_any(mgr) });
+    }
+
+    /// A chunk that becomes ready while it waits (a reservation fills it synchronously) is dropped
+    /// from the queue with the queue's lease, not served.
+    #[test]
+    fn a_chunk_filled_while_it_waits_is_dropped_with_its_queue_lease() {
+        let (_buf, mgr, _a, p, s) = queued_request(19);
+        let leases = |s| unsafe { resource_lease_count_by_slot(mgr, s) };
         assert_eq!(leases(s), 2, "the requester's lease plus the queue's own");
+        unsafe { resource_mark_ready(mgr, p) };
+        assert!(
+            !unsafe { resource_loader_has_any(mgr) },
+            "a ready entry is no work"
+        );
         assert!(unsafe { resource_loader_next(mgr) }.is_null());
         assert_eq!(leases(s), 1, "the queue's lease went with its entry");
         assert!(
             !unsafe { resource_loader_release_owned(mgr, s) },
             "no queue lease is left to strand"
+        );
+    }
+
+    /// A reader's re-request of a chunk in flight leaves the fill's state alone: releasing the asset
+    /// still orphans the chunk, whose backing stays until the fill lets go, and removing the entry
+    /// still leaves the fill its lease.
+    #[test]
+    fn a_re_request_mid_fill_keeps_the_chunk_for_the_read() {
+        let (_buf, mgr, a, p, s) = queued_request(20);
+        let leases = |s| unsafe { resource_lease_count_by_slot(mgr, s) };
+        assert_eq!(unsafe { resource_loader_next(mgr) }, p, "the fill pops it");
+        unsafe { resource_loader_enqueue_owned(mgr, s, 0) };
+        unsafe { resource_loader_enqueue(mgr, s, 0) };
+        unsafe { resource_loader_remove(mgr, s) }; // an invalidate walk
+        assert_eq!(leases(s), 2, "the fill keeps its lease");
+        unsafe { resource_release_asset(mgr, a) };
+        assert_eq!(
+            unsafe { resource_slot_of(mgr, p) },
+            s,
+            "orphaned, not freed, while the read is in flight"
+        );
+        assert!(
+            unsafe { resource_loader_release_owned(mgr, s) },
+            "the fill ends"
+        );
+        assert_eq!(
+            unsafe { resource_slot_of(mgr, p) },
+            NO_SLOT,
+            "the orphan goes once the fill lets go"
         );
     }
 
@@ -1348,8 +1402,14 @@ mod tests {
         // SAFETY: the manager serializes itself; the payload is what the test is about.
         unsafe impl Send for Shared {}
         unsafe impl Sync for Shared {}
+        // Bounded, so a panic on either side fails the test rather than hanging it.
         fn wait(step: &AtomicU32, at: u32) {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
             while step.load(Relaxed) != at {
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "the other thread never reached step {at}"
+                );
                 std::thread::yield_now();
             }
         }

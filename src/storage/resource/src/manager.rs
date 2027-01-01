@@ -183,6 +183,11 @@ struct ChunkSlot {
     /// leaves it false while the chunk waits: an entry nobody wants any more is then skipped
     /// instead of loaded. From the pop to the end of the load the queue's lease is always held.
     queue_leased: bool,
+    /// Popped by `loader_next` and not yet given back: the loader may be reading into the chunk.
+    /// Cleared by `loader_release_owned`, or by `loader_requeue_owned` when a failed read goes back
+    /// on the queue. While it is set no enqueue takes the chunk (the fill in flight marks it ready,
+    /// and a failed one re-queues it itself), so `queued` and the queue's lease stay the fill's.
+    in_flight: bool,
     /// Reconstruction cost for the eviction rank: an adopted chunk's own, otherwise a copy of its
     /// asset's `source.cost`, refreshed by [`Manager::heap_sync`] so the heap compares slots
     /// without reading the asset table.
@@ -224,6 +229,7 @@ impl ChunkSlot {
         queued: false,
         queue_priority: 0,
         queue_leased: false,
+        in_flight: false,
         cost: 0,
         soft_ref: false,
         adopt_evict: None,
@@ -256,8 +262,8 @@ impl ChunkSlot {
 enum LoaderPick {
     /// No queued, leased chunk, or the pick changed under the scan.
     Empty,
-    /// The pick was ready, so its entry was dropped rather than served.
-    Filled,
+    /// The pick was already ready, so its entry was dropped and the caller picks again.
+    AlreadyReady,
     /// The popped chunk's backing.
     Served(*mut u8),
 }
@@ -296,8 +302,8 @@ pub struct Stats {
     pub scan_free_slots: u64,
     pub scan_evict_calls: u64,
     pub scan_evict_slots: u64,
-    /// Load-queue depth: the queued, leased candidates each `loader_next` chose between. Queue
-    /// ordering only matters when the mean is well above 1.
+    /// Load-queue depth: the queued, leased chunks still to fill that each `loader_next` chose
+    /// between. Queue ordering only matters when the mean is well above 1.
     pub loader_depth_polls: u64,
     pub loader_depth_total: u64,
     pub loader_depth_max: u64,
@@ -988,6 +994,9 @@ impl Manager {
         if s.backing.is_null() || s.orphan != Orphan::No {
             return; // an orphan's read is the last one it gets
         }
+        if s.in_flight || s.ready {
+            return; // nothing to fill: see `ChunkSlot::in_flight`
+        }
         s.queue_at(priority);
         self.chunks[i].set(s);
         self.mark_queued(i);
@@ -1009,6 +1018,9 @@ impl Manager {
         if s.backing.is_null() || s.orphan != Orphan::No {
             return; // an orphan's read is the last one it gets
         }
+        if s.in_flight || s.ready {
+            return; // nothing to fill, and no lease taken: see `ChunkSlot::in_flight`
+        }
         if !s.queue_leased {
             s.leases += 1;
             s.queue_leased = true;
@@ -1016,6 +1028,25 @@ impl Manager {
         s.queue_at(priority);
         self.chunks[i].set(s);
         self.heap_sync(i);
+        self.mark_queued(i);
+    }
+
+    /// Puts a popped chunk whose read failed back on the queue at `priority`, keeping the queue's
+    /// lease: the drain's own re-queue, the one way a chunk in flight is queued again. No-op unless
+    /// `slot` is in flight and not an orphan (an orphan's read is the last one it gets).
+    pub(crate) fn loader_requeue_owned(&self, slot: u32, priority: u32) {
+        let i = slot as usize;
+        if i >= self.chunks.len() {
+            return;
+        }
+        let _m = Masked::enter();
+        let mut s = self.chunks[i].get();
+        if s.backing.is_null() || !s.in_flight || s.orphan != Orphan::No {
+            return;
+        }
+        s.in_flight = false;
+        s.queue_at(priority);
+        self.chunks[i].set(s);
         self.mark_queued(i);
     }
 
@@ -1076,6 +1107,7 @@ impl Manager {
         }
         s.leases = s.leases.saturating_sub(1);
         s.queue_leased = false;
+        s.in_flight = false;
         self.chunks[i].set(s);
         if s.orphan == Orphan::No || s.leases != 0 {
             self.heap_sync(i);
@@ -1126,30 +1158,34 @@ impl Manager {
     /// here if `loader_enqueue_owned` did not take it, and the caller must release it with
     /// `loader_release_owned` on every terminal path. Visits only queued slots.
     ///
-    /// A chunk that is ready is never served: its fill has completed since it was queued (a reader
-    /// that missed it mid-fill requested it again, or requested it as it became ready). Another fill
-    /// would write the card's bytes over a chunk readers may be reading, so its entry goes, with the
-    /// lease the queue took for it, and the pick moves on.
+    /// A chunk that is ready is never served. The enqueues refuse one, but a chunk can become ready
+    /// while it waits (a reservation's synchronous fill of a chunk another reader queued). Another
+    /// fill would write the card's bytes over a chunk readers may be reading, so its entry goes,
+    /// with the queue's lease if it still holds one, and the pick moves on.
     pub(crate) fn loader_next(&self) -> *mut u8 {
+        let mut first = true;
         loop {
-            match self.loader_pick() {
+            match self.loader_pick(first) {
                 LoaderPick::Empty => return ptr::null_mut(),
-                LoaderPick::Filled => {}
+                LoaderPick::AlreadyReady => first = false,
                 LoaderPick::Served(backing) => return backing,
             }
         }
     }
 
     /// One pick of [`Manager::loader_next`]: the most urgent queued, leased chunk, popped unless
-    /// it is ready, in which case its entry is dropped instead.
-    fn loader_pick(&self) -> LoaderPick {
+    /// it is ready, in which case its entry is dropped instead. `first` marks the call's first
+    /// pick, the one the `loader_depth_*` stats count.
+    fn loader_pick(&self, first: bool) -> LoaderPick {
         // The pick is re-validated under the mask below.
         let mut best: Option<usize> = None;
         let mut best_pri = u32::MAX;
-        let mut depth = 0u64; // queued+leased candidates this poll (Stats::loader_depth_*)
+        let mut depth = 0u64; // queued+leased chunks still to fill (Stats::loader_depth_*)
         self.for_each_queued(|i, s| {
             if s.leases > 0 {
-                depth += 1;
+                if !s.ready {
+                    depth += 1;
+                }
                 if best.is_none() || s.queue_priority < best_pri {
                     best = Some(i);
                     best_pri = s.queue_priority;
@@ -1157,13 +1193,15 @@ impl Manager {
             }
             true
         });
-        self.stat(|st| {
-            st.loader_depth_polls += 1;
-            st.loader_depth_total += depth;
-            if depth > st.loader_depth_max {
-                st.loader_depth_max = depth;
-            }
-        });
+        if first {
+            self.stat(|st| {
+                st.loader_depth_polls += 1;
+                st.loader_depth_total += depth;
+                if depth > st.loader_depth_max {
+                    st.loader_depth_max = depth;
+                }
+            });
+        }
         let Some(i) = best else {
             return LoaderPick::Empty;
         };
@@ -1179,11 +1217,11 @@ impl Manager {
             s.queued_at = 0;
             if s.queue_leased {
                 s.queue_leased = false;
-                s.leases -= 1;
+                s.leases = s.leases.saturating_sub(1);
             }
             self.chunks[i].set(s);
             self.heap_sync(i);
-            return LoaderPick::Filled;
+            return LoaderPick::AlreadyReady;
         }
         // Queue wait ends here; re-stamp so `mark_ready` measures the fill through the same field.
         if s.queued_at != 0 {
@@ -1193,6 +1231,7 @@ impl Manager {
             s.queued_at = now;
         }
         s.queued = false;
+        s.in_flight = true;
         if !s.queue_leased {
             s.leases += 1;
             s.queue_leased = true;
@@ -1213,23 +1252,23 @@ impl Manager {
         LoaderPick::Served(s.backing)
     }
 
-    /// Returns whether any queued, leased chunk sits at the least urgent priority (`u32::MAX`);
-    /// the song loader's "background load work remains" check.
+    /// Returns whether any queued, leased chunk still to fill sits at the least urgent priority
+    /// (`u32::MAX`); the song loader's "background load work remains" check.
     fn loader_has_lowest(&self) -> bool {
         let mut found = false;
         self.for_each_queued(|_, s| {
-            found = s.leases > 0 && s.queue_priority == u32::MAX;
+            found = s.leases > 0 && !s.ready && s.queue_priority == u32::MAX;
             !found
         });
         found
     }
 
     /// Returns whether `loader_next` would return a chunk, without popping anything. Backs
-    /// `deluge_streaming_queue_drained`.
+    /// `deluge_streaming_queue_drained`. A ready entry does not count: `loader_next` drops it.
     fn loader_has_any(&self) -> bool {
         let mut found = false;
         self.for_each_queued(|_, s| {
-            found = s.leases > 0;
+            found = s.leases > 0 && !s.ready;
             !found
         });
         found
@@ -2133,7 +2172,7 @@ impl Manager {
                 let s = self.chunks[i].get();
                 // Popped and not yet released: the loader may be reading into it right now, so its
                 // backing stays until `loader_release_owned` (see `ChunkSlot::orphan`).
-                let orphaned = s.queue_leased && !s.queued;
+                let orphaned = s.in_flight;
                 if orphaned {
                     self.index_remove(i, s.asset, s.index);
                     let mut o = s;
@@ -2779,6 +2818,18 @@ pub unsafe fn resource_loader_release_owned(handle: *mut DelugeResource, slot: u
     !handle.is_null() && mgr(handle).loader_release_owned(slot)
 }
 
+/// Puts a popped chunk whose read failed back on the queue at `priority`, keeping the queue's
+/// lease; the drain's one re-queue of a chunk in flight. No-op unless `slot` is in flight.
+///
+/// # Safety
+///
+/// `handle` must be null or a live handle from `resource_create`.
+pub unsafe fn resource_loader_requeue_owned(handle: *mut DelugeResource, slot: u32, priority: u32) {
+    if !handle.is_null() {
+        mgr(handle).loader_requeue_owned(slot, priority);
+    }
+}
+
 /// Removes the chunk at `slot` from the load queue, dropping any queue-owned lease.
 ///
 /// # Safety
@@ -2792,7 +2843,7 @@ pub unsafe fn resource_loader_remove(handle: *mut DelugeResource, slot: u32) {
 }
 
 /// Pops the most urgent queued, still-leased chunk and returns its backing, or null. Unleased
-/// queued chunks are skipped and left for normal eviction.
+/// queued chunks are skipped and left for normal eviction; ready ones are dropped, not served.
 ///
 /// # Safety
 ///
@@ -3220,7 +3271,8 @@ mod tests {
                     }
                     17 => {
                         let slot = rng.below(m.chunks.len() as u32);
-                        match rng.below(5) {
+                        match rng.below(6) {
+                            5 => m.loader_requeue_owned(slot, rng.below(4)),
                             0 => m.loader_enqueue_owned(slot, rng.below(4)),
                             1 => m.loader_enqueue(slot, rng.below(4)),
                             2 => {
