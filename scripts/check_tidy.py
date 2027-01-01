@@ -36,7 +36,6 @@ from pathlib import Path
 import check_layers
 from tidy_scope import (
     build_compiler,
-    build_modules,
     current_database,
     general_findings,
     in_scope,
@@ -46,7 +45,7 @@ from tidy_scope import (
     tidy_binary,
     version_problem,
 )
-from tidy_shared import SharedInputs, shared_inputs
+from tidy_shared import SharedInputs, build_shared_modules, shared_inputs
 
 REPO = Path(__file__).resolve().parent.parent
 DATABASE = REPO / "build" / "compile_commands.json"
@@ -123,8 +122,8 @@ def main() -> int:
     # Compiled as the include gate's device config compiles it, so the three gates read one pass. Every file's modules
     # are built before any is judged, and each file's flags are read once they are: a borrowed entry's flags name the
     # modules built when they are read.
-    problem = build_modules(
-        [shared_inputs(REPO, config, database, path).entry for path, _ in checked]
+    problem = build_shared_modules(
+        REPO, config, database, [path for path, _ in checked]
     )
     if problem:
         print(f"check_tidy: {problem}", file=sys.stderr)

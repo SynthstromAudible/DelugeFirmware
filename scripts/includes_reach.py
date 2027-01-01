@@ -9,12 +9,15 @@ a missing one without their own text changing."""
 from __future__ import annotations
 
 import fnmatch
+import hashlib
+import json
+import os
 import re
 import subprocess
 from pathlib import Path
 
 import check_layers
-from tidy_scope import HEADER_SUFFIXES
+from tidy_scope import HEADER_SUFFIXES, TIDY_CACHE
 
 INCLUDE = re.compile(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]')
 
@@ -124,6 +127,36 @@ def includers(
             )
             if resolved is not None and resolved.is_relative_to(root):
                 found.setdefault(check_layers.relative(root, resolved), set()).add(rel)
+    return found
+
+
+def kept_includers(
+    repo: Path,
+    layers: check_layers.Config,
+    scope: list[str],
+    extra_roots: tuple[str, ...],
+    tree: str | None,
+    cache: Path = TIDY_CACHE,
+) -> dict[str, set[str]]:
+    """includers(), kept under @p cache for @p tree (tidy_scope.staged_tree()), so the three gates of one commit read
+    the includes once. The key holds each scope file's identity on disk too, since an untracked file is in no tree.
+    With no @p tree it is read every time."""
+    if tree is None:
+        return includers(repo, layers, scope, extra_roots)
+    digest = hashlib.sha256(json.dumps([str(repo), extra_roots]).encode())
+    for rel in scope:
+        s = os.stat(repo / rel)
+        digest.update(
+            f"{rel}\0{s.st_ino} {s.st_size} {s.st_mtime_ns} {s.st_ctime_ns}\n".encode()
+        )
+    key = cache / tree / f"includers-{digest.hexdigest()}.json"
+    if key.exists():
+        return {rel: set(by) for rel, by in json.loads(key.read_text()).items()}
+    found = includers(repo, layers, scope, extra_roots)
+    key.parent.mkdir(parents=True, exist_ok=True)
+    partial = key.with_suffix(f".{os.getpid()}")
+    partial.write_text(json.dumps({rel: sorted(by) for rel, by in found.items()}))
+    partial.replace(key)
     return found
 
 

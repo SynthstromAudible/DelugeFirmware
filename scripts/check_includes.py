@@ -216,7 +216,9 @@ def main(argv: list[str] | None = None) -> int:
     cfg = includes_scope.load(REPO / "scripts" / "includes.toml")
     layers = check_layers.load_config(REPO / "scripts" / "layers.toml")
     scope = includes_scope.scope_files(cfg, REPO)
-    graph = includes_reach.includers(REPO, layers, scope, cfg.include_roots)
+    graph = includes_reach.kept_includers(
+        REPO, layers, scope, cfg.include_roots, staged_tree()
+    )
     changed = includes_reach.changed_files(REPO, options.reach) if options.reach else []
     if options.reach and not includes_reach.changes_everything(changed):
         files = includes_reach.reach(

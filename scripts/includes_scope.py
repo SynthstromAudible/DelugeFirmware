@@ -207,8 +207,13 @@ def entries_under(database: list[dict], build_config: str) -> list[dict]:
     return [e for e in database if _config_of(e) == build_config]
 
 
+@functools.cache
+def _real(directory: str, file: str) -> str:
+    return os.path.realpath(os.path.join(directory, file))
+
+
 def _absolute(entry: dict) -> str:
-    return os.path.realpath(os.path.join(entry["directory"], entry["file"]))
+    return _real(entry["directory"], entry["file"])
 
 
 def _library_entry(

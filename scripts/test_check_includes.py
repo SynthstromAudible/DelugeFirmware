@@ -1176,6 +1176,60 @@ class SharedInputs(RepoCase):
             ts.flags_for(database, self.layers, "src/synth/c.cpp"),
         )
 
+    def build(self, files: list[str]) -> mock.Mock:
+        database = [self.batch(0, ["src/synth/a.cpp"])]
+        with (
+            mock.patch.object(ts_shared, "_config", return_value=self.cfg),
+            mock.patch.object(ts_shared, "_graph", return_value={}),
+            mock.patch.object(ts_shared, "build_modules", return_value=None) as build,
+        ):
+            self.assertIsNone(
+                ts_shared.build_shared_modules(
+                    self.repo.root, self.layers, database, files
+                )
+            )
+        return build
+
+    def test_only_a_borrowing_file_builds_every_interface(self):
+        self.repo.plant("src/synth/a.cpp", "int a;\n")
+        self.repo.plant("src/synth/c.cpp", "int c;\n")
+        self.assertFalse(self.build(["src/synth/a.cpp"]).call_args.kwargs["borrowing"])
+        self.assertTrue(
+            self.build(["src/synth/a.cpp", "src/synth/c.cpp"]).call_args.kwargs[
+                "borrowing"
+            ]
+        )
+
+
+class KeptIncluders(RepoCase):
+    """includes_reach.kept_includers(): one commit's gates read the include graph once."""
+
+    def graph(self, tree):
+        scope = ["src/deluge/a.cpp", "src/lib/a.h"]
+        return rc.kept_includers(
+            self.repo.root, self.layers, scope, (), tree, self.repo.root / "kept"
+        )
+
+    def setUp(self):
+        super().setUp()
+        self.repo.plant("src/lib/a.h", "")
+        self.repo.plant("src/deluge/a.cpp", "#include <lib/a.h>\n")
+        self.expected = {"src/lib/a.h": {"src/deluge/a.cpp"}}
+
+    def test_a_second_gate_reads_the_kept_graph(self):
+        self.assertEqual(self.graph("t"), self.expected)
+        with mock.patch.object(rc, "includers", side_effect=AssertionError):
+            self.assertEqual(self.graph("t"), self.expected)
+
+    def test_a_changed_file_another_tree_or_none_reads_again(self):
+        self.graph("t")
+        with mock.patch.object(rc, "includers", return_value={}) as read:
+            self.graph("u")
+            self.graph(None)
+            self.repo.plant("src/deluge/a.cpp", "int changed;\n")
+            self.graph("t")
+        self.assertEqual(read.call_count, 3)
+
 
 class ClangdSync(unittest.TestCase):
     def test_clangd_judges_includes_as_the_gate_does(self):
