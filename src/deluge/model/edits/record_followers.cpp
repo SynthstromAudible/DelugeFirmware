@@ -103,6 +103,13 @@ void restored(::Song& song, const project::PairsOf<project::DrumRecords>& restor
 	}
 }
 
+/// The song's key lays every scale-mode clip's rows out and colours them: their colours are worked out again.
+void restored(::Song& /*song*/, const project::PairsOf<project::ScaleRecord>& restored) {
+	if (!restored.empty()) {
+		base::notify::raise(base::notify::Dirty::RowColours);
+	}
+}
+
 /// A clip's mode moves its rows across the pads: their colours are worked out again.
 void restored(::Song& /*song*/, const project::PairsOf<project::ClipModeRecords>& restored) {
 	if (!restored.empty()) {

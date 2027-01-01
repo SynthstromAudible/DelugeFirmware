@@ -17,15 +17,34 @@
 
 #pragma once
 
+#include "project/shared.h"
+
+import std.compat;
 import deluge.serialization.schema;
 
 import deluge.music.core;
 
 namespace deluge::project {
 
+/// @brief The song's key and its user scale: what a scale change writes, undone as one record (ScaleRecord).
+struct SongKey {
+	music::Key key;
+	music::PitchClassSet user_scale; ///< empty when none is defined
+	bool operator==(const SongKey& other) const = default;
+};
+
+/// @brief What runs before the song's key is written: a transaction (transaction.cppm) keeps the copy it is given.
+struct SongKeyNoted {
+	void (*note)(const std::monostate& key, const Shared<SongKey>& before, void* context){nullptr};
+	void* context{nullptr};
+	/// @return Whether note() keeps the key as it stands: a transaction that has not noted it yet. Null keeps it.
+	bool (*wants)(const std::monostate& key, void* context){nullptr};
+};
+
 /// @brief Scale/key settings of a song: the current key (root note + mode notes), which preset scales are
 /// disabled, the user-defined scale, and the mapper that computes note remappings on a scale change.
-/// A component of deluge::project::Song.
+/// A component of deluge::project::Song. The key and the user scale are the song's key record (ScaleRecord): a write of
+/// either outside a load goes through Song::write_song_key, which notes it first.
 struct ScaleSettings {
 	deluge::music::Key key;
 	deluge::music::ScaleSet disabled_scales; ///< the presets the song does not offer
@@ -38,6 +57,8 @@ struct ScaleSettings {
 
 	/// @brief Whether a user scale is currently defined.
 	[[nodiscard]] bool hasUserScale() const { return !user_scale_notes.empty(); }
+	/// @return The key and the user scale, as the song's key record (ScaleRecord) holds them.
+	[[nodiscard]] SongKey song_key() const { return {.key = key, .user_scale = user_scale_notes}; }
 
 	/// @brief Equal when the persistent fields are; the mapper's transition state is runtime.
 	bool operator==(const ScaleSettings& other) const {

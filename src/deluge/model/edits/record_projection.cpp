@@ -42,6 +42,7 @@
 #include "model/song/output_pool.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
+#include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "project/backed_params.h"
@@ -190,6 +191,24 @@ void Follow<project::NoteRowRecords>::restore(Context& ctx, const project::Pairs
 			}
 		}
 	};
+	// A melodic row dropped, or put back at another pitch, ends the note it sounds first, as a regroup's move or merge
+	// does: the note's off goes out at the pitch it sounds
+	for (std::size_t i = 0; i < pairs.size(); i++) {
+		const project::NoteRowAddress& key = pairs[i].key;
+		if (ways[i] == Way::Make || !ctx.model.orders_rows_by_pitch(key.clip)) {
+			continue;
+		}
+		const project::DocNoteRow* live = ctx.model.read_note_row(key);
+		if (live == nullptr || (ways[i] == Way::There && live->y == pairs[i].after->y)) {
+			continue;
+		}
+		::InstrumentClip* clip = bridge::instrument_clip_at(ctx.song, key.clip);
+		::NoteRow* row = clip != nullptr ? bridge::row_at(ctx.song, key) : nullptr;
+		if (row != nullptr) {
+			const playback::MoveSection section{"row_pitch_restore"}; // the row's play state is the render's: held off
+			bridge::stop_row_note(ctx.song, *clip, *row);
+		}
+	}
 	restore_each(Way::Drop);
 	restore_each(Way::There);
 	// A melodic row put back at another pitch takes its place in its clip's order (its rows are kept sorted, and

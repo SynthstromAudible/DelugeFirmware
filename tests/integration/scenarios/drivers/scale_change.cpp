@@ -34,7 +34,6 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/note_regrouper.h"
-#include "model/consequence/consequence_edit.h"
 #include "model/edits/change_scale.h"
 #include "model/edits/record_pairs.h"
 #include "model/edits/scale_change_request.h"
@@ -513,8 +512,8 @@ void with_no_room_for_its_undo_the_change_applies_and_history_goes() {
 	}
 	actionLogger.deleteAllLogs();
 	check(change(song, scale::SetScale{kDorian}) == Error::NONE, "an earlier change applies");
-	// The change's record of what no pair holds (the key, the scrolls) is the step's first record made
-	deluge::memory::failNextAllocationOfSize(sizeof(ConsequenceEdit));
+	// The step's record of the change's pairs (the key's and the rows'): the noted copies are made before it
+	deluge::memory::failNextAllocationOfSize(sizeof(deluge::edits::RecordPairs));
 	check(change(song, scale::SetScale{PitchClassSet{0, 3, 5, 7, 10}}) == Error::NONE,
 	      "a change with no room for its undo");
 	check(!deluge::memory::allocationFailurePending(), "whose record found no room");
@@ -584,25 +583,35 @@ void a_user_edit_breaks_a_run_of_transposes() {
 	actionLogger.deleteAllLogs();
 	MIDITranspose::controlMethod = MIDITransposeControlMethod::INKEY;
 	MIDITranspose::doTranspose(true, 62);
-	check(change(song, scale::SetScale{kDorian}) == Error::NONE, "a scale change between transposes applies");
+	// The in-key transpose rotated C major to D dorian: a major scale is a change, where dorian would be none (a change
+	// that moves nothing opens no step, and the run goes on)
+	check(change(song, scale::SetScale{kMajor}) == Error::NONE, "a scale change between transposes applies");
 	MIDITranspose::doTranspose(true, 64);
 	check(undo_steps() == 3, "transpose, edit, transpose are three undo steps");
 }
 
-void with_no_step_to_record_into_the_change_breaks_the_history() {
+void with_no_step_to_record_into_the_change_folds_into_the_newest() {
 	Song* song = clip_with({60, 61, 64});
 	if (song == nullptr) {
 		return;
 	}
 	actionLogger.deleteAllLogs();
+	ClipStack at{song};
+	const std::vector<RowShape> start = shape_of(at.clip);
+	const PitchClassSet start_mode = song->project.scale.key.mode;
 	check(change(song, scale::SetScale{kDorian}) == Error::NONE, "an earlier change applies");
 	const RecordingMode was = playbackHandler.recording;
 	playbackHandler.recording = RecordingMode::ARRANGEMENT; // no step opens while recording to the arrangement
-	check(change(song, scale::SetScale{kMajor}) == Error::NONE, "a change with no step to record into applies");
+	check(change(song, scale::SetScale{PitchClassSet{0, 3, 5, 7, 10}}) == Error::NONE,
+	      "a change with no step to record into applies");
 	playbackHandler.recording = was;
-	check(actionLogger.history_broken(), "and breaks the history, so no older step replays onto moved rows");
-	actionLogger.settle();
-	check(undo_steps() == 0, "which the next safe point drops");
+	// Its pairs fold into the newest step, as every edit's do: that step's undo takes both changes back, so no step
+	// replays onto moved rows
+	check(!actionLogger.history_broken(), "and keeps the history");
+	check(undo_steps() == 1, "folding into the newest step");
+	undo();
+	check(song->project.scale.key.mode == start_mode, "whose undo takes both changes' key back");
+	check_shape(start, at.clip, "and both changes' rows");
 }
 
 void a_long_run_of_transposes_keeps_the_edits_before_it() {
@@ -720,7 +729,11 @@ void a_merged_rows_expression_params_come_back() {
 	if (expression == nullptr) {
 		return;
 	}
-	expression->setBendRange(BEND_RANGE_FINGER_LEVEL, 7);
+	{
+		// Automated: its lane is what the step's pairs give back, and make its set again with
+		const deluge::project::LaneWriteScope fresh{deluge::project::LaneWrite::Fresh};
+		std::ignore = expression->docForParam(0)->write_nodes().insertSorted(12);
+	}
 	check(change(song, scale::ChangeDegree{.y_visual_within_octave = 3, .by = 1}) == Error::NONE,
 	      "sharpening F applies");
 	undo();
@@ -729,10 +742,11 @@ void a_merged_rows_expression_params_come_back() {
 		NoteRow& row = at.clip->noteRows[r];
 		if (row.y() == 66) {
 			ExpressionParamSet* restored = row.params().getExpressionParamSet();
-			back = restored != nullptr && restored->bendRange(BEND_RANGE_FINGER_LEVEL) == 7;
+			back = restored != nullptr && restored->docForParam(0)->nodes().size() == 1
+			       && restored->docForParam(0)->nodes()[0].pos == 12;
 		}
 	}
-	check(back, "undo brings back the merged-away row's expression params");
+	check(back, "undo brings back the merged-away row's expression params, its lane automated");
 }
 
 int scale_change_main(int /*argc*/, char** /*argv*/, Io driverIo) {
@@ -754,7 +768,7 @@ int scale_change_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	a_transpose_from_the_render_lands_off_it();
 	a_run_of_transposes_is_one_undo_step();
 	a_user_edit_breaks_a_run_of_transposes();
-	with_no_step_to_record_into_the_change_breaks_the_history();
+	with_no_step_to_record_into_the_change_folds_into_the_newest();
 	a_long_run_of_transposes_keeps_the_edits_before_it();
 	an_undo_whose_redo_cannot_be_recorded_still_undoes();
 	a_clip_out_of_scale_mode_is_not_copied();

@@ -378,8 +378,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/edits/sample_writes.cpp" = ["clear-song-undo", "edit-undo-redo", "ui-scenes-spec"]
 "src/deluge/model/edits/sample_writes.h" = { except = ["corpus-guard"] }
 "src/deluge/model/edits/scale_change_request.h" = { except = ["corpus-guard"] }
-"src/deluge/model/edits/scale_snapshot.cpp" = ["edit-undo-redo", "scale-change", "ui-scenes-spec"]
-"src/deluge/model/edits/scale_snapshot.h" = { except = ["corpus-guard"] }
 "src/deluge/model/edits/set_baseline.cpp" = ["ui-scenes-spec"]
 "src/deluge/model/edits/set_baseline.h" = { except = ["corpus-guard"] }
 "src/deluge/model/edits/set_cable_polarity.cpp" = ["ui-scenes-spec"]
@@ -3310,6 +3308,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/saved_view_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/scale_mode_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/scale_mode_undo_spec.cpp" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/scale_records_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/scene_scripts_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/scenes_edit_sink_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/screensaver_scene_spec.cpp" = ["ui-scenes-spec"]

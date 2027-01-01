@@ -470,7 +470,8 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		expect(step_bytes).to_be_less_than(sizeof(Action) + view_bytes + kSlotPartBytes
 		                                   + sizeof(deluge::instruments::classic::SoundState) + 512
 		                                   + sizeof(deluge::project::PairsOf<deluge::project::ClipFieldRecords>)
-		                                   + sizeof(deluge::project::PairsOf<deluge::project::RowOrderRecords>));
+		                                   + sizeof(deluge::project::PairsOf<deluge::project::RowOrderRecords>)
+		                                   + sizeof(deluge::project::PairsOf<deluge::project::ScaleRecord>));
 	});
 });
 // clang-format on

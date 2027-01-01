@@ -19,6 +19,9 @@ struct ClipViewMemo {
 	bool wrap_editing = false;             ///< edits wrap across screens
 	uint32_t wrap_edit_level = 0;          ///< the wrap's width, in ticks
 	std::optional<uint32_t> selected_drum; ///< a kit's selected row, by its drum's id; none for no row
+	/// The step's edit moved the scroll as part of its write (a scale change keeps the rows on screen): every revert
+	/// puts it back, one that does not navigate too, as it puts back the rows it keeps in place
+	bool edit_moved_y_scroll = false;
 };
 
 /// @brief What the user saw around one step. A pair is the value before the step (index 0) and after it (index 1).

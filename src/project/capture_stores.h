@@ -38,6 +38,7 @@
 #include "project/param_store_map.h"
 #include "project/record_store.h"
 #include "project/row_access.h"
+#include "project/scale_settings.h"
 #include "project/shared.h"
 #include "project/song_settings.h"
 #include "project/topology/ids.h"
@@ -106,6 +107,19 @@ struct DrumRecords {
 	using Noted = RecordStore<Key, Record>::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
 	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
+};
+
+/// @brief The song's key and user scale (SongKey). A version is a copy, and a restore copies one into the live key in
+///        place (ScaleSettings), which the render reads. It has no parts: a change behind the step is a clash.
+struct ScaleRecord {
+	using Key = std::monostate;
+	using Record = SongKey;
+	using Noted = SongKeyNoted;
+	/// @return A copy of the song's key (Song::song_key_version).
+	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
+	/// @brief The song's key takes @p version's values in place; no version changes nothing. @p by is not taken: a
+	///        swap in place makes no version to note.
+	static void restore(Song& song, const Key& key, const Shared<Record>& version, const Noted& by);
 };
 
 /// @brief Each instrument clip's mode, by clip id.
@@ -243,13 +257,14 @@ struct MappingRecords {
 };
 
 /// @brief The stores a song's undo steps hold versions of. The order restores after the tracks, which it names, the
-/// param managers after the drums, so a kit row's drum is there when its managers follow, the note rows before the
+/// param managers after the drums, so a kit row's drum is there when its managers follow, the song's key before the
+/// clips' modes and their rows, so the views lay the rows out by the key they go back under, the note rows before the
 /// lanes, so a row a step brings back is there when its lanes are, a kit clip's row order after its rows (the rows it
 /// orders are made and dropped first), the lanes after the managers that hold them, a clip's mode before its records,
 /// a clip's fields before its rows (a length put back after them would trim what they put back), and the song's
 /// settings after the clips their sync scaling names.
 using CapturedStores =
-    StoreList<OutputRecords, BaselineRecords, TrackRecords, TrackOrderRecord, DrumRecords, ClipModeRecords,
+    StoreList<OutputRecords, BaselineRecords, TrackRecords, TrackOrderRecord, DrumRecords, ScaleRecord, ClipModeRecords,
 	          AudioClipRecords, ClipFieldRecords, NoteRowRecords, RowOrderRecords, ClipParamRecords, BackedParamRecords,
 	          ParamLaneRecords, MasterChainRecord, SongSettingsRecord, MappingRecords>;
 

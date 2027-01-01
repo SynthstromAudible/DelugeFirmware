@@ -27,19 +27,10 @@ import deluge.music.key_change;
 class InstrumentClip;
 class ModelStackWithTimelineCounter;
 
-/// @brief A row a scale change merged away, with the id it held: its undo reattaches it under that id, so an older
-///        undo step naming the row finds it.
+/// @brief A row a regroup merged away, with the id it held.
 struct DetachedRow {
 	NoteRow row;                                  ///< The row, whole.
 	std::optional<deluge::project::NoteRowId> id; ///< The id it held.
-};
-
-/// @brief Where a song-wide scale change puts each clip's merged-away rows: its undo keeps them.
-class DetachedRowsSink {
-public:
-	virtual ~DetachedRowsSink() = default;
-	/// @return Where @p clip's merged-away rows go, or null to free them.
-	virtual std::vector<DetachedRow>* rows_for(InstrumentClip& clip) = 0;
 };
 
 /// @brief Applies a scale change to one scale-mode clip's rows, as music::RegroupPlanner decides.

@@ -57,7 +57,6 @@ class Clip;
 class AudioClip;
 class Instrument;
 class InstrumentClip;
-class DetachedRowsSink;
 class Synth;
 class ParamManagerForTimeline;
 class Instrument;
@@ -139,19 +138,18 @@ public:
 	std::atomic<bool> soundsDeletedForSwap{false};
 	void transposeAllScaleModeClips(int32_t interval);
 	/// Transposes every scale-mode clip: in key (@p chromatic false) by @p offset scale steps, the mode rotated and
-	/// accidentals following their anchors; else by @p offset semitones. Merged-away rows go to @p sink when given.
-	void transposeAllScaleModeClips(int32_t offset, bool chromatic, DetachedRowsSink* sink = nullptr);
+	/// accidentals following their anchors; else by @p offset semitones.
+	void transposeAllScaleModeClips(int32_t offset, bool chromatic);
 	bool anyScaleModeClips();
 	/// Flattens or sharpens one degree of the scale in all scale mode clips. Accidentals keep their pitch.
-	void changeMusicalMode(uint8_t yVisualWithinOctave, int8_t change, DetachedRowsSink* sink = nullptr);
+	void changeMusicalMode(uint8_t yVisualWithinOctave, int8_t change);
 	/// Rotates the scale's intervals by @p change scale steps. @p pendingTranspose is a uniform shift in semitones the
 	/// caller applies to every row and to the root afterwards, so accidentals are marked for the key as it will be.
-	void rotateMusicalMode(int8_t change, int32_t pendingTranspose = 0, DetachedRowsSink* sink = nullptr);
+	void rotateMusicalMode(int8_t change, int32_t pendingTranspose = 0);
 	/// Changes the musical mode of all scale mode clips: their notes move (NoteRegrouper), and the key's scale becomes
 	/// the change's target. @return The first clip's error, whose notes then stay where they were.
 	Error replaceMusicalMode(const deluge::music::KeyChange& changes, bool affectMIDITranspose,
-	                         deluge::music::AccidentalHandling accidentalHandling, int32_t pendingTranspose = 0,
-	                         DetachedRowsSink* sink = nullptr);
+	                         deluge::music::AccidentalHandling accidentalHandling, int32_t pendingTranspose = 0);
 	ParamManagerForTimeline* findParamManagerForDrum(Kit* kit, Drum* drum, Clip* stopTraversalAtClip = nullptr);
 	void setupPatchingForAllParamManagersForDrum(SoundDrum* drum);
 	void setupPatchingForAllParamManagersForInstrument(SoundInstrument* sound);
@@ -166,15 +164,14 @@ public:
 	// Scale-related methods
 
 	/// Changes to next applicable scale.
-	deluge::music::ScaleChoice cycleThroughScales(DetachedRowsSink* sink = nullptr);
+	deluge::music::ScaleChoice cycleThroughScales();
 	/// Returns current scale
 	/// Changes to requested scale, will return the scale if successful, or nothing if the change
 	/// could not be completed.
-	std::optional<deluge::music::ScaleChoice> setScale(deluge::music::ScaleChoice newScale,
-	                                                   DetachedRowsSink* sink = nullptr);
+	std::optional<deluge::music::ScaleChoice> setScale(deluge::music::ScaleChoice newScale);
 	/// Changes scale to the requested notes. Returns true if successful. If the notes are not a preset
 	/// scale, defines the scale as the new user scale.
-	bool setScaleNotes(deluge::music::PitchClassSet newScale, DetachedRowsSink* sink = nullptr);
+	bool setScaleNotes(deluge::music::PitchClassSet newScale);
 	/// Learns a user scale from notes in scale mode clips.
 	/// Returns true if the song has a user scale.
 	/// Sets root note of key. If the previous scale no longer fits, changes to a new implied scale, which

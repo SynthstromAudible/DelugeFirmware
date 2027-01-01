@@ -347,9 +347,9 @@ The note Edits (`AddNote`, `RemoveNote`, `NudgeNote`, `PasteNoteRow`, `ClearNote
 bridge's flat `RowTarget` (`model/project_bridge/row_target.h`), as a param resolves through `LaneTarget`; none borrows
 a ModelStack or an undo step. A row's notes are its record's (`DocNoteRow`), so each is versioned: the step holds the
 rows it wrote as pairs of versions, and undo puts back each row's notes note by note. A row a step made goes with its
-undo. A scale change is versioned too: its rows' pitches, notes and presence are pairs, and its own record keeps what no
-record holds (the key, each clip's scroll and colour, and a merged-away row's expression set, traded back into the row
-its pair makes again under its id). A step whose rows trade pitches goes back drops first, then the rows there, then
+undo. A scale change is versioned too, with no record of its own: the song's key (`ScaleRecord`), the rows' pitches, notes
+and presence, each clip's colour and each merged-away row's lanes are pairs (the lanes make the row's expression set
+again once its pair makes the row), and each clip's scroll is the step's view. A step whose rows trade pitches goes back drops first, then the rows there, then
 the rows made, so a row made back finds its pitch freed. The engine's
 note functions record nothing; the automation an Edit moves records into the step it reaches through `Context::step`. Turns of one row (euclidean, repeat, length, rotation) are one step per run:
 the step joins only its own row's run (`StepOpening::join_same_scope_only`), a run's pairs keep each row's oldest version, and a

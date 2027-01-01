@@ -80,7 +80,7 @@ public:
 	/// @brief @p step made or took away a clip: its clip views' scroll is the start, before and after it.
 	void note_clip_scroll_home(const Action& step);
 	/// @brief @p step opened after it moved instrument clip @p clip's rows: @p y_scroll is that clip's scroll before
-	/// it.
+	/// it, which every revert of the step puts back (StepViews::clip_y_scroll_before).
 	void note_clip_y_scroll_before(const Action& step, deluge::project::ClipId clip, int32_t y_scroll);
 	// warning - super not thread safe
 	Action* getNewAction(ActionType newActionType,

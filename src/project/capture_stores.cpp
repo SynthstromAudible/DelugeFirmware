@@ -31,6 +31,7 @@
 #include "project/fx_chain.h"
 #include "project/mapping_table.h"
 #include "project/param_automation.h"
+#include "project/scale_settings.h"
 #include "project/shared.h"
 #include "project/song.h"
 #include "project/song_settings.h"
@@ -81,6 +82,19 @@ Shared<DocAudioClip> AudioClipRecords::live(const Song& song, const Key& key) {
 }
 void AudioClipRecords::restore(Song& song, const Key& key, Shared<Record> version, const Noted& by) {
 	song.audio_clip_structure.restore(key, std::move(version), by);
+}
+
+Shared<SongKey> ScaleRecord::live(const Song& song, const Key& /*key*/) {
+	return song.song_key_version();
+}
+void ScaleRecord::restore(Song& song, const Key& /*key*/, const Shared<Record>& version, const Noted& /*by*/) {
+	if (!version) {
+		return;
+	}
+	// One swap the render sees whole: the root, the mode and the user scale change together
+	const EditGuard guard{ModelEdit::Nodes};
+	song.scale.key = version->key;
+	song.scale.user_scale_notes = version->user_scale;
 }
 
 Shared<DocClipMode> ClipModeRecords::live(const Song& song, const Key& key) {
