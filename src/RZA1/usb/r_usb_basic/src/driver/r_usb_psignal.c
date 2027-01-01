@@ -64,6 +64,16 @@ void usb_pstd_bus_reset(void)
 
     /* Memory clear */
     usb_pstd_clr_mem();
+
+    // With high speed enabled, wait for the host and us to have settled on a speed. That's done within the reset, which
+    // takes at least 10ms
+    if (usb_pstd_hi_speed_enable())
+    {
+        for (uint16_t i = 0; i < 1000 && (hw_usb_read_dvstctr(USB_NULL, USB_NULL) & USB_RHST) == USB_HSPROC; i++)
+        {
+            usb_cpu_delay_1us(20);
+        }
+    }
     connect_info = usb_cstd_port_speed(USB_NULL, USB_NULL);
 
     /* Callback */

@@ -31,6 +31,7 @@
 #include "gui/waveform/waveform_renderer.h"
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
+#include "hid/remote_control/remote_control.h"
 #include "io/debug/log.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip_minder.h"
@@ -59,7 +60,7 @@ void MatrixDriver::noPressesHappening(bool inCardRoutine) {
 
 	for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
-			if (padStates[x][y]) {
+			if (padStates[x][y] && !deluge::hid::remote_control::isPadHeld(x, y)) {
 				padAction(x, y, false);
 			}
 		}

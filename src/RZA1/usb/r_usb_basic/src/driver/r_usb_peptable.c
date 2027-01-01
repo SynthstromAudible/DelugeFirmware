@@ -46,6 +46,7 @@
 #if defined(USB_CFG_PMIDI_USE)
 #include "deluge/drivers/usb/userdef/r_usb_paudio_config.h"
 #include "deluge/drivers/usb/userdef/r_usb_pmidi_config.h"
+#include "deluge/drivers/usb/userdef/r_usb_pmsc_config.h"
 
 /* The audio pipes' buffers, in 64-byte blocks and double buffered, fit for either the stereo or the multitrack
  * configuration: the from-host pipe's at block 8, the to-host pipe's at 20, then MIDI's bulk in at 44 */
@@ -283,6 +284,40 @@ uint16_t g_usb_pstd_eptbl_midi_only[] = {
     /* TYPE    / BFRE        / DBLB         / CNTMD         / SHTNAK         / DIR      / EPNUM */
     USB_NULL | USB_BFREOFF | USB_CFG_DBLB | USB_CFG_CNTMD | USB_CFG_SHTNAK | USB_NULL | USB_NULL, /* PIPECFG */
     (uint16_t)USB_BUF_SIZE(512u) | USB_BUF_NUMB(72u),                                             /* PIPEBUF */
+    USB_NULL,                                                                                     /* PIPEMAXP */
+    USB_NULL,                                                                                     /* PIPEPERI */
+    USB_NULL,                                                                                     /* reserve */
+
+    USB_PDTBLEND,
+};
+
+/* While the SD card's shared as a drive: MIDI as above, then the drive on the pipes that USB audio isn't using */
+uint16_t g_usb_pstd_eptbl_drive[] = {
+    USB_CFG_PMIDI_BULK_IN, /* Pipe No. */
+    /* TYPE    / BFRE        / DBLB         / CNTMD         / SHTNAK         / DIR      / EPNUM */
+    USB_NULL | USB_BFREOFF | USB_CFG_DBLB | USB_CFG_CNTMD | USB_CFG_SHTNAK | USB_NULL | USB_NULL, /* PIPECFG */
+    (uint16_t)USB_BUF_SIZE(512u) | USB_BUF_NUMB(40u),                                             /* PIPEBUF */
+    USB_NULL,                                                                                     /* PIPEMAXP */
+    USB_NULL,                                                                                     /* PIPEPERI */
+    USB_NULL,                                                                                     /* reserve */
+
+    USB_CFG_PMIDI_BULK_OUT,                                                                       /* Pipe No. */
+    USB_NULL | USB_BFREOFF | USB_CFG_DBLB | USB_CFG_CNTMD | USB_CFG_SHTNAK | USB_NULL | USB_NULL, /* PIPECFG */
+    (uint16_t)USB_BUF_SIZE(512u) | USB_BUF_NUMB(72u),                                             /* PIPEBUF */
+    USB_NULL,                                                                                     /* PIPEMAXP */
+    USB_NULL,                                                                                     /* PIPEPERI */
+    USB_NULL,                                                                                     /* reserve */
+
+    USB_CFG_PMSC_PIPE_IN,                                                                         /* Pipe No. */
+    USB_NULL | USB_BFREOFF | USB_CFG_DBLB | USB_CFG_CNTMD | USB_CFG_SHTNAK | USB_NULL | USB_NULL, /* PIPECFG */
+    (uint16_t)USB_BUF_SIZE(512u) | USB_BUF_NUMB(8u),                                              /* PIPEBUF */
+    USB_NULL,                                                                                     /* PIPEMAXP */
+    USB_NULL,                                                                                     /* PIPEPERI */
+    USB_NULL,                                                                                     /* reserve */
+
+    USB_CFG_PMSC_PIPE_OUT,                                                                        /* Pipe No. */
+    USB_NULL | USB_BFREOFF | USB_CFG_DBLB | USB_CFG_CNTMD | USB_CFG_SHTNAK | USB_NULL | USB_NULL, /* PIPECFG */
+    (uint16_t)USB_BUF_SIZE(512u) | USB_BUF_NUMB(24u),                                             /* PIPEBUF */
     USB_NULL,                                                                                     /* PIPEMAXP */
     USB_NULL,                                                                                     /* PIPEPERI */
     USB_NULL,                                                                                     /* reserve */

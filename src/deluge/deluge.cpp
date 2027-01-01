@@ -48,6 +48,7 @@
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "hid/mic_velocity/mic_velocity.h"
+#include "hid/remote_control/remote_control.h"
 #include "io/debug/log.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "io/midi/midi_device_manager.h"
@@ -501,6 +502,8 @@ bool readButtonsAndPadsUnqueued() {
 
 bool readButtonsAndPads() {
 
+	deluge::hid::remote_control::sendPanel();
+
 	if (!usbInitializationPeriodComplete && (int32_t)(AudioEngine::audioSampleTimer - timeUSBInitializationEnds) >= 0) {
 		usbInitializationPeriodComplete = 1;
 	}
@@ -522,8 +525,18 @@ bool readButtonsAndPads() {
 	}
 
 	// Queued presses still go on (unmeasured) if mic velocity stops
-	bool const anything = (deluge::mic_velocity::active() || eventQueueCount > 0) ? readButtonsAndPadsMeasuring()
-	                                                                              : readButtonsAndPadsUnqueued();
+	bool anything = (deluge::mic_velocity::active() || eventQueueCount > 0) ? readButtonsAndPadsMeasuring()
+	                                                                        : readButtonsAndPadsUnqueued();
+
+	if (!waitingForSDRoutineToEnd) {
+		using namespace deluge::hid::remote_control;
+		Result const result = doNext([](uint8_t picValue, bool on) {
+			return sendPadOrButton(PIC::Response{picValue}, on ? USE_DEFAULT_VELOCITY : 0)
+			       != ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE;
+		});
+		anything |= (result == Result::DONE);
+		waitingForSDRoutineToEnd |= (result == Result::LATER);
+	}
 
 	if (!sdRoutineLock && Buttons::shiftHasChanged()
 	    && runtimeFeatureSettings.get(RuntimeFeatureSettingType::LightShiftLed) == RuntimeFeatureStateToggle::On) {

@@ -940,6 +940,12 @@ void readFromHost(int32_t* output, int32_t* output2, size_t numFrames, uint32_t 
  * Hooks for the Renesas USB driver
  */
 
+namespace {
+uint8_t currentConfiguration() {
+	return multitrack ? USB_PAUDIO_CONFIG_MULTITRACK : active ? USB_PAUDIO_CONFIG_STEREO : USB_PAUDIO_CONFIG_MIDI_ONLY;
+}
+} // namespace
+
 extern "C" uint8_t usbAudioStartPeripheral(void) {
 	using deluge::usb_audio::Mode;
 	Mode mode = FlashStorage::usbAudioMode;
@@ -949,7 +955,21 @@ extern "C" uint8_t usbAudioStartPeripheral(void) {
 	}
 	active = (mode != Mode::OFF);
 	multitrack = (mode == Mode::MULTITRACK);
-	return multitrack ? USB_PAUDIO_CONFIG_MULTITRACK : active ? USB_PAUDIO_CONFIG_STEREO : USB_PAUDIO_CONFIG_MIDI_ONLY;
+	return currentConfiguration();
+}
+
+extern "C" uint8_t usbAudioSetPaused(bool paused) {
+	static bool activeBefore = false;
+	static bool multitrackBefore = false;
+	if (paused) {
+		activeBefore = active;
+		multitrackBefore = multitrack;
+	}
+	active = !paused && activeBefore;
+	multitrack = !paused && multitrackBefore;
+	reconnect = Reconnect::IDLE; // Whoever's pausing us deals with the connection
+	fromHostStalled = false;
+	return currentConfiguration();
 }
 
 extern "C" bool usbAudioActive(void) {

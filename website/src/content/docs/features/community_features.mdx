@@ -547,6 +547,11 @@ Here is a list of general improvements that have been made, ordered from newest 
   - Kit drum exports record drums that share a choke group together into one file, so they still choke each other in
     the exported audio. See the [Audio Export Documentation](/features/audio_export#choke-groups) for details.
 
+### 3.39 - USB Drive
+
+- `SETTINGS > USB DRIVE` (`USBD` on 7SEG) shares the SD card with a computer as a read-only USB drive, until it's ejected
+  or you press `BACK` twice. Everything else on the Deluge stops in the meantime. See [USB Drive](/features/usb_drive).
+
 ## 4. New Features Added
 
 Here is a list of features that have been added to the firmware as a list, grouped by category:
@@ -1664,6 +1669,8 @@ Note: these settings are saved to `SETTINGS/CommunityFeatures.XML` on your SD ca
     alternative params (SyncType and SyncLevel).
 - `Allow Insecure Develop Sysex Messages (SYSX)` <Badge text="c1.0" variant="tip" />
   - When On, the ability to load firmware over USB is enabled.
+- `Remote Control (REMO)`
+  - When On, a computer can work the pads, buttons and knobs over MIDI. See [Remote Control](/features/remote_control).
 - `Sync Scaling Action (SCAL)` <Badge text="c1.0" variant="tip" />
   - When set to Fill, hold Sync Scaling to activate Fill mode. To use the button for sync scaling again, change this setting back to Sync Scaling.
 - `Highlight Incoming Notes (HIGH)` <Badge text="c1.0" variant="tip" />

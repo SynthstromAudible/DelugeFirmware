@@ -105,3 +105,5 @@
 #define USB_PAUDIO_CONFIG_MIDI_ONLY 0
 #define USB_PAUDIO_CONFIG_STEREO 1
 #define USB_PAUDIO_CONFIG_MULTITRACK 2
+// While the SD card's shared as a USB drive (usb_drive.h): MIDI and the drive, with no audio
+#define USB_PAUDIO_CONFIG_DRIVE 3

@@ -78,6 +78,7 @@ enum RuntimeFeatureSettingType : uint32_t {
 	MasterGlue,
 	MasterLimiter,
 	EnableArrangerLoop,
+	RemoteControl,
 	MaxElement // Keep as boundary
 };
 

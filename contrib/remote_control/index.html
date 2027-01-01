@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deluge remote control</title>
+<style>
+  :root { color-scheme: dark; --line: #3a3d44; --key: #2a2d33; --held: #ffb02e; --lit: #ff5a36; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 12px 16px; background: #111216; color: #e4e5e8; font: 14px/1.4 system-ui, sans-serif; }
+  header { display: flex; gap: 20px; align-items: center; justify-content: space-between; margin: 0 auto 12px;
+    max-width: 1500px; }
+  #setup { flex: 1; min-width: 0; }
+  #tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+  h1 { font-size: 17px; margin: 0 8px 0 0; }
+  #tools button, select { font: inherit; color: inherit; background: var(--key); border: 1px solid var(--line);
+    border-radius: 6px; padding: 6px 12px; }
+  #tools button:hover, select:hover { border-color: #6b707b; }
+  #status { padding: 8px 12px; border-left: 3px solid var(--line); background: #191b20; }
+  #status.good { border-color: #46b26b; } #status.bad { border-color: #e2574c; }
+  #large { width: 384px; height: 129px; background: #000; border: 1px solid var(--line); border-radius: 4px; flex: none;
+    image-rendering: pixelated; }
+  #large[hidden] { display: none; }
+
+  /* As big as fits in the window. What's on it is placed in percent, so it all scales together */
+  #scroll { overflow-x: auto; }
+  #panel { position: relative; margin: auto; min-width: 900px; aspect-ratio: 2162 / 1328;
+    width: min(100%, (100vh - 175px) * 2162 / 1328); }
+  #panel.stale { opacity: .5; }
+  #art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #art text { fill: #f1f1f1; font: 600 17px system-ui, sans-serif; }
+  #art .line { fill: none; stroke: #c9cacd; stroke-width: 1.6; }
+  #art .box { fill: #0c0d0f; stroke: #c9cacd; stroke-width: 1.2; }
+  #art .small { font-size: 13.5px; }
+  #art .group { font-size: 14px; }
+  #screen { position: absolute; background: #000; }
+  .key, .pad, .level, #output { position: absolute; transform: translate(-50%, -50%); padding: 0; }
+  .key, .pad { border: 1px solid #5d6068; touch-action: none; user-select: none; -webkit-user-select: none;
+    cursor: pointer; }
+  .key { border-radius: 50%; background: radial-gradient(circle at 40% 35%, #62656d, #3b3e45); }
+  .key:hover, .pad:hover { border-color: #fff; }
+  .key:focus-visible, .pad:focus-visible { outline: 2px solid #7fb4ff; outline-offset: 2px; }
+  .key.lit { background: radial-gradient(circle, #ffd9c9, var(--lit) 70%); border-color: #ffb39c;
+    box-shadow: 0 0 10px 1px var(--lit); }
+  .knob, #output { border: 2px solid #d5d6d9; }
+  .knob { cursor: ns-resize; background: radial-gradient(circle at 40% 35%, #4a4c52, #222327 75%); }
+  .knob.gold, #output { background: radial-gradient(circle at 40% 35%, #ffd27a, #d98b00 80%); }
+  .knob::after { content: ""; position: absolute; inset: 7%; border-radius: 50%; transform: rotate(var(--turned, 0deg));
+    background: radial-gradient(circle at 50% 9%, #fff 0 5%, transparent 6%); }
+  .gold::after { background: radial-gradient(circle at 50% 9%, #4a2f00 0 5%, transparent 6%); }
+  #output { border-radius: 50%; opacity: .35; }
+  .pad { border-radius: 12%; background: #2a2d33; }
+  .key.held, .pad.held { box-shadow: 0 0 0 4px var(--held); }
+  .latched { outline: 2px solid #fff; outline-offset: 5px; }
+  .level { border: 1px solid #5d6068; background: #14161a; }
+  #help { color: #a5a8b0; max-width: 1100px; margin: 12px auto; }
+  kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
+</style>
+<main>
+  <header>
+    <div id="setup">
+      <div id="tools">
+        <h1>Deluge remote control</h1>
+        <label>MIDI port <select id="port"><option value="">Find it</option></select></label>
+        <button id="connect">Connect</button>
+        <button id="release">Release everything</button>
+        <label><input type="checkbox" id="showLarge" checked> Large display</label>
+      </div>
+      <div id="status" role="status">Connect the Deluge by USB, then press Connect.</div>
+    </div>
+    <canvas id="large" width="128" height="43"></canvas>
+  </header>
+  <div id="scroll">
+    <div id="panel" class="stale">
+      <svg id="art" viewBox="10 118 2162 1328" aria-hidden="true"></svg>
+      <canvas id="screen" width="128" height="43"></canvas>
+    </div>
+  </div>
+  <p id="help">Hold the mouse button to hold a pad or button. Right-click to keep it held while you use something else,
+    and again to let go. Turn a knob with the mouse wheel or by dragging up and down; click it to press it.
+    Keys: <kbd>Space</kbd> play, <kbd>R</kbd> record, <kbd>Shift</kbd> shift, <kbd>Esc</kbd> back,
+    <kbd>Enter</kbd> select, <kbd>↑</kbd> <kbd>↓</kbd> turn select.</p>
+</main>
+<script src="protocol.js"></script>
+<script>
+"use strict";
+const P = DelugeProtocol;
+const $ = (id) => document.getElementById(id);
+
+// ---- Getting to the Deluge. Everything else only uses link.send() and what's passed to onMessage(), so another way
+// of connecting could go here instead
+const link = {
+  access: null, output: null, input: null, onMessage: () => {},
+  send(data) {
+    if (!this.output) return;
+    try { this.output.send(data); } catch (error) { lost(String(error.message || error)); }
+  },
+  async open() {
+    if (!navigator.requestMIDIAccess) throw new Error("This browser has no Web MIDI. Use Chrome or Edge.");
+    await this.close();
+    this.access = await navigator.requestMIDIAccess({ sysex: true });
+    this.access.onstatechange = () => {
+      listPorts();
+      if (this.output && this.output.state !== "connected") lost("The Deluge has been disconnected.");
+    };
+    listPorts();
+  },
+  // Once the Deluge has been away, as when its card's been shared as a USB drive, the ports we had may never work again
+  async close() {
+    this.output = this.input = null;
+    if (!this.access) return;
+    this.access.onstatechange = null;
+    const ports = [...this.access.inputs.values(), ...this.access.outputs.values()];
+    this.access = null;
+    for (const port of ports) port.onmidimessage = null;
+    await settled(ports.map((port) => port.close()));
+  },
+  // Asks each of the outputs, and takes the first one a Deluge answers on
+  async find(outputs) {
+    this.output = this.input = null;
+    const inputs = [...this.access.inputs.values()];
+    await settled(inputs.map((port) => port.open()));
+    for (const output of outputs) {
+      const answer = await new Promise((resolve) => {
+        const timer = setTimeout(() => resolve(null), 400);
+        for (const port of inputs) {
+          port.onmidimessage = (event) => {
+            if (P.parse(event.data)?.type === "pong") { clearTimeout(timer); resolve(port); }
+          };
+        }
+        output.open().then(() => output.send(P.ping())).catch(() => { clearTimeout(timer); resolve(null); });
+      });
+      for (const port of inputs) port.onmidimessage = null;
+      if (answer) {
+        this.output = output;
+        this.input = answer;
+        answer.onmidimessage = (event) => {
+          let parsed = null;
+          try { parsed = P.parse(event.data); } catch (error) { console.warn(error); }
+          if (parsed) this.onMessage(parsed);
+        };
+        return true;
+      }
+    }
+    return false;
+  },
+};
+
+// Waits for them all, but not for long: a port whose device has gone may never answer
+const settled = (promises) =>
+  Promise.race([Promise.allSettled(promises), new Promise((resolve) => setTimeout(resolve, 1000))]);
+
+function listPorts() {
+  const chosen = $("port").value;
+  $("port").replaceChildren(new Option("Find it", ""),
+    ...[...link.access.outputs.values()].map((port) => new Option(port.name, port.id)));
+  $("port").value = link.access.outputs.has(chosen) ? chosen : "";
+}
+
+function status(text, kind = "") { $("status").textContent = text; $("status").className = kind; }
+
+// ---- The connection
+let timer = null, lastHeard = 0, helloSeen = false, connectedAt = 0, panelAsked = false;
+
+function lost(why) {
+  clearInterval(timer);
+  timer = null;
+  link.output = null;
+  forgetHeld();
+  $("panel").classList.add("stale");
+  status(why, "bad");
+}
+
+async function connect() {
+  clearInterval(timer);
+  timer = null;
+  forgetHeld();
+  $("panel").classList.add("stale");
+  status("Looking for the Deluge…");
+  try {
+    await link.open();
+    const chosen = link.access.outputs.get($("port").value);
+    const named = [...link.access.outputs.values()].filter((port) => /deluge/i.test(port.name));
+    if (!(await link.find(chosen ? [chosen] : named))) {
+      status(chosen || named.length
+        ? "No answer from the Deluge. Another program may have its MIDI port open – close it, or choose another port."
+        : "There's no MIDI port called Deluge. Check the USB cable, or choose the port.", "bad");
+      return;
+    }
+  } catch (error) {
+    status(error.message || String(error), "bad");
+    return;
+  }
+  helloSeen = panelAsked = false;
+  $("panel").classList.remove("stale");
+  connectedAt = lastHeard = performance.now();
+  status("Connected.", "good");
+  link.send(P.releaseAll());
+  link.send(P.hello());
+  link.send(P.mirrorDisplay(true));
+  timer = setInterval(keepAlive, 1000);
+}
+
+function keepAlive() {
+  const now = performance.now();
+  if (!helloSeen && now - connectedAt > 2500) {
+    status("Connected, but this firmware has no remote control: you'll only see the display.", "bad");
+  } else if (helloSeen && now - lastHeard > 5000) {
+    status("The Deluge has stopped answering. Trying again…", "bad");
+    panelAsked = false; // Some of it may have gone missing
+  }
+  link.send(P.hello()); // Without these, the Deluge lets go of everything we're holding
+  link.send(P.mirrorDisplay(false));
+  if (panelAsked) link.send(P.mirrorPanel(false));
+}
+
+link.onMessage = (message) => {
+  lastHeard = performance.now();
+  if (message.type === "hello") {
+    helloSeen = true;
+    if (message.enabled) status(`Connected through ${link.output.name}.`, "good");
+    if (message.enabled && !panelAsked) link.send(P.mirrorPanel(true)); // It's ignored while that's off
+    panelAsked = message.enabled;
+    if (!message.enabled) status("Turn on SETTINGS > COMMUNITY FEATURES > REMOTE CONTROL on the Deluge.", "bad");
+  } else if (message.type === "oled") {
+    oled.set(message.bytes.subarray(0, Math.max(0, P.OLED_BYTES - message.start)), message.start);
+    drawOled();
+  } else if (message.type === "sevenSegment") {
+    drawSevenSegment(message.digits);
+  } else if (message.type === "colours") {
+    for (let i = 0; i < 16; i++) {
+      const pad = pads[message.column + (i >> 3)]?.[i & 7];
+      if (pad) pad.style.background = padColour(message.colours.subarray(i * 3, i * 3 + 3));
+    }
+  } else if (message.type === "leds") {
+    message.lit.forEach((lit, number) => leds[number]?.classList.toggle("lit", lit));
+    message.knobs.forEach((levels, knob) => levels.forEach((level, i) => {
+      knobLevels[knob][i].style.background = level ? mix([20, 22, 26], [255, 90, 54], (level / 127) ** (1 / 2.2)) : "";
+    }));
+  } else if (message.type === "flashes") {
+    for (const { x, y, rgb } of message.flashes) {
+      const background = padColour(rgb);
+      pads[x]?.[y]?.animate([{ background }, { background }], { duration: 90 });
+    }
+  }
+};
+
+// ---- The pads and LEDs
+const pads = Array.from({ length: 18 }, () => []); // [column][row from the bottom]
+const leds = []; // By button number. The knobs have none
+const knobLevels = [[], []]; // Lower gold and upper gold, from the bottom
+
+const mix = (from, to, amount) => `rgb(${from.map((c, i) => Math.round(c + (to[i] - c) * amount)).join()})`;
+
+// The LEDs' brightness goes up evenly with the number and a screen's doesn't, so dim ones would hardly be seen. What
+// isn't lit looks like the pad itself
+function padColour(rgb) {
+  const brightest = Math.max(...rgb);
+  if (!brightest) return "";
+  const amount = (brightest / 127) ** (1 / 2.2);
+  return mix([42, 45, 51], Array.from(rgb, (c) => 255 * (c / brightest) ** (1 / 2.2)), amount);
+}
+
+// ---- The display
+const oled = new Uint8Array(P.OLED_BYTES);
+const screen = $("screen"), context = screen.getContext("2d");
+const large = $("large");
+
+function copyToLarge() {
+  if (large.width !== screen.width) { large.width = screen.width; large.height = screen.height; }
+  large.getContext("2d").drawImage(screen, 0, 0);
+}
+
+function resizeScreen(width, height) {
+  if (screen.width !== width || screen.height !== height) { screen.width = width; screen.height = height; }
+}
+
+function drawOled() {
+  const hidden = 5; // The top rows of the image aren't on the panel
+  resizeScreen(128, 48 - hidden);
+  const image = context.createImageData(128, 48 - hidden);
+  for (let y = hidden; y < 48; y++) {
+    for (let x = 0; x < 128; x++) {
+      const lit = (oled[(y >> 3) * 128 + x] >> (y & 7)) & 1;
+      image.data.set(lit ? [235, 240, 255, 255] : [0, 0, 0, 255], ((y - hidden) * 128 + x) * 4);
+    }
+  }
+  context.putImageData(image, 0, 0);
+  copyToLarge();
+}
+
+function drawSevenSegment(digits) {
+  resizeScreen(384, 129);
+  context.fillStyle = "#000";
+  context.fillRect(0, 0, 384, 129);
+  // From bit 6: top, upper right, lower right, bottom, lower left, upper left, middle. Bit 7 is the dot
+  const bars = [[6, 0, 40, 8], [46, 6, 8, 38], [46, 50, 8, 38], [6, 86, 40, 8], [-2, 50, 8, 38], [-2, 6, 8, 38], [6, 43, 40, 8]];
+  digits.forEach((segments, i) => {
+    const left = 34 + i * 84;
+    bars.forEach(([x, y, w, h], bar) => {
+      context.fillStyle = (segments >> (6 - bar)) & 1 ? "#ff3b30" : "#260a08";
+      context.fillRect(left + x, 18 + y, w, h);
+    });
+    context.fillStyle = segments & 0x80 ? "#ff3b30" : "#260a08";
+    context.fillRect(left + 60, 104, 8, 8);
+  });
+  copyToLarge();
+}
+
+// ---- Pads, buttons and knobs. A control's held while anything holds it: a pointer, a key, or a right-click
+const controls = new Set();
+
+function makeControl(element, send) {
+  const control = {
+    element, holders: new Set(),
+    hold(by) {
+      this.holders.add(by);
+      if (this.holders.size === 1) { send(true); element.classList.add("held"); }
+      if (by === "latch") element.classList.add("latched");
+    },
+    release(by) {
+      if (!this.holders.delete(by)) return;
+      if (by === "latch") element.classList.remove("latched");
+      if (this.holders.size === 0) { send(false); element.classList.remove("held"); }
+    },
+    toggleLatch() { this.holders.has("latch") ? this.release("latch") : this.hold("latch"); },
+  };
+  controls.add(control);
+  element.addEventListener("contextmenu", (event) => event.preventDefault());
+  return control;
+}
+
+function forgetHeld() {
+  for (const control of controls) {
+    control.holders.clear();
+    control.element.classList.remove("held", "latched");
+  }
+}
+
+function releaseEverything() {
+  forgetHeld();
+  link.send(P.releaseAll());
+}
+
+function holdWithPointer(control) {
+  const { element } = control;
+  element.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    if (event.button === 2) { control.toggleLatch(); return; }
+    if (event.button !== 0) return;
+    element.setPointerCapture(event.pointerId);
+    control.hold(event.pointerId);
+  });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    element.addEventListener(type, (event) => control.release(event.pointerId));
+  }
+}
+
+// Dragging a knob turns it, so it's only pressed once the pointer's stayed put for a moment, or on a click
+function knobWithPointer(control, encoder, stepPixels) {
+  const { element } = control;
+  let from = null, turned = false, delay = null;
+  let degrees = 0;
+  const turn = (amount) => {
+    if (!amount) return;
+    link.send(P.turn(encoder, amount));
+    degrees += amount * (encoder >= 4 ? 4 : 15);
+    element.style.setProperty("--turned", `${degrees}deg`);
+  };
+  element.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    if (event.button === 2) { control.toggleLatch(); return; }
+    if (event.button !== 0) return;
+    element.setPointerCapture(event.pointerId);
+    from = event.clientY;
+    turned = false;
+    delay = setTimeout(() => { if (!turned) control.hold("knob"); }, 180);
+  });
+  element.addEventListener("pointermove", (event) => {
+    if (from === null) return;
+    const steps = Math.trunc((from - event.clientY) / stepPixels);
+    if (steps) { from -= steps * stepPixels; turned = true; clearTimeout(delay); turn(steps); }
+  });
+  const end = (click) => {
+    if (from === null) return;
+    from = null;
+    clearTimeout(delay);
+    if (click && !turned) control.hold("knob");
+    control.release("knob");
+  };
+  element.addEventListener("pointerup", () => end(true));
+  element.addEventListener("pointercancel", () => end(false));
+  let wheel = 0;
+  element.addEventListener("wheel", (event) => {
+    event.preventDefault();
+    wheel -= event.deltaMode === 0 ? event.deltaY / 100 : event.deltaY / 3;
+    const steps = Math.trunc(wheel);
+    wheel -= steps;
+    turn(encoder >= 4 ? steps * 4 : steps); // The gold ones have no clicks: there's 4 of their steps to one
+  }, { passive: false });
+}
+
+// ---- The front panel, laid out as in website/src/assets/Deluge.svg and in its units. Everything's placed by its middle
+const VIEW = { x: 10, y: 118, width: 2162, height: 1328 };
+
+function place(element, x, y, width, height = width) {
+  element.style.left = `${((x - VIEW.x) / VIEW.width) * 100}%`;
+  element.style.top = `${((y - VIEW.y) / VIEW.height) * 100}%`;
+  element.style.width = `${(width / VIEW.width) * 100}%`;
+  element.style.height = `${(height / VIEW.height) * 100}%`;
+  $("panel").append(element);
+}
+
+function draw(name, attributes, text) {
+  const element = document.createElementNS("http://www.w3.org/2000/svg", name);
+  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+  if (text !== undefined) element.textContent = text;
+  $("art").append(element);
+  return element;
+}
+const line = (d, more = {}) => draw("path", { class: "line", d, ...more });
+const print = (text, x, y, more = {}) => draw("text", { x, y, "dominant-baseline": "central", ...more }, text);
+
+// What you get with SHIFT is in a box
+function printBoxed(text, left, y, size = "") {
+  const box = draw("rect", { class: "box", x: left, y: y - 11, height: 22, rx: 2 });
+  const label = print(text, left + 5, y, { class: size });
+  box.setAttribute("width", label.getComputedTextLength() + 10);
+}
+
+draw("rect", { x: 10, y: 118, width: 72, height: 1328, fill: "#8d613d" });
+draw("rect", { x: 2100, y: 118, width: 72, height: 1328, fill: "#8d613d" });
+draw("rect", { x: 82, y: 118, width: 2018, height: 1328, fill: "#0c0d0f" });
+line("M322 272L216 394"); // Between the black knobs
+line("M776 271V286 M573 378V392 M694 378V430"); // The gold knobs and AFFECT ENTIRE to the mod buttons
+line("M785 443L832 420 M785 463L832 488", { "stroke-dasharray": "8 6" });
+line("M942 378H345Q331 378 331 364V300Q331 286 345 286H935Q950 286 962 276L978 264Q992 252 1012 252H1388Q1402 252 1402 266V519"
+  + "Q1402 533 1388 533H979Q965 533 965 519V400Q965 378 942 378 M929 496H965");
+
+// By the Deluge's own numbering of them (definitions_cxx.hpp): 9 to a row, from the bottom. The ones with an encoder are
+// knobs. [name, number, x, y, encoder]
+const CONTROLS = [
+  ["Scroll ↔", 9, 371, 210, 1], ["Scroll ↕", 0, 167, 454, 0], ["Tempo", 13, 1702, 210, 2], ["Select", 31, 1036, 331, 3],
+  ["Lower gold", 18, 573, 454, 4], ["Upper gold", 27, 776, 210, 5],
+  ["Mod 1", 1, 370, 332], ["Mod 2", 10, 451, 332], ["Mod 3", 19, 532, 332], ["Mod 4", 28, 614, 332],
+  ["Mod 5", 2, 694, 332], ["Mod 6", 11, 775, 332], ["Mod 7", 20, 856, 332], ["Mod 8", 29, 938, 332],
+  ["Affect entire", 3, 694, 453], ["Song", 12, 856, 414], ["Clip", 21, 856, 496], ["Keyboard", 30, 1017, 496],
+  ["Synth", 5, 1143, 414], ["Kit", 14, 1216, 414], ["MIDI", 23, 1289, 414], ["CV", 32, 1363, 414],
+  ["Scale", 6, 1159, 496], ["Cross screen", 24, 1289, 496],
+  ["Back", 16, 1449, 252], ["Load", 15, 1449, 332], ["Save", 33, 1449, 414], ["Learn", 7, 1449, 496],
+  ["Tap tempo", 34, 1702, 332], ["Sync scaling", 25, 1702, 414], ["Triplets", 17, 1702, 496],
+  ["Play", 35, 1935, 332], ["Record", 26, 1935, 414], ["Shift", 8, 1935, 496],
+];
+const buttons = {};
+for (const [name, number, x, y, encoder] of CONTROLS) {
+  const element = document.createElement("button");
+  element.className = "key";
+  element.title = name;
+  element.setAttribute("aria-label", name);
+  const control = makeControl(element, (on) => link.send(P.button(number, on)));
+  if (encoder === undefined) {
+    holdWithPointer(control);
+    leds[number] = element;
+  } else {
+    element.classList.add("knob");
+    knobWithPointer(control, encoder, encoder >= 4 ? 3 : 12);
+  }
+  if (encoder >= 4) {
+    element.classList.add("gold");
+    for (let i = 0; i < 4; i++) {
+      const level = document.createElement("span");
+      level.className = "level";
+      place(level, x - 93, y + 49 - i * 33, 21);
+      knobLevels[encoder - 4].push(level);
+    }
+  }
+  buttons[name] = control;
+  place(element, x, y, encoder === undefined ? 45 : encoder === 3 ? 112 : 128);
+}
+const output = document.createElement("span"); // Works on the sound after the Deluge's processor, which can't turn it
+output.id = "output";
+output.title = "Output level: only on the Deluge itself";
+place(output, 1936, 210, 128);
+place(screen, 1105, 272, 278, 93.4);
+
+const middle = { "text-anchor": "middle" };
+[["LEVEL", "PAN"], ["CUTOFF / FM", "RES / FM"], ["ATTACK", "RELEASE"], ["DELAY TIME", "AMOUNT"], ["SIDECHAIN", "REVERB"],
+  ["MOD RATE", "DEPTH"], ["STUTTER", "CUSTOM 1"], ["CUSTOM 2", "CUSTOM 3"]].forEach((names, i) => {
+  names.forEach((name, j) => print(name, 370 + i * 81.1, j ? 366 : 299, { ...middle, class: "small", "font-size": 12 }));
+});
+print("◀ ▶", 476, 210, middle);
+print("▼ ▲", 273, 455, middle);
+print("AFFECT", 724, 446, { class: "small" });
+print("ENTIRE", 724, 461, { class: "small" });
+print("SONG", 888, 414);
+print("CLIP", 888, 496);
+print("SELECT", 1036, 419, middle);
+printBoxed("SETTINGS", 986, 449);
+[["SYNTH", 1143], ["KIT", 1216], ["MIDI", 1289], ["CV", 1363]].forEach(([name, x]) => print(name, x, 450, middle));
+print("SCALE", 1188, 496);
+print("CROSS-", 1318, 487);
+print("SCREEN", 1318, 504);
+draw("path", { fill: "#f1f1f1", d: "M1051 481h30v30h-30z" }); // A keyboard
+draw("path", { fill: "#0c0d0f", d: "M1058 481h5v18h-5z M1069 481h5v18h-5z M1060 499h1.5v12h-1.5z M1071 499h1.5v12h-1.5z" });
+print("BACK / UNDO", 1486, 238);
+printBoxed("REDO", 1486, 265);
+print("LOAD", 1486, 318);
+printBoxed("NEW", 1486, 345);
+print("SAVE", 1486, 400);
+printBoxed("DELETE", 1486, 427);
+print("LEARN / INPUT", 1486, 496);
+print("TEMPO", 1782, 198);
+printBoxed("SWING", 1782, 226);
+print("TAP TEMPO", 1733, 318);
+printBoxed("METRONOME", 1733, 345);
+print("SYNC-SCALING", 1733, 414);
+print("TRIPLETS VIEW", 1733, 496);
+print("OUTPUT", 2012, 200);
+print("LEVEL", 2012, 219);
+print("PLAY", 1970, 332);
+print("RECORD", 1970, 400);
+printBoxed("RESAMPLE", 1970, 427);
+printBoxed("SHIFT", 1970, 496);
+
+const padX = (column) => (column < 16 ? 170 + column * 106.35 : column === 16 ? 1934 : 2041);
+const padY = (fromTop) => 599 + fromTop * 106.4;
+
+// The lines down the left of the pads, under the names drawn next: [name, column, first and last row from the top]
+[
+  ["SAMPLE 1", 0, 0, 7], ["SAMPLE 2", 1, 0, 7], ["OSC 1", 2, 1, 7], ["OSC 2", 3, 0, 7], ["FM MOD 1", 4, 1, 7],
+  ["FM MOD 2", 5, 1, 7], ["DISTORTION", 6, 0, 2], ["MASTER", 6, 3, 7], ["UNISON", 7, 3, 4], ["VOICE", 7, 5, 7],
+  ["LPF", 8, 0, 2], ["ENVELOPE 1", 8, 4, 7], ["HPF", 9, 0, 2], ["ENVELOPE 2", 9, 4, 7], ["BASS", 10, 0, 1],
+  ["SIDECHAIN", 10, 2, 7], ["TREBLE", 11, 0, 1], ["ARP", 11, 3, 7], ["MOD FX", 12, 0, 4], ["LFO 1", 12, 5, 7],
+  ["REVERB", 13, 0, 4], ["LFO 2", 13, 5, 7], ["DELAY", 14, 3, 7], ["MOD SOURCES", 15, 3, 7],
+].forEach(([name, column, first, last]) => {
+  const x = padX(column) - 50, bottom = padY(last) + 34;
+  const label = print(name, x, bottom, { class: "group", transform: `rotate(-90 ${x} ${bottom})` });
+  const top = padY(first) - 28, end = bottom - label.getComputedTextLength() - 8;
+  // MOD SOURCES has the top of the column before, too
+  if (name === "MOD SOURCES") line(`M${padX(14) - 42} ${padY(0) - 28}h-8V${padY(3) - 45}H${x}V${end}`);
+  else line(`M${x + 8} ${top}h-8V${end}`);
+});
+
+// What the pads do with SHIFT. A row of the panel each, from the top: [column, name, last column if it's for several]
+[
+  [[0, "WAVEFORM", 1], [2, "NOISE"], [3, "OSC SYNC"], [6, "SATURATION"], [8, "FREQUENCY", 11], [12, "RATE"],
+    [13, "ROOM SIZE"], [14, "X"], [15, "Y"]],
+  [[0, "INTERPOLATION", 1], [2, "WAVETABLE", 3], [4, "DESTINATION", 5], [6, "BITCRUSH"], [8, "RESONANCE", 9],
+    [10, "ADJUST", 11], [12, "DEPTH"], [13, "DAMPENING"], [14, "ENV 1"], [15, "ENV 2"]],
+  [[0, "BROWSE", 1], [2, "FEEDBACK", 5], [6, "DECIMATION"], [8, "dB / OCT", 9], [10, "SEND"], [11, "NAME"],
+    [12, "FEEDBACK"], [13, "WIDTH"], [14, "LFO 1"], [15, "LFO 2"]],
+  [[0, "RECORD", 1], [2, "RETRIG PHASE", 5], [6, "SYNTH MODE"], [7, "NUMBER"], [10, "SHAPE"], [11, "MODE"],
+    [12, "OFFSET"], [13, "PAN"], [14, "STEREO"], [15, "SIDECHAIN"]],
+  [[0, "PITCH / SPEED", 1], [2, "PW", 5], [6, "PAN"], [7, "DETUNE"], [8, "ATTACK", 9], [10, "ATTACK"], [11, "OCTAVES"],
+    [12, "TYPE"], [13, "AMOUNT"], [14, "AMOUNT"], [15, "NOTE"]],
+  [[0, "SPEED", 1], [2, "TYPE", 5], [6, "VIBRATO"], [7, "PRIORITY"], [8, "DECAY", 9], [10, "VOL DUCK"], [11, "GATE"],
+    [12, "SHAPE", 13], [14, "ANALOG"], [15, "RANDOM"]],
+  [[0, "REVERSE", 1], [2, "TRANSPOSE", 6], [7, "POLYPHONY"], [8, "SUSTAIN", 9], [10, "SYNC", 11], [12, "SYNC", 14],
+    [15, "VELOCITY"]],
+  [[0, "MODE", 1], [2, "LEVEL", 6], [7, "PORTA"], [8, "RELEASE", 9], [10, "RELEASE"], [11, "RATE", 14],
+    [15, "AFTERTOUCH"]],
+].forEach((names, fromTop) => names.forEach(([column, name, last]) => {
+  const y = padY(fromTop) + 51;
+  if (last) line(`M${padX(column)} ${y}H${padX(last) + 27}V${y - 8}`);
+  printBoxed(name, padX(column) - 36, y, "small");
+}));
+
+line("M1815 568V1380 M1887 568V1380");
+["MUTE", "/ LAUNCH"].forEach((name, i) => print(name, 1934, 1410 + i * 15, { ...middle, class: "small" }));
+["AUDITION", "/ SECTION"].forEach((name, i) => print(name, 2041, 1410 + i * 15, { ...middle, class: "small" }));
+
+for (let y = 7; y >= 0; y--) {
+  for (let x = 0; x < 18; x++) {
+    const element = document.createElement("button");
+    element.className = "pad";
+    element.setAttribute("aria-label", `Pad column ${x + 1}, row ${y + 1}`);
+    holdWithPointer(makeControl(element, (on) => link.send(P.pad(x, y, on))));
+    place(element, padX(x), padY(7 - y), 71);
+    pads[x][y] = element;
+  }
+}
+
+const KEYS = { Space: "Play", KeyR: "Record", ShiftLeft: "Shift", ShiftRight: "Shift", Escape: "Back", Enter: "Select" };
+addEventListener("keydown", (event) => {
+  if (event.target.closest?.("select, input, header button") || event.ctrlKey || event.altKey || event.metaKey) return;
+  const turn = { ArrowUp: 1, ArrowDown: -1 }[event.code];
+  if (!KEYS[event.code] && !turn) return;
+  event.preventDefault();
+  if (turn) link.send(P.turn(3, turn));
+  else if (!event.repeat) buttons[KEYS[event.code]].hold(event.code);
+});
+addEventListener("keyup", (event) => {
+  if (KEYS[event.code]) { buttons[KEYS[event.code]].release(event.code); }
+});
+
+// We'd never hear about anything let go of while the page isn't in front
+addEventListener("blur", releaseEverything);
+addEventListener("pagehide", releaseEverything);
+$("showLarge").onchange = (event) => { large.hidden = !event.target.checked; };
+$("connect").onclick = connect;
+$("release").onclick = releaseEverything;
+drawOled();
+</script>
+</html>

@@ -230,6 +230,10 @@ void RuntimeFeatureSettings::init() {
 	SetupOnOffSetting(settings[RuntimeFeatureSettingType::MasterLimiter], STRING_FOR_COMMUNITY_FEATURE_MASTER_LIMITER,
 	                  "masterLimiter", RuntimeFeatureStateToggle::Off);
 
+	// Remote control: pads, buttons and encoders worked by a computer
+	SetupOnOffSetting(settings[RuntimeFeatureSettingType::RemoteControl], STRING_FOR_COMMUNITY_FEATURE_REMOTE_CONTROL,
+	                  "remoteControl", RuntimeFeatureStateToggle::Off);
+
 	// Shortcut Overlay
 	auto& overlay = settings[RuntimeFeatureSettingType::ShortcutOverlay];
 	overlay.displayName = STRING_FOR_COMMUNITY_FEATURE_SHORTCUT_OVERLAY;

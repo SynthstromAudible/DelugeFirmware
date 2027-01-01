@@ -3,6 +3,7 @@
 // Each function has the firmware's signature and fails the test which calls it (unbuilt.h); each variable has its
 // type and the value its driver gives it.
 #include "drivers/usb/usb_audio.h"
+#include "drivers/usb/usb_drive.h"
 #include "firmware_host.h"
 #include "hid/encoders.h"
 #include "io/debug/print.h"
@@ -201,6 +202,13 @@ OutputSource outputSource = OutputSource::MAIN_MIX;
 bool routingToTrackBuses = false;
 } // namespace deluge::usb_audio
 
+// The card shared as a USB drive (drivers/usb/usb_drive.cpp), which the settings menu can start.
+namespace deluge::usb_drive {
+void run() {
+	unbuiltFirmware();
+}
+} // namespace deluge::usb_drive
+
 // The debug port, which SysEx can ask to print to a MIDI cable (io/debug/print.cpp).
 namespace Debug {
 MIDICable* midiDebugCable = nullptr;
@@ -211,6 +219,10 @@ namespace deluge::hid::encoders {
 DetentedEncoder select;
 ContinuousEncoder mod0;
 ContinuousEncoder mod1;
+// Only remote control turns these by number.
+DetentedEncoder& functionEncoderAt(size_t /*i*/) {
+	unbuiltFirmware();
+}
 ContinuousEncoder& modEncoderAt(size_t i) {
 	static ContinuousEncoder* const table[] = {&mod0, &mod1};
 	return *table[i];
