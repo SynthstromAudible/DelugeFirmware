@@ -25,7 +25,6 @@
 #include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/write_recorder.h"
-#include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "playback/recording_pass.h"
 #include "project/capture_stores.h"
@@ -76,7 +75,14 @@ Error apply_in_pass(Context& ctx, ReversibleEdit& edit, playback::RecordingPass 
 		return Error::BUG;
 	}
 	if (!actionLogger.may_open_step(ActionType::RECORD)) {
-		return apply(ctx, edit, static_cast<Action*>(nullptr)); // no step may hold it: unrecorded
+		// No step may hold it (the arrangement records): unrecorded, and with no commit of the recording before it, as
+		// an apply makes: a take's own commit writes this, and committing again would hand its clips in again
+		const std::expected<Inverse, Error> unrecorded = [&] {
+			const RecordNothing recording{ctx.model};
+			const project::LaneWriteScope scope{project::LaneWrite::Edit};
+			return edit.apply(ctx);
+		}();
+		return unrecorded ? Error::NONE : unrecorded.error();
 	}
 	project::Transaction transaction{ctx.model};
 	std::expected<Inverse, Error> inverse = [&] {

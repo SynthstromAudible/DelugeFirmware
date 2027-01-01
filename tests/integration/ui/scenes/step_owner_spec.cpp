@@ -19,6 +19,7 @@
 #include "model/edits/take_edits.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "playback/playback_handler.h"
 #include "playback/recording_pass.h"
 #include "ports/session_root.h"
 #include "ports/undo_navigation.h"
@@ -294,6 +295,18 @@ describe step_owner("an undo step found by its owner", ${
 		expect(deluge::model::pass_runs_open()).to_equal(std::size_t{1});
 		actionLogger.deleteAllLogs();
 		expect(deluge::model::pass_runs_open()).to_equal(std::size_t{0});
+		fresh();
+	});
+
+	it("writes a pass's mark unrecorded while the arrangement records, opening no step", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		const RecordingMode recording = playbackHandler.recording;
+		playbackHandler.recording = RecordingMode::ARRANGEMENT; // no undo while the arrangement records
+		expect(mark_take(*f.song, *f.clip, deluge::playback::current_pass())).to_equal(deluge::Error::NONE);
+		playbackHandler.recording = recording;
+		expect(take_marked(*f.song, *f.clip)).to_be_true();
+		expect(undo_steps()).to_equal(std::size_t{0});
 		fresh();
 	});
 
