@@ -24,7 +24,7 @@ task_build = importlib.import_module("task-build")
 
 @unittest.skipIf(os.name == "nt", "the stand-in for Robin is a shell script")
 class Building(unittest.TestCase):
-    """With stand-ins for Robin and robin/image.py that write down their arguments."""
+    """With a stand-in for Robin that writes down its arguments, and those it is to hand on to Cargo."""
 
     def setUp(self):
         self.tmp_dir = tempfile.TemporaryDirectory()
@@ -32,9 +32,6 @@ class Building(unittest.TestCase):
         self.log = self.root / "log"
         (self.root / "robin").mkdir(parents=True)
         (self.root / "robin/VERSION").write_text("abc123\n")
-        (self.root / "robin/image.py").write_text(
-            "import sys\nopen('log', 'a').write(' '.join(['image', *sys.argv[1:]]) + '\\n')\n"
-        )
         self.robin = self.program("bin", "robin")
 
     def tearDown(self):
@@ -43,7 +40,9 @@ class Building(unittest.TestCase):
     def program(self, folder: str, name: str, status: int = 0) -> Path:
         path = Path(self.tmp_dir.name) / folder / "robin"
         path.parent.mkdir(parents=True)
-        path.write_text(f'#!/bin/sh\necho "{name} $*" >> log\nexit {status}\n')
+        path.write_text(
+            f'#!/bin/sh\necho "{name} $*" >> log\necho "cargo: $DELUGE_CARGO_ARGS" >> log\nexit {status}\n'
+        )
         path.chmod(0o755)
         return path
 
@@ -51,43 +50,42 @@ class Building(unittest.TestCase):
         env = {"PATH": f"{self.robin.parent}:/usr/bin:/bin"}
         if robin:
             env["DELUGE_ROBIN"] = str(robin)
-        status = robin_build.build(self.root, config, list(more), verbose, env)
+        with contextlib.redirect_stdout(io.StringIO()):
+            status = robin_build.build(self.root, config, list(more), verbose, env)
         said = self.log.read_text().splitlines() if self.log.is_file() else []
         return status, said
 
-    def test_it_compiles_and_then_links(self):
-        self.assertEqual(
-            self.build(), (0, ["robin build firmware:app", "image firmware"])
-        )
+    def test_it_makes_the_image(self):
+        self.assertEqual(self.build(), (0, ["robin build firmware:image", "cargo: "]))
 
     def test_the_development_build(self):
         self.assertEqual(
             self.build("RelWithDebInfo"),
-            (0, ["robin build firmware-dev:app", "image firmware-dev"]),
+            (0, ["robin build firmware-dev:image", "cargo: "]),
         )
 
     def test_more_arguments_and_verbose_reach_cargo(self):
-        _, said = self.build(more=["--features", "x"], verbose=True)
+        _, said = self.build(more=["--features", "a b"], verbose=True)
         self.assertEqual(
             said,
             [
-                "robin build firmware:app --verbose",
-                "image firmware -- --verbose --features x",
+                "robin build firmware:image --verbose",
+                "cargo: --verbose --features 'a b'",
             ],
         )
 
     def test_the_variable_names_another_robin(self):
         _, said = self.build(robin=self.program("mine", "my-robin"))
-        self.assertEqual(said[0], "my-robin build firmware:app")
+        self.assertEqual(said[0], "my-robin build firmware:image")
 
     def test_one_that_cargo_installed_need_not_be_on_the_path(self):
         installed = self.program("home/.cargo/bin", "installed")
         env = {"PATH": "/usr/bin:/bin", "HOME": str(installed.parents[2])}
         self.assertEqual(robin_build.program(self.root, env), str(installed))
 
-    def test_nothing_is_linked_after_a_failure(self):
+    def test_a_failure_is_passed_on(self):
         status, said = self.build(robin=self.program("bad", "bad-robin", 3))
-        self.assertEqual((status, said), (3, ["bad-robin build firmware:app"]))
+        self.assertEqual((status, said[0]), (3, "bad-robin build firmware:image"))
 
     def test_without_robin_it_says_how_to_get_the_version_needed(self):
         with self.assertRaises(SystemExit) as stopped:

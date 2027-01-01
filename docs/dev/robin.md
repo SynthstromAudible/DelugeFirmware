@@ -41,15 +41,18 @@ worktree takes from there what the first has compiled. It has no use for `DELUGE
 to `cargo build`, as without `--robin`. `./dbt run` and `./dbt gdb` still use CMake's image; `./dbt run --file
 .robin/out/firmware/deluge.elf` loads Robin's.
 
-It runs two steps, which also work by themselves. `robin build firmware:app` compiles the code and lists it in
-`.robin/out/firmware/app.link.json`. `robin/image.py firmware` has Cargo link that with the Rust half, runs the checks
-that `./dbt build` runs on an image, and writes `deluge.elf`, `.hex` and `.uf2` beside the list. What comes after `--`,
-it passes on to `cargo build`.
+It runs `robin build firmware:image`, which also works by itself. Robin compiles the code and lists it in
+`.robin/out/firmware/app.link.json`. Then `image`, a [product][products] in `robin.toml`, runs `robin/image.py`: Cargo
+links that list with the Rust half, and the script runs the checks that `./dbt build` runs on an image, and writes
+`deluge.elf`, `.hex` and `.uf2`. Robin shows what Cargo and the script say once they are done. If anything fails, there
+is no image at all, not even the last one. `DELUGE_CARGO_ARGS` has more arguments for `cargo build`.
 
-`robin build firmware`, without `:app`, builds the same and the libraries that only other programs use. For the builds of
-the app and the plugins, name the target, as below.
+`robin build firmware:app` only compiles. `robin build firmware`, without a name, makes the image and the libraries that
+only other programs use. For the builds of the app and the plugins, name the target, as below.
 
-`--option` changes a build, as in `robin build firmware-dev:app --option log_floor=info`:
+[products]: https://github.com/FirestormAudio/robin-build/blob/main/docs/manifest.md#products
+
+`--option` changes a build, as in `robin build firmware-dev:image --option log_floor=info`:
 
 | Option | CMake's name | What it does |
 |---|---|---|

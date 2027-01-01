@@ -360,6 +360,12 @@ platform = "device"
 profile = "dev"
 options = { audit = "off", neon = "native", arm_kernels = "on", with_app = "yes", version = "project", release_type = "dev" }
 
+# What the device takes: Cargo links the Rust half with the list `app`. DELUGE_CARGO_ARGS has more arguments for it.
+[product.image]
+only = ["firmware", "firmware-dev"]
+run = ["{python}", "robin/image.py", "{app}", "{out}", "{jobs}"]
+outputs = ["deluge.elf", "deluge.hex", "deluge.uf2"]
+
 # Too large for the device: this only shows whether it compiles.
 [build.firmware-debug]
 platform = "device"

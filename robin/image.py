@@ -1,14 +1,17 @@
-"""Links the firmware that Robin has compiled, checks the image as `dbt build` does, and writes its .uf2.
+"""Links the firmware that Robin has compiled, checks the image as `dbt build` does, and writes its .hex and .uf2.
 
-Usage: robin/image.py [firmware | firmware-dev] [--jobs <number>] [-- <argument for cargo build> ...]
+Usage: robin/image.py <link list> <folder> <jobs>
 
-`robin build <build>:app` comes first. The image is .robin/out/<build>/deluge.elf, beside its .hex and .uf2.
+It is the command of the product `image` in robin.toml, which `robin build firmware:image` runs with the list
+app.link.json and a folder for the three files. DELUGE_CARGO_ARGS has more arguments for `cargo build`, written as for a
+shell.
 """
 
 import argparse
 import importlib
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -100,44 +103,25 @@ def check(image, is_bench):
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description=__doc__.splitlines()[0],
-        usage="%(prog)s [firmware | firmware-dev] [--jobs <number>] [-- <argument for cargo build> ...]",
-    )
-    parser.add_argument(
-        "build", nargs="?", default="firmware", choices=["firmware", "firmware-dev"]
-    )
-    parser.add_argument("--jobs", type=int, default=os.cpu_count())
-    given = sys.argv[1:]
-    at = given.index("--") if "--" in given else len(given)
-    args, more = parser.parse_args(given[:at]), given[at + 1 :]
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("list", type=Path)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("jobs", type=int)
+    args = parser.parse_args()
     toolchain_or_exit()
-    folder = ROOT / ".robin/out" / args.build
-    listed = folder / "app.link.json"
-    if not listed.is_file():
-        sys.exit(
-            f"there is no {listed.relative_to(ROOT)}: run `robin build {args.build}:app` first"
-        )
-    options = json.loads(listed.read_text())["options"]
-    image, file = folder / "deluge.elf", folder / "deluge.uf2"
-    for old in (
-        image,
-        file,
-        image.with_suffix(".hex"),
-    ):  # none may be left that is not of this link
-        old.unlink(missing_ok=True)
-
+    options = json.loads(args.list.read_text())["options"]
     linked = link(
-        {"DELUGE_DEVICE_LINK_LIST": str(listed)},
+        {"DELUGE_DEVICE_LINK_LIST": str(args.list)},
         options["log_floor"],
-        ROOT / ".robin/cargo",
+        # One for each of Robin's builds, which may run at once.
+        ROOT / "build/cargo-robin" / args.list.parent.name,
         args.jobs,
-        more,
+        shlex.split(os.environ.get("DELUGE_CARGO_ARGS", "")),
     )
-    unchecked = folder / "deluge.elf.unchecked"
-    shutil.copy2(linked, unchecked)
+    image = args.folder / "deluge.elf"
+    shutil.copy2(linked, image)
     try:
-        check(unchecked, options["dsp_bench"] == "on")
+        check(image, options["dsp_bench"] == "on")
     except (
         dbt.zero_sections.ZeroSectionError,
         dbt.memory_routines.MemoryRoutineError,
@@ -145,14 +129,14 @@ def main():
         sys.exit(str(error))
     except subprocess.CalledProcessError as error:
         sys.exit(error.returncode)
-    unchecked.replace(image)
     subprocess.run(
         [LLVM / "llvm-objcopy", "-O", "ihex", "-S", image, image.with_suffix(".hex")],
         check=True,
     )
-    if dbt.stage_uf2.stage(ROOT, dbt.sdk_config_args(ROOT), image, file):
+    if dbt.stage_uf2.stage(
+        ROOT, dbt.sdk_config_args(ROOT), image, image.with_suffix(".uf2")
+    ):
         sys.exit("the .uf2 could not be written")
-    print(f"{file.relative_to(ROOT)} is ready, with its .elf and .hex")
 
 
 if __name__ == "__main__":

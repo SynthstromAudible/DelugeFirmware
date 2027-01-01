@@ -7,9 +7,9 @@
 from __future__ import annotations
 
 import os
+import shlex
 import shutil
 import subprocess
-import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -47,19 +47,17 @@ def build(
     verbose: bool,
     env: Mapping[str, str] | None = None,
 ) -> int:
-    """Compiles the C++ with Robin, then links and checks the image with robin/image.py, which leaves it in
-    .robin/out/<build>/. CMake's build/ stays as it is."""
+    """Has Robin make the product `image` (robin.toml), which compiles the C++, links it with the Rust half and checks
+    the image (robin/image.py). It is left in .robin/out/<build>/. CMake's build/ stays as it is."""
     env = os.environ if env is None else env
     name = BUILDS[config]
     loud = ["--verbose"] if verbose else []
-    compiled = subprocess.run(
-        [program(root, env), "build", f"{name}:app", *loud],
+    done = subprocess.run(
+        [program(root, env), "build", f"{name}:image", *loud],
         cwd=root,
-        env=env,
+        env={**env, "DELUGE_CARGO_ARGS": shlex.join([*loud, *cargo_extra])},
         check=False,
     )
-    if compiled.returncode:
-        return compiled.returncode
-    more = [*loud, *cargo_extra]
-    link = [sys.executable, "robin/image.py", name, *(["--", *more] if more else [])]
-    return subprocess.run(link, cwd=root, env=env, check=False).returncode
+    if done.returncode == 0:
+        print(f".robin/out/{name}/deluge.uf2 is ready, with its .elf and .hex")
+    return done.returncode
