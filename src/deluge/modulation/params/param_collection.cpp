@@ -68,7 +68,7 @@ deluge::project::LaneView ParamCollection::playedLane(int32_t paramId) {
 		// The render plays the published lanes, framed by the published baselines; a lane being recorded plays what
 		// the render writes into its working copy, in the same frame, so a baseline turned mid-take moves it at its
 		// publish. A collection not yet published plays nothing (counted).
-		const deluge::modulation::LaneSnapshot* snapshot = published();
+		const deluge::modulation::LaneSnapshot* snapshot = played();
 		if (snapshot == nullptr) {
 			deluge::modulation::noteRenderUnpublishedRead();
 		}

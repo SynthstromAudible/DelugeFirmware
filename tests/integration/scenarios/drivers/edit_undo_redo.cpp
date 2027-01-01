@@ -7822,7 +7822,7 @@ void stagedSnapshotTarget(Song* song) {
 	}
 	modulation::markLanesChanged(collection);
 	modulation::publishDirtyLanes(true);
-	const modulation::LaneSnapshot* published = collection.published();
+	const modulation::LaneSnapshot* published = collection.newest();
 	check(published != nullptr && published->find(lane->paramId) != nullptr,
 	      "staged-snapshot: the collection is published with the lane");
 	if (published == nullptr) {
@@ -7857,7 +7857,7 @@ void stagedSnapshotTarget(Song* song) {
 	if (changed != nullptr) {
 		modulation::discardSnapshot(changed);
 	}
-	check(collection.published() == published && modulation::checkPublished(*song) > 0,
+	check(collection.newest() == published && modulation::checkPublished(*song) > 0,
 	      "staged-snapshot: building publishes nothing");
 	modulation::markLanesChanged(collection);
 	modulation::publishDirtyLanes(true);
@@ -10240,7 +10240,7 @@ void basePublishedTarget(Song* song) {
 		return bases;
 	};
 	const auto holds = [&](ParamCollection& collection) {
-		const modulation::LaneSnapshot* published = collection.published();
+		const modulation::LaneSnapshot* published = collection.newest();
 		const std::vector<modulation::LaneSnapshot::Base> model = basesOf(collection);
 		return published != nullptr && std::ranges::equal(published->bases(), model, [](const auto& a, const auto& b) {
 			       return a.key == b.key && a.clip_offset() == b.clip_offset();
@@ -10253,7 +10253,7 @@ void basePublishedTarget(Song* song) {
 			if (summary.paramCollection == nullptr) {
 				break;
 			}
-			if (summary.paramCollection->published() == nullptr) {
+			if (summary.paramCollection->newest() == nullptr) {
 				continue;
 			}
 			collections++;
@@ -10296,7 +10296,7 @@ void basePublishedTarget(Song* song) {
 	                                   0,        0,      deluge::edits::SetParamValue::Resolve::EXACT};
 	apply_checked(ctx, write);
 	modulation::publishDirtyLanes(true);
-	const modulation::LaneSnapshot* published = collection.published();
+	const modulation::LaneSnapshot* published = collection.newest();
 	check(published != nullptr && published->base_value(params::UNPATCHED_PORTAMENTO) == std::optional<int32_t>{edited},
 	      "base-published: a plain base edited while stopped is published");
 	check(modulation::checkPublished(*song) == 0, "base-published: every snapshot equals the model after the edit");
@@ -10311,12 +10311,12 @@ void basePublishedTarget(Song* song) {
 	deluge::edits::SetParamValue retry{*address, again, deluge::project::WhileRecording::Record,
 	                                   0,        0,     deluge::edits::SetParamValue::Resolve::EXACT};
 	apply_checked(ctx, retry); // the operation's end publishes, and that build fails
-	check(collection.published() == published, "base-published: a failed build keeps the published snapshot");
+	check(collection.newest() == published, "base-published: a failed build keeps the published snapshot");
 	check(modulation::publishFailures == failuresBefore + 1, "base-published: the failure is counted");
 	check(!deluge::memory::allocationFailurePending(), "base-published: the build tried the snapshot's allocation");
 	modulation::publishDirtyLanes(true);
-	check(collection.published() != nullptr
-	          && collection.published()->base_value(params::UNPATCHED_PORTAMENTO) == std::optional<int32_t>{again},
+	check(collection.newest() != nullptr
+	          && collection.newest()->base_value(params::UNPATCHED_PORTAMENTO) == std::optional<int32_t>{again},
 	      "base-published: the next publish takes the edit");
 	check(modulation::checkPublished(*song) == 0, "base-published: nothing stale after the retry");
 }
@@ -10346,7 +10346,7 @@ void routingPublishedTarget(Song* song) {
 	deluge::edits::Context ctx{*song, song->project};
 	const auto agrees = [&](const char* what) {
 		modulation::publishDirtyLanes(true);
-		const modulation::LaneSnapshot* published = cables.published();
+		const modulation::LaneSnapshot* published = cables.newest();
 		check(published != nullptr && published->routing() == cables.compiled()
 		          && (cables.numPatchCables == 0 || published->routing() != nullptr),
 		      what);
@@ -10360,10 +10360,10 @@ void routingPublishedTarget(Song* song) {
 		return;
 	}
 	loaded->hold(); // so a replaced routing cannot be freed and its block handed to the new one
-	const modulation::LaneSnapshot* loadedSnapshot = cables.published();
+	const modulation::LaneSnapshot* loadedSnapshot = cables.newest();
 	cables.setupPatching(*static_cast<SoundInstrument*>(clip->output), clip->paramManager);
 	modulation::publishDirtyLanes(true);
-	check(cables.compiled() == loaded && cables.published() == loadedSnapshot,
+	check(cables.compiled() == loaded && cables.newest() == loadedSnapshot,
 	      "routing-published: a recompile that routes the same keeps the routing and the snapshot");
 	if (cables.numUsablePatchCables > 0) {
 		std::bitset<kMaxNumPatchCables> fewer;
@@ -10388,7 +10388,7 @@ void routingPublishedTarget(Song* song) {
 		std::fprintf(io.out, "# random-to-cutoff-present-for-routing-published\n");
 		return;
 	}
-	const modulation::LaneSnapshot* before = cables.published();
+	const modulation::LaneSnapshot* before = cables.newest();
 	const modulation::CompiledRouting* held = before != nullptr ? before->routing() : nullptr;
 	const uint8_t heldUsable = held != nullptr ? held->num_usable() : 0;
 	const deluge::project::ParamAddress soundOwner = *deluge::edits::ownerAddressFor(*ms);
@@ -10402,7 +10402,7 @@ void routingPublishedTarget(Song* song) {
 		const modulation::LaneOperation operation;
 		check(apply_checked(ctx, add) == Error::NONE, "routing-published: add applies");
 		check(held == nullptr || cables.compiled() == held, "routing-published: the add compiles at the publish");
-		check(held == nullptr || (cables.published() == before && held->num_usable() == heldUsable),
+		check(held == nullptr || (cables.newest() == before && held->num_usable() == heldUsable),
 		      "routing-published: the routing stays while the publish is held off");
 	}
 	check(held == nullptr || cables.compiled() != held, "routing-published: the publish compiles a new routing");
@@ -10463,7 +10463,7 @@ void cliplessPublishedTarget(Song* song) {
 			if (summary.paramCollection == nullptr) {
 				break;
 			}
-			unpublished += (summary.paramCollection->published() == nullptr) ? 1 : 0;
+			unpublished += (summary.paramCollection->newest() == nullptr) ? 1 : 0;
 		}
 	}
 	check(unpublished == 0, "clipless-published: every clipless collection has a snapshot");
@@ -10483,8 +10483,7 @@ void cliplessPublishedTarget(Song* song) {
 	}
 	modulation::markLanesChanged(*collection);
 	modulation::publishDirtyLanes(true);
-	check(collection->published() != nullptr
-	          && collection->published()->clip_offset(key) == std::optional<int64_t>{written},
+	check(collection->newest() != nullptr && collection->newest()->clip_offset(key) == std::optional<int64_t>{written},
 	      "clipless-published: a base written to a clipless set is published");
 
 	// A sound drum's clipless set is walked too: one given to a drum with a row (which the render does not play) for
@@ -10516,7 +10515,7 @@ void cliplessPublishedTarget(Song* song) {
 		if (summary.paramCollection == nullptr) {
 			break;
 		}
-		drumUnpublished += (summary.paramCollection->published() == nullptr) ? 1 : 0;
+		drumUnpublished += (summary.paramCollection->newest() == nullptr) ? 1 : 0;
 	}
 	check(drumUnpublished == 0, "clipless-published: a sound drum's clipless set is published");
 	ParamCollection* drumCollection = slot.summaries[0].paramCollection;
@@ -10531,8 +10530,8 @@ void cliplessPublishedTarget(Song* song) {
 		}
 		modulation::markLanesChanged(*drumCollection);
 		modulation::publishDirtyLanes(true);
-		check(drumCollection->published() != nullptr
-		          && drumCollection->published()->clip_offset(drumKey) == std::optional<int64_t>{drumWritten},
+		check(drumCollection->newest() != nullptr
+		          && drumCollection->newest()->clip_offset(drumKey) == std::optional<int64_t>{drumWritten},
 		      "clipless-published: a base written to a drum's clipless set is published");
 	}
 	slot.destructAndForgetParamCollections();

@@ -41,7 +41,6 @@
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/source_bridge.h"
 #include "model/sample/sample.h"
-#include "modulation/params/lane_retire.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_manager.h"
@@ -500,9 +499,6 @@ DELUGE_STUB_DATA(stub_vtableParamManagerForTimeline, "_ZTV23ParamManagerForTimel
 ParamCollection::ParamCollection(int32_t newObjectSize, ParamCollectionSummary* summary) : objectSize(newObjectSize) {
 }
 ParamCollection::~ParamCollection() = default;
-// The mock's collections never publish: their lane slots hold nothing for the deleter to free.
-void deluge::modulation::LaneSnapshotDelete::operator()(LaneSnapshot* /*snapshot*/) const noexcept {
-}
 void ParamCollection::setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStack, bool reversed) {
 }
 void ParamCollection::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane,

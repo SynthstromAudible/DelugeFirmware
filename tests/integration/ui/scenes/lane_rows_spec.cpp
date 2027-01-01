@@ -203,14 +203,14 @@ describe lane_rows("a publish built from one read of its collection", ${
 		PatchCableSet& cables = *f.clip->paramManager.getPatchCableSet();
 		expect(modulation::publishSongLanes(*f.song)).to_be_true();
 		expect(modulation::checkPublished(*f.song)).to_equal(0);
-		const LaneSnapshot* setSnapshot = set.published();
-		const LaneSnapshot* cableSnapshot = cables.published();
+		const LaneSnapshot* setSnapshot = set.newest();
+		const LaneSnapshot* cableSnapshot = cables.newest();
 		const uint32_t setPublications = set.publications();
 		const uint32_t cablePublications = cables.publications();
 		expect(setSnapshot->count).to_be_greater_than(0u); // the automated lane is an entry the compare walks
 		expect(modulation::publishSongLanes(*f.song)).to_be_true();
-		expect(set.published()).to_equal(setSnapshot);
-		expect(cables.published()).to_equal(cableSnapshot);
+		expect(set.newest()).to_equal(setSnapshot);
+		expect(cables.newest()).to_equal(cableSnapshot);
 		expect(set.publications()).to_equal(setPublications);
 		expect(cables.publications()).to_equal(cablePublications);
 	});

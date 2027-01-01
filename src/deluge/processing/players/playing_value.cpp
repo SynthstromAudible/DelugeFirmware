@@ -96,7 +96,7 @@ int32_t unplayedValue(const ParamCollection& collection, int32_t key) {
 		const project::ParamRange range = const_cast<ParamCollection&>(collection).paramRange();
 		return at(project::LaneView::of(*lane, baseline, range), project::base_value(baseline, *lane, range));
 	}
-	if (const modulation::LaneSnapshot* published = collection.published()) {
+	if (const modulation::LaneSnapshot* published = render ? collection.played() : collection.newest()) {
 		if (const std::optional<int32_t> base = published->base_value(key)) {
 			const modulation::PublishedLane* lane = published->find(key);
 			return at(lane != nullptr ? lane->view(published->frame(key)) : project::LaneView{}, *base);
@@ -113,7 +113,7 @@ int32_t unplayedValue(const ParamCollection& collection, int32_t key) {
 bool containsSomething(const ParamCollection& collection, int32_t key, uint32_t neutral) {
 	if (memory::onRenderTier()) {
 		// The render reads the published lane
-		const modulation::LaneSnapshot* published = collection.published();
+		const modulation::LaneSnapshot* published = collection.played();
 		if (published == nullptr) {
 			modulation::noteRenderUnpublishedRead();
 		}

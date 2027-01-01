@@ -43,7 +43,8 @@ public:
 	[[nodiscard]] int32_t base(int32_t key) const;
 	/// @brief The range its params play within.
 	[[nodiscard]] project::ParamRange range() const;
-	/// @brief The published snapshot, or nullptr before the first publish.
+	/// @brief The snapshot this tier reads: on the render the one it plays, on the interaction tier the newest; nullptr
+	///        before the first publish.
 	[[nodiscard]] const modulation::LaneSnapshot* snapshot() const;
 	/// @brief A number that changes when what the set plays may have: a publish, a staged swap, a working copy made or
 	///        ended.

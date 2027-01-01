@@ -482,7 +482,7 @@ void appendRepeatIntoCopies(ParamCollection& collection, ParamCollection& source
 	if (!collection.hasWorkingCopies()) {
 		return;
 	}
-	const LaneSnapshot* published = source.published();
+	const LaneSnapshot* published = source.played();
 	collection.forEachAppendedKey(source, sourceSummary, [&](int32_t key) {
 		Entry* entry = entryOf(collection, key);
 		if (entry == nullptr || !live(*entry)) {
@@ -516,7 +516,7 @@ void reserveRepeatInCopies(ParamCollection& collection, ParamCollection& source,
 	if (!collection.hasWorkingCopies()) {
 		return;
 	}
-	const LaneSnapshot* published = source.published();
+	const LaneSnapshot* published = source.newest(); // the render appends from it once it is played
 	collection.forEachAppendedKey(source, sourceSummary, [&](int32_t key) {
 		Entry* entry = entryOf(collection, key);
 		const PublishedLane* src = published != nullptr ? published->find(key) : nullptr;

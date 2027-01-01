@@ -35,7 +35,6 @@
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/arp_param_set.h" // IWYU pragma: keep — defines ArpParamSet, whose pointer converts to its base ParamCollection
 #include "modulation/params/cable_structure.h"
-#include "modulation/params/lane_retire.h"
 #include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_collection_summary.h"
@@ -295,67 +294,84 @@ void LanePublication::gone(ParamCollection& collection) {
 	// collection being destroyed is already out of the render's reach (or the collection itself would be read freed).
 	// Retiring would also hold back a load's wait for the outgoing song, whose collections go when it is freed. Each
 	// snapshot lets go of its lanes, a lane going with the last snapshot holding it, whichever order they go in.
-	const auto held = collection.lanes_.release_all();
+	const std::array held{collection.handed_back_.exchange(nullptr, std::memory_order_acq_rel),
+	                      collection.next_repeat_.exchange(nullptr, std::memory_order_acq_rel),
+	                      collection.played_.exchange(nullptr, std::memory_order_acq_rel)};
+	collection.newest_ = nullptr;
 	if (deluge::memory::onRenderTier()) {
 #if ALPHA_OR_BETA_VERSION
 		renderLaneReleases++; // the interaction tier alone counts lanes' holders: these are left unfreed
 #endif
 		return;
 	}
-	for (const LaneSnapshot* snapshot : {held.displaced, held.staged, held.current}) {
+	for (LaneSnapshot* snapshot : held) {
 		if (snapshot != nullptr) {
-			LaneSnapshot::release(const_cast<LaneSnapshot*>(snapshot));
+			LaneSnapshot::release(snapshot);
 		}
 	}
 }
 
 bool LanePublication::stagedAgainst(const ParamCollection& collection, uint32_t sourcePublications) {
-	return collection.lanes_.staged() != nullptr && collection.stagedAgainst_ == sourcePublications;
+	return collection.next_repeat_.load(std::memory_order_acquire) != nullptr
+	       && collection.stagedAgainst_ == sourcePublications;
 }
 
 bool LanePublication::stage(ParamCollection& collection, LaneSource lanes, uint32_t sourcePublications) {
 	if (!settleStaged(collection)) {
 		return false;
 	}
-	// Nothing is staged now, so the render cannot swap: the published snapshot stays as it is while this builds
+	// No next repeat waits now, so the render cannot swap: the played snapshot, the newest, stays while this builds.
 	// The bases are the collection's own: a repeat appends nodes, never a base
 	LaneSnapshot* staged = buildSnapshot(
-	    lanes, [&](BaseVisit visit) { collection.forEachBase(visit); }, collection.published(),
+	    lanes, [&](BaseVisit visit) { collection.forEachBase(visit); }, collection.newest(),
 	    collection.cableStructure(), collection.paramRange());
 	if (staged == nullptr) {
 		return false;
 	}
 	collection.stagedAgainst_ = sourcePublications;
-	collection.lanes_.stage(ParamCollection::LaneSlot::Owned{staged}); // settled: it replaces and retires nothing
+	collection.next_repeat_.store(staged, std::memory_order_release); // settled: it replaces nothing
 	return true;
 }
 
 bool LanePublication::canSwap(const ParamCollection& collection) {
-	return collection.lanes_.staged() != nullptr && !collection.lanes_.displaced_held();
+	return collection.next_repeat_.load(std::memory_order_acquire) != nullptr
+	       && collection.handed_back_.load(std::memory_order_acquire) == nullptr;
 }
 
 void LanePublication::swap(ParamCollection& collection) {
-	if (!collection.lanes_.take_staged([](const LaneSnapshot&) noexcept { return true; })) {
-		return; // canSwap() said it could: only the render takes, and the interaction tier stages nothing over one
+	// The interaction tier drops a next repeat only with the render held off: canSwap() said this one waits
+	LaneSnapshot* next = collection.next_repeat_.exchange(nullptr, std::memory_order_acq_rel);
+	if (next == nullptr) {
+		return;
 	}
+	collection.handed_back_.store(collection.played_.exchange(next, std::memory_order_acq_rel),
+	                              std::memory_order_release);
 	collection.publications_.fetch_add(1, std::memory_order_release);
 	ParamCollection::noteSetChanged();
 }
 
 bool LanePublication::settleStaged(ParamCollection& collection) {
-	if (collection.lanes_.staged() == nullptr && !collection.lanes_.displaced_held()) {
+	if (collection.next_repeat_.load(std::memory_order_acquire) == nullptr
+	    && collection.handed_back_.load(std::memory_order_acquire) == nullptr) {
 		return true;
 	}
 	try {
-		collection.lanes_.reserve_stage();
+		AudioEngine::reserveRetirements(2);
 	} catch (...) {
 		return false; // no room to retire them: both stay
 	}
-	// With the render held off, so it cannot take the staged snapshot in between: the published one is then stable
+	// With the render held off, so it cannot take the next repeat in between: the played snapshot is then stable
 	AudioExcludedSection masked;
 	noteLaneRenderHold();
-	collection.lanes_.retire_displaced();
-	collection.lanes_.discard_staged();
+	if (LaneSnapshot* replaced = collection.handed_back_.exchange(nullptr, std::memory_order_acq_rel)) {
+		// A swap leaves the interaction tier's newest the snapshot it replaced: nothing is published over a waiting
+		// repeat, which a publish settles first
+		collection.newest_ = collection.played();
+		AudioEngine::retireMemoryReserved(replaced, &LaneSnapshot::release);
+	}
+	if (LaneSnapshot* dropped = collection.next_repeat_.exchange(nullptr, std::memory_order_acq_rel)) {
+		AudioEngine::retireMemoryReserved(dropped, &LaneSnapshot::release);
+	}
 	return true;
 }
 
@@ -391,7 +407,7 @@ bool LanePublication::matches(ParamCollection& collection) {
 }
 
 bool LanePublication::matches(ParamCollection& collection, std::span<const LaneRow> rows) {
-	const LaneSnapshot* published = collection.published();
+	const LaneSnapshot* published = collection.newest();
 	if (published == nullptr) {
 		return false;
 	}
@@ -519,24 +535,9 @@ void discardSnapshot(const LaneSnapshot* snapshot) {
 	LaneSnapshot::release(const_cast<LaneSnapshot*>(snapshot));
 }
 
-std::size_t LaneRetire::room_for(const LaneSnapshot& /*old*/, const LaneSnapshot* /*successor*/) noexcept {
-	return 1; // the snapshot alone: its lanes go with it, each with the last snapshot holding it
-}
-
-void LaneRetire::reserve(std::size_t n) {
-	AudioEngine::reserveRetirements(n);
-}
-
-void LaneRetire::retire(LaneSnapshot* old, const LaneSnapshot* /*successor*/) noexcept {
-	AudioEngine::retireMemoryReserved(old, &LaneSnapshot::release);
-}
-
-void LaneSnapshotDelete::operator()(LaneSnapshot* snapshot) const noexcept {
-	LaneSnapshot::release(snapshot);
-}
-
 bool LanePublication::publish(ParamCollection& collection, ParamManagerForTimeline& manager) {
-	// The staged and superseded snapshots share lanes with the published one, which this retires
+	// A waiting next repeat is dropped and the snapshot a swap replaced reclaimed first: both were built from the
+	// newest
 	if (!settleStaged(collection)) {
 		return false;
 	}
@@ -545,10 +546,10 @@ bool LanePublication::publish(ParamCollection& collection, ParamManagerForTimeli
 		return false;
 	}
 	const std::span<const LaneRow> rows = scratchRows();
-	if (collection.published() != nullptr && matches(collection, rows)) {
+	if (collection.newest() != nullptr && matches(collection, rows)) {
 		return true;
 	}
-	const LaneSnapshot* old = collection.published();
+	const LaneSnapshot* old = collection.newest();
 	LaneSnapshot* next = buildSnapshot(rows, old, collection.cableStructure(), collection.paramRange());
 	if (next == nullptr) {
 		return false;
@@ -556,7 +557,7 @@ bool LanePublication::publish(ParamCollection& collection, ParamManagerForTimeli
 
 	// Room to retire what the new snapshot replaces, made before the swap so retiring it cannot fail
 	try {
-		collection.lanes_.reserve_publish(next);
+		AudioEngine::reserveRetirements(1);
 	} catch (...) {
 		discardSnapshot(next);
 		return false;
@@ -569,7 +570,10 @@ bool LanePublication::publish(ParamCollection& collection, ParamManagerForTimeli
 		noteLaneRenderHold();
 		deluge::memory::NoAllocationScope noAllocation;
 		deluge::playback::MaskedSpan span{"publishLanes"};
-		collection.lanes_.publish(ParamCollection::LaneSlot::Owned{next}); // retires the old one, into the room made
+		collection.newest_ = next;
+		if (LaneSnapshot* replaced = collection.played_.exchange(next, std::memory_order_acq_rel)) {
+			AudioEngine::retireMemoryReserved(replaced, &LaneSnapshot::release); // into the room made
+		}
 		collection.publications_.fetch_add(1, std::memory_order_release);
 		ParamCollection::noteSetChanged();
 		if (old != nullptr) { // a first publish replaces the model the render read, which holds the same lanes
@@ -615,7 +619,7 @@ void LanePublication::walkDirty(bool settle) {
 	// A collection stays marked until the job settles: a caller may still write a lane it holds after this publish,
 	// and the next publish point takes that write.
 	forEachPlayedCollection(*currentSong, [&](ParamCollection& collection, ParamManagerForTimeline& manager) {
-		if (!collection.lanesDirty_ && collection.published() != nullptr) {
+		if (!collection.lanesDirty_ && collection.newest() != nullptr) {
 			return;
 		}
 		if (!publish(collection, manager)) {
@@ -656,7 +660,7 @@ bool LanePublication::publishSong(Song& song, uint32_t& collections) {
 int32_t LanePublication::check(Song& song) {
 	int32_t differing = 0;
 	forEachPlayedCollection(song, [&](ParamCollection& collection, ParamManagerForTimeline&) {
-		if (collection.published() != nullptr && !matches(collection)) {
+		if (collection.newest() != nullptr && !matches(collection)) {
 			differing++;
 		}
 	});
@@ -680,7 +684,10 @@ bool LanePublication::publishManager(ParamManagerForTimeline& manager) {
 int32_t LanePublication::stagedLeft(Song& song) {
 	int32_t left = 0;
 	forEachPlayedCollection(song, [&](ParamCollection& collection, ParamManagerForTimeline&) {
-		left += (collection.lanes_.staged() != nullptr || collection.lanes_.displaced_held()) ? 1 : 0;
+		left += (collection.next_repeat_.load(std::memory_order_acquire) != nullptr
+		         || collection.handed_back_.load(std::memory_order_acquire) != nullptr)
+		            ? 1
+					: 0;
 	});
 	return left;
 }

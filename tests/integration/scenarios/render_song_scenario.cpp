@@ -1153,7 +1153,7 @@ std::optional<deluge::project::LaneView> playedLane(ParamCollection& collection,
 	if (const deluge::project::DocAutoParam* copy = deluge::modulation::workingCopy(collection, paramId)) {
 		return deluge::project::LaneView::of(*copy, 0, deluge::project::kFullRange);
 	}
-	const deluge::modulation::LaneSnapshot* snapshot = collection.published();
+	const deluge::modulation::LaneSnapshot* snapshot = collection.played();
 	if (snapshot == nullptr) {
 		return std::nullopt;
 	}
@@ -1194,7 +1194,7 @@ void checkRepeatPlayed(ParamManager& mine, ParamManager& theirs, int32_t oldLeng
 			break;
 		}
 		// What the source plays, as the render reads it: its published lanes
-		const deluge::modulation::LaneSnapshot* sources = sourceCollection->published();
+		const deluge::modulation::LaneSnapshot* sources = sourceCollection->played();
 		if (sources == nullptr) {
 			continue; // not published yet, which RS-SNAPSHOT counts
 		}

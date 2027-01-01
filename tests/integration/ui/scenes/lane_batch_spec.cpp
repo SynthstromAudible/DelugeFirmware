@@ -68,7 +68,7 @@ void write_base(spec::SongFixture& f, int32_t value) {
 
 /// @return The base the render plays for @p f's kParam: the played snapshot's, or none before its first.
 std::optional<int32_t> played_base(spec::SongFixture& f) {
-	const modulation::LaneSnapshot* played = set_of(f).published();
+	const modulation::LaneSnapshot* played = set_of(f).played();
 	return played != nullptr ? played->base_value(kParam) : std::nullopt;
 }
 

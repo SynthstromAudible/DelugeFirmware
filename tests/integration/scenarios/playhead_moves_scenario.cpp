@@ -411,7 +411,7 @@ bool selfTestPublishOutOfMemory() {
 	};
 	edit(0);
 	deluge::modulation::publishDirtyLanes(true);
-	const deluge::modulation::LaneSnapshot* first = set.published();
+	const deluge::modulation::LaneSnapshot* first = set.newest();
 
 	edit(1000);
 	bool counted = true;
@@ -424,11 +424,11 @@ bool selfTestPublishOutOfMemory() {
 #if ALPHA_OR_BETA_VERSION
 	counted = deluge::modulation::publishFailures == failuresBefore + 1;
 #endif
-	const bool kept = set.published() == first;
+	const bool kept = set.newest() == first;
 
 	deluge::modulation::publishDirtyLanes(true);
-	const deluge::modulation::PublishedLane* now = (set.published() != nullptr) ? set.published()->find(p) : nullptr;
-	const bool republished = set.published() != first && now != nullptr && now->equals(*set.docForParam(p));
+	const deluge::modulation::PublishedLane* now = (set.newest() != nullptr) ? set.newest()->find(p) : nullptr;
+	const bool republished = set.newest() != first && now != nullptr && now->equals(*set.docForParam(p));
 
 	{
 		const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};

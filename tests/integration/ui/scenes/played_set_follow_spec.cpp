@@ -170,13 +170,13 @@ describe played_set_follow(
 		        auto* clip = static_cast<InstrumentClip*>(f.song->live.clips.session_clips[0]); // the newest
 		        expect(clip->output).to_equal(static_cast<Output*>(&synth));
 		        PatchedParamSet& patched = *clip->paramManager.getPatchedParamSet();
-		        expect(patched.published()).to_be_null();
+		        expect(patched.newest()).to_be_null();
 		        // Making it active binds the synth's player, on the interaction tier
 		        alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
 		        (void)synth.setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, clip),
 				                          PgmChangeSend::NEVER);
 		        synth.bindPlayer();
-		        expect(patched.published()).not_().to_be_null();
+		        expect(patched.newest()).not_().to_be_null();
 		        const int32_t bound = synth.player().patched(params::LOCAL_LPF_FREQ);
 		        const uint32_t reads = deluge::modulation::renderUnpublishedReads;
 		        {
@@ -196,7 +196,7 @@ describe played_set_follow(
 		        auto& synth = *static_cast<SoundInstrument*>(f.instrument);
 		        PatchedParamSet& patched = *f.clip->paramManager.getPatchedParamSet();
 		        set_base(patched, params::LOCAL_LPF_FREQ);
-		        const deluge::modulation::LaneSnapshot* const before = patched.published();
+		        const deluge::modulation::LaneSnapshot* const before = patched.newest();
 		        expect(before).not_().to_be_null();
 		        // A set held or hibernating while its lanes move: no walk visits it, nothing marked reaches a publish
 		        {
@@ -209,7 +209,7 @@ describe played_set_follow(
 		        (void)synth.setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip),
 				                          PgmChangeSend::NEVER);
 		        synth.bindPlayer();
-		        expect(patched.published()).not_().to_equal(before);
+		        expect(patched.newest()).not_().to_equal(before);
 		        expect(synth.player().patched(params::LOCAL_LPF_FREQ)).to_equal(kNewBase);
 		        synth.player().unbind();
 		        deluge::test::make_current(nullptr);

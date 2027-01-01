@@ -1331,7 +1331,7 @@ describe layered_editing("Layered editing", ${
 			const auto published = [&] {
 				deluge::modulation::markLanesChanged(*lane->collection);
 				deluge::modulation::publishDirtyLanes(true);
-				const deluge::modulation::LaneSnapshot* snapshot = lane->collection->published();
+				const deluge::modulation::LaneSnapshot* snapshot = lane->collection->newest();
 				return snapshot != nullptr ? snapshot->find(lane->param_id) : nullptr;
 			};
 			const deluge::modulation::PublishedLane* first = published();
