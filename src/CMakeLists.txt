@@ -24,7 +24,7 @@ add_subdirectory(midi)       # deluge_midi: pure MIDI protocol library (app + te
 add_subdirectory(project) # deluge_project: the project model (deluge::project::Song)
 add_subdirectory(commands) # deluge_commands: the undo history's API (deluge.commands.history)
 add_subdirectory(host/midi) # deluge_host_midi: the host's MIDI runtime (deluge.host.midi.control, the dispatcher)
-add_subdirectory(synth)      # deluge_synth: the synth library (sources, modulation core)
+add_subdirectory(synth)      # deluge_synth_*: the contracts every instrument implements
 add_subdirectory(instruments/modern) # the modern instrument: its state, its render tier and its glue
 add_subdirectory(ui)         # deluge_ui_*: gfx, widgets, controls, shell, the waveform view and the scenes (src/ui/CMakeLists.txt)
 add_subdirectory(storage/files) # deluge_storage_files: the browser's name order

@@ -10,9 +10,7 @@
 /// @brief Host stand-ins for the ports a synth::Voice's sources play through: a sample held in memory, and a DX7
 /// voice and live input that make no sound.
 
-#include "synth/sources/dx7/dx_voice_port.h"
-#include "synth/sources/input/audio_input_port.h"
-#include "synth/sources/sample/sample_playback_port.h"
+import deluge.instruments.classic.audio.ports;
 
 #include <cstdint>
 #include <span>
@@ -24,7 +22,7 @@ import deluge.dsp.fixed.sample_read;
 namespace deluge::synth::test {
 
 /// @brief A mono 16-bit sample of @p frames frames, read at the rate the voice asks for, with no loop.
-class FakeSamplePort : public SamplePlaybackPort {
+class FakeSamplePort : public instruments::classic::audio::ports::SamplePlaybackPort {
 public:
 	FakeSamplePort() = default;
 	explicit FakeSamplePort(int32_t frames) : frames_{frames} {}
@@ -98,7 +96,7 @@ private:
 };
 
 /// @brief A DX7 voice port that never sounds.
-class FakeDxPort final : public DxVoicePort {
+class FakeDxPort final : public instruments::classic::audio::ports::DxVoicePort {
 public:
 	bool note_on(void* /*patch*/, int /*midinote*/, int /*velocity*/) override { return true; }
 	void keyup() override {}
@@ -111,7 +109,7 @@ public:
 };
 
 /// @brief A live input with nothing plugged in.
-class FakeInputPort final : public AudioInputPort {
+class FakeInputPort final : public instruments::classic::audio::ports::AudioInputPort {
 public:
 	[[nodiscard]] uint32_t sample_time() const override { return 0; }
 	[[nodiscard]] bool stereo_input_available() const override { return false; }

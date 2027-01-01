@@ -516,6 +516,14 @@ describe arrangement_playback_facts("playback::Arrangement raises facts, whateve
 		expect(deluge::ui::scenes::automation::AutomationScene::keeps_held_screen(raised)).to_equal(true);
 	});
 
+	it("asks for MIDI follow's feedback when an instance makes its clip the track's active one, not when it was already", _ {
+		ArrangedSong song;
+		expect(has(tick_arrangement(-1), deluge::base::notify::Dirty::FollowFeedback)).to_equal(0);
+		const deluge::base::notify::DirtySet raised = tick_arrangement(4 * song.loop - 1);
+		expect(has(raised, deluge::base::notify::Dirty::FollowFeedback)).to_equal(1);
+		expect(deluge::ui::scenes::automation::AutomationScene::keeps_held_screen(raised)).to_equal(true);
+	});
+
 	it("asks for the sidebar when a session clip's instance begins, not for an arrangement-only clip's", _ {
 		ArrangedSong song;
 		expect(has(tick_arrangement(-1), deluge::base::notify::Dirty::GridSidebar)).to_equal(1);

@@ -88,8 +88,8 @@ SCOPE: dict[str, tuple[str, ...] | None] = {
         "AudioEngine::setDireness(",
         "AudioEngine::cullVoices(",
     ),
-    "src/synth/sources/sample/sample_source.cpp": (
-        "SampleSource::stretch_to_undo_pitch(",
+    "src/instruments/classic/audio/sources/sample.cpp": (
+        "deluge::instruments::classic::audio::sources::detail::PitchUndo::ratio(",
     ),
 }
 # The pools source_coverage.sh reports: only renders compared with a record count.

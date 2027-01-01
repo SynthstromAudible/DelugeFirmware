@@ -29,7 +29,9 @@ import deluge.midi.device;
 #include "model/instrument/rendering_drums.h"
 #include "model/output.h"
 #include "modulation/arpeggiator.h"
+#include "processing/players/binding.h"
 #include "processing/players/player_block.h"
+#include "processing/players/row_player.h"
 #include "processing/players/sound_player.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
@@ -157,9 +159,13 @@ public:
 	/// @brief @p drum's part of the switch routine: bound to its row in the active clip, else its clipless set (none
 	///        while the clip has no row for it), its patching from its player.
 	void bindDrum(SoundDrum& drum);
-	/// @brief The params @p drum's player binds to: its row's in the active clip; none with an active clip and no row;
-	///        its clipless set with no active clip.
-	[[nodiscard]] ParamManagerForTimeline* drumParams(SoundDrum& drum);
+	/// @brief The params @p drum plays: its row's in the active clip (on the render, where it plays the clip's rows as
+	///        published, its row player's box: model::RowParams); none with an active clip and no row (or no row
+	///        player); a sound drum's clipless set with no active clip.
+	[[nodiscard]] ParamManagerForTimeline* played_params(Drum& drum) noexcept;
+	/// @brief [render] The sound drum's player of the kit row @p row plays as published, where it plays the row's
+	///        params; null for any other row.
+	[[nodiscard]] deluge::players::Binding* drum_player_of(const deluge::players::RowPlayer& row);
 	/// @brief [render] The kit's own player where it plays @p clip's sets, and the clip player.
 	[[nodiscard]] deluge::players::OwnerPlayers playersFor(Clip& clip) override;
 	/// @brief [render] The row's sound drum's player where it plays @p row's sets, and the clip player's of the row.
@@ -276,9 +282,27 @@ public:
 	///        (ArpeggiatorForKit::rederive), reading the rows' own drums, as the render does. Every use of the
 	///        arpeggiator (a note-on or note-off, the render's and the tick's step) does this first.
 	void rederive_arp();
+	/// @brief [interaction] @p clip's rows changed (a row deleted, or its drum changed): where it is the active clip,
+	///        its held arp notes are derived again from the rows, the render held off, so a note whose row went ends
+	///        (the render, which plays the rows as published, cannot tell a row gone from one it has yet to take).
+	void rederive_arp_after_rows(const InstrumentClip& clip);
+
+	/// @return The code the kit arpeggiator plays @p drum's row by: on the render, playing the active clip's rows as
+	///         published, the row's slot in the clip's player; else its place in the clip's row list. -1: the active
+	///         clip has no row for it. Held notes keep their lanes, so a code from either tier is made right again
+	///         at the arpeggiator's next use (rederive_arp()).
+	/// @param hint A stack whose row may be the drum's (the sequencer's and auditioning's), found without a search.
+	[[nodiscard]] int32_t arp_code_of(const Drum& drum, const ModelStackWithNoteRow* hint = nullptr);
 
 private:
-	NoteRow* getNoteRowForDrumInActiveClip(ModelStackWithThreeMainThings* modelStack, Drum* drum, int32_t* index);
+	/// What a kit arpeggiator code plays: its row's drum and params, and its model row where the tier walks the rows.
+	struct ArpRow {
+		Drum* drum;
+		ParamManagerForTimeline* params;
+		NoteRow* row;
+	};
+	/// @return The row the code @p code names, as arp_code_of() codes it; none past the rows.
+	[[nodiscard]] std::optional<ArpRow> arp_row_at(int32_t code);
 	/// @brief Renders the kit's drums into its channel's buffer, each through its own effects.
 	/// @param modelStack The kit's model stack; its timeline counter may be null.
 	/// @param buffer The channel's buffer, zeroed; the drums add into it.

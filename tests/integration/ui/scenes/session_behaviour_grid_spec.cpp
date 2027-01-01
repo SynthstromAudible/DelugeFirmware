@@ -373,7 +373,7 @@ describe session_grid_edit("scenes/session the grid's Edit mode", $ {
 		auto* const target = static_cast<AudioOutput*>((*track)->output);
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			from->setInputChannel(from->inputChannel == AudioInputChannel::LEFT ? AudioInputChannel::RIGHT
+			from->setInputChannel(from->playedInputChannel() == AudioInputChannel::LEFT ? AudioInputChannel::RIGHT
 			                                                                    : AudioInputChannel::LEFT);
 		}
 		const deluge::project::DocOutput target_before = output_record(*target);
@@ -384,7 +384,7 @@ describe session_grid_edit("scenes/session the grid's Edit mode", $ {
 		const std::expected<Clip*, sm::EditRefusal> made = sm::grid_create_clip(3, target, source, nullptr);
 
 		expect(made.has_value() ? (*made)->output : nullptr).to_equal(static_cast<Output*>(target));
-		expect(target->inputChannel).to_equal(from->inputChannel);
+		expect(target->playedInputChannel()).to_equal(from->playedInputChannel());
 		expect(p.undo_depth()).to_equal(2);
 		expect(p.undo()).to_be_true();
 		expect(outputs(p)).to_equal(before);

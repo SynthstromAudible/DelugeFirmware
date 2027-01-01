@@ -49,14 +49,14 @@ src/                      directories and CMakeLists.txt only
     drivers/              deluge.dsp.drivers: the loops that run kernels over blocks
     fixed/                deluge.dsp.fixed.<dir>: the fixed-point components, a module per directory and sample_format
     fp/                   deluge.dsp.fp.<dir>: the f32 kernels, a module per directory
-  synth/                  deluge::synth      the voice-building library, templated over a numeric backend
-    sources/              L1 sources
-    engines/              L1 engines and the engine API; foreign engines' adapters
-    voice/                L2 voice kernel
-    matrix/               the mod-matrix evaluator
+  synth/                  deluge::synth      the contracts every instrument implements, templated over a numeric
+                          backend: deluge.synth.source, .engine and .voice; foreign engines' adapters later
   instruments/            deluge::instruments  one directory per instrument plugin (L3)
-    classic/              the q31 instrument: Fixed backend, params, codec, legacy file format, sound FX chain,
-                          clap/ (its CLAP export)
+    classic/              the q31 instrument: its public modules (types, state, params, patch); audio/ (the
+                          render tier, private to it: deluge.instruments.classic.audio.backend (the Fixed backend),
+                          .engine_table, .controls, .ports, .sources, .voicing and .engines, and the voice, matrix
+                          and modulation family headers); the glue (plugin, codec, legacy file format, sound FX chain,
+                          deluge.instruments.classic.drawing), clap/ (its CLAP export)
     modern/               the modern instrument (float arithmetic), by tier: state.cppm (its structure); audio/
                           (the render tier: matrix, voice pool, engine rows, layers; never serialization); the
                           glue (instrument, codec: its own format, drawing)
@@ -112,10 +112,12 @@ Each layer depends only on the layers listed before it. `base` is open to every 
 
 Rules inside the layers:
 
-- **`synth/` names no backend.** Its contracts are templates (`BasicSource<B>`, `BasicEngine<B>`, the voice, the
-  matrix evaluator); `Fixed` belongs to `instruments/classic`, the float backend to `instruments/modern`. `synth/`
-  includes only `dsp/`, `base/`, `plugin/types/` and the classic instrument's public modules
-  (`deluge.instruments.classic.types`, `.state`, `.patch`), its words until its code moves into the instrument.
+- **`synth/` names no backend.** Its contracts are templates (`BasicSource<B>`, `BasicEngine<B>`, the voice seam);
+  `Fixed` belongs to `instruments/classic`, the float backend to `instruments/modern`. `synth/` includes only `dsp/`,
+  `base/` and `plugin/types/` (library `synth`).
+- **An instrument's render tier is private to it.** Outside `instruments/classic`, nothing includes or imports
+  `instruments/classic/audio` (rule `classic-audio-private`; the legacy runtime's includes are counted debt), as
+  `instruments/modern/audio` is reached only by its instrument.
 - **Classic's public modules name no runtime.** `deluge.instruments.classic.types`, `.state`, `.params` and `.patch`,
   which the host, the UI and the save format import, name only the plugin types, the effects' param rows and the dsp
   core's numbers, and nothing they reach is the synth, the legacy runtime, the host, the project model or the UI; the
@@ -154,7 +156,7 @@ the browser's file ordering, now `src/storage/files`) belongs to the library who
 ### Where today's directories go
 
 The libraries that are already clean move as they are; legacy directories are rewritten into their destinations.
-The library rows are done (every `src/` row except `src/synth`'s `Fixed` instantiations and the `src/*.h` row); the
+The library rows are done (every `src/` row except the `src/*.h` row); the
 paths in the left column are the pre-relocation ones.
 
 | today | target |
@@ -166,7 +168,7 @@ paths in the left column are the pre-relocation ones.
 | `src/deluge-project` | `project/` |
 | `src/music-theory` | `music/` |
 | `src/serialization`, `src/midi` | unchanged |
-| `src/synth` | `synth/`, with every `Fixed` instantiation moving to `instruments/classic` |
+| `src/synth` | `synth/` (the contracts); the `Fixed` code is `instruments/classic/audio` |
 | `src/instruments/deluge` | `instruments/classic/` |
 | `src/effects` | `effects/` |
 | `src/effects/host_chain` | `host/chains/` |
@@ -207,9 +209,9 @@ The legacy tree's destinations:
 | `modulation/` | `plugin/types/` and `deluge.instruments.classic.params` / `.patch` (param vocabulary), `host/params/` (the runtime's param rows), `synth/` (patcher), `host/` (automation), `note_devices/` (arpeggiator) |
 | `processing/` | `instruments/classic/` (`Sound`), `host/` (mixing, live input, metronome, stem export) |
 | `playback/`, `sequence/`, `sync/`, `runtime/` | `host/sequencer/` |
-| `hid/` | `ui/shell/` (input lowering), `ui/gfx/` |
+| `hid/` | `ui/shell/` (input lowering), `ui/gfx/`; `app/` (the pads' timing); `deluge/io/debug/` (the halt screen, beside the fault pattern). **Done**: the directory is deleted |
 | `dsp-next/` | `dsp/`, a plain move: it is new code. **Done** (`src/dsp`) |
-| `dsp/` | `dsp/` and `synth/sources/`: done; the time stretcher is rewritten into `src/dsp/fixed/timestretch/` (the playback-side stretcher included), and the legacy directory is deleted |
+| `dsp/` | `dsp/` and classic's sources (`instruments/classic/audio/sources/`): done; the time stretcher is rewritten into `src/dsp/fixed/timestretch/` (the playback-side stretcher included), and the legacy directory is deleted |
 | `bench/`, `harness/` | `tests/device/bench/`, `tests/harness/` |
 
 ## Rules
@@ -253,8 +255,7 @@ becomes the enforced one.
 for. The Rust crates and the platform directories are at their paths too, each crate that publishes a C ABI with its
 header beside it.
 
-`synth/`'s `Fixed` instantiations move to `instruments/classic` as part of the classic instrument's state work, not
-in this pass: that is a design change, gated on the goldens like any other.
+`synth/` holds only the contracts; its `Fixed` code is classic's render tier (`instruments/classic/audio`).
 
 **Step 3: `dsp-next` → `dsp/` moved first.** No file collided once the legacy stretcher stepped aside; its rewrite
 has since deleted it.

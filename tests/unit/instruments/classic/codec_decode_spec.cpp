@@ -111,6 +111,19 @@ describe codec_decode("the Deluge instrument reads every format a sound was save
 		expect(ranges.empty()).to_be_false();
 		expect(static_cast<int32_t>(ranges[0].tuning.cents)).to_equal(50);
 	});
+	it("holds a sample's time-stretch amount to the range its speed table covers", _ {
+		constexpr int32_t limit = state::kTimeStretchAmountLimit;
+		// 200 and -200 are past int8 too: a reader that narrowed before clamping would wrap them to the other side
+		for (const auto [above, below] : {std::pair{60, -60}, std::pair{200, -200}}) {
+			auto doc = deluge::serialization::parse_xml(
+			    "<sound><osc1 type=\"sample\" timeStretchAmount=\"" + std::to_string(above)
+			    + "\"/><osc2 type=\"sample\" timeStretchAmount=\"" + std::to_string(below) + "\"/></sound>");
+			SoundState read;
+			(void)decode(*doc->find("sound"), read, kNewSong);
+			expect(static_cast<int32_t>(sample_playback(read, SourceId::A).time_stretch_amount)).to_equal(limit);
+			expect(static_cast<int32_t>(sample_playback(read, SourceId::B).time_stretch_amount)).to_equal(-limit);
+		}
+	});
 	it("reads back a wavetable split into ranges", _ {
 		SoundState written;
 		deluge::test::set(written, "modulator2/transpose", "0"); // a subtractive sound's file holds no modulators; a read starts them at 0

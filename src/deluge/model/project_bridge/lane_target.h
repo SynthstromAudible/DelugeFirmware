@@ -64,6 +64,9 @@ struct LaneTarget {
 	int32_t note_row_id{0};
 	/// The kit row or melodic row whose params these are; null otherwise.
 	::NoteRow* note_row{nullptr};
+	/// Whether note_row_id is a kit row's slot, the render playing it as published
+	/// (ModelStackWithNoteRow::isKitSlot()).
+	bool kit_slot{false};
 	LaneOwner owner;
 	/// The engine's param manager holding the lane's sets. Its remaining readers, each to go: a set's unplayed reaction
 	/// (unplayed_reactions.cpp), lane publication (lane_publication.cpp), the delay type (delay_type.cpp),

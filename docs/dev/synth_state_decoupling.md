@@ -24,7 +24,7 @@
 | Tier | Target home | Reality today | Verdict |
 |---|---|---|---|
 | **L0 primitives** | `dsp/` | osc / wavetable / interpolation / sync / vca / timestretch kernels / filters migrated; `core/fixed/float` split real. **`dsp/util` (the fold) and `dsp/oscillators/oscillator` (a scratch array + `OscType` mapper) not yet migrated.** `dsp/timestretch/time_stretcher` stays App-side behind the sample-playback port. | Clean; two small leftovers |
-| **L1 Source** | `synth/sources/` | **Done.** Five sources are polymorphic `synth::Source` (VA, wavetable, sample, input, DX7); ports exist (`sample_playback_port.h`, `audio_input_port.h`, `dx_voice_port.h`). | The strong part of the tree |
+| **L1 Source** | `instruments/classic/audio/sources/` | **Done.** Five sources are polymorphic `backend::Source` (VA, wavetable, sample, input, DX7); ports exist (`sample_playback_port.h`, `audio_input_port.h`, `dx_voice_port.h`). | The strong part of the tree |
 | **L1 Engine** | `synth/` | Subtractive/RingMod/FM exist as objects beside the kernel in `synth/voice/`, **own behaviour but no state**, and reach state through `Voice&` / per-block args. Each engine owns its per-unison loop; `Voice::render` dispatches with a 3-way `SynthMode` switch (`voice.cpp:1184–1205`). DX7 still a Source, not an Engine. No registry; dispatch is `SynthMode`+`OscType` switches. | **Stateless coordinators** |
 | **L2 Voice** | `synth/voice/` | **Done.** `synth::Voice` plays from its sound's `SoundConfig` and `BlockValues`, a per-voice `VoiceBlock`, note-time setups and injected ports, behind the synth boundary; the instrument's `VoiceSlot` holds it over the app's `VoicePart` (`SoundVoice`, `synth_voice_lift.md`). The seam a host implements is `deluge.synth.voice`'s `:host`. A host spec plays it. | Separate, in the library |
 | **L3 Instrument** | `synth/` (CLAP-shaped) | **Partial.** `instruments::classic::DelugeSynth` (`src/instruments/classic`) holds the state, derives the config, makes each block's values (`begin_block`) and, per sound, a `DelugeSynth::Instance` with its `VoicePool`: note on and off, steals, the render loop, culls. `Sound` (a `Voiced`) holds the instance and is still the UI controller, file format, arp and FX; it implements the pool's host (`SoundVoiceHost`). No CLAP `process()` yet. | Voices out; `Sound` still wide |
@@ -112,7 +112,7 @@ deluge::synth::
 
   ── DSP (CLAP "audio") ──
     Phasor, Oscillator         L0 DSP library (exist)
-    Source : interface         L1 per-source renderer (exist, in synth/sources/)
+    Source : interface         L1 per-source renderer (exist, in instruments/classic/audio/sources/)
       VirtualAnalogSource, WavetableSource, SampleSource, InputSource, DX7Source
     Engine : interface         L1 coordinator / SWAP UNIT (lean native C++, NOT CLAP); one unison-part's worth
       SubtractiveEngine    = N Sources + A→B hard-sync + mix
@@ -197,7 +197,7 @@ Subtractive: `render_basic_source`, `guides`, `envelopes`, `filterSet`).
    from the original "all three engines own their Sources" framing** by the state-lifecycle audit: exploration found
    **only FM has mode-exclusive per-voice state.** The modulator grid (`modulatorPhase`/`modulatorPhaseIncrement`/
    `modulatorFeedback` per unison + `modulatorAmplitudeLastTime`) is written only under `synthMode==FM` gates and read
-   only in `fm_engine.cpp`; it moved into `FMEngine` (`std::array[unison][modulator]`), and `VoiceUnisonPart` became
+   only in `engines/fm.cpp`; it moved into `FMEngine` (`std::array[unison][modulator]`), and `VoiceUnisonPart` became
    a pure source container. **RingMod and Subtractive have no mode-exclusive state** — they compose the *shared*
    per-source components on `VoiceUnisonPartSource` (used by all modes), so their "Source ownership" is the
    typed-param / Source-tier concern (step 3, `synth_source_ownership.md`), **not** a state move. The carrier
@@ -221,7 +221,7 @@ Subtractive: `render_basic_source`, `guides`, `envelopes`, `filterSet`).
 ### Constraints / guardrails
 
 - **Bit-exact every slice** (the prime directive). The osc-sync "ascending-frequency / affects-all-unison-parts"
-  quirk (`voice.cpp:1204–1206`) and the `modulatorsActive` cross-unison persistence (`fm_engine.h`) are load-bearing
+  quirk (`voice.cpp:1204–1206`) and the `modulatorsActive` cross-unison persistence (`engines/fm.cppm`) are load-bearing
   — preserve verbatim when relocating.
 - **Block-granularity dispatch only** (Cortex-A9 headroom); per-unison Engine instances are cheap value types.
 - **Feature preservation:** Subtractive/RingMod must keep hosting **heterogeneous** Sources (osc A a sample/wavetable,

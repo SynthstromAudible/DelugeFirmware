@@ -24,6 +24,8 @@ ROOT = Path(__file__).resolve().parents[1]
 TARGET_DIR = ROOT / "build" / "cargo-harness"
 # How long recv waits for the decoder's output after feeding it bytes.
 DECODE_WAIT_S = 0.05
+# How long finish() waits for the decoder to say the rest and end, once its input is closed.
+FINISH_WAIT_S = 5.0
 
 
 def binary() -> Path:
@@ -244,6 +246,17 @@ class DecodingLink:
         except OSError:
             pass
         self.sock = StripBanner(sock)
+
+    def finish(self) -> bytes:
+        """All the decoder still had to say, however long it takes to say it: closes the decoder's input, so nothing
+        sent after is decoded. For a capture that stops for good; a socket's end leaves the decoder be, so a
+        reattach carries its state on."""
+        # A decoder that has exited leaves its stdin unflushable.
+        with contextlib.suppress(OSError):
+            self.proc.stdin.close()
+        # The pump ends at the decoder's end of output.
+        self.pump.join(timeout=FINISH_WAIT_S)
+        return self._take()
 
     def close(self) -> None:
         try:

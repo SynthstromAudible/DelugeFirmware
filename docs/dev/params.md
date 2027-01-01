@@ -71,7 +71,7 @@ as.
 
 ## Edits and undo by address
 
-A param Edit (`SetParamValue`, `DeleteParamAutomation`, `PasteParamAutomation`, `RecordExpressionValue`;
+A param Edit (`SetParamValue`, `DeleteLaneAutomation`, `PasteParamAutomation`, `RecordExpressionValue`;
 `model/edits/`) is built from a `project::ParamAddress` alone, and finds its param below the Edit, through the bridge in
 `model/project_bridge/param_stack.h`, as its `SetParamValue::Resolve` says:
 
@@ -580,7 +580,7 @@ region, deleting, copying, pasting, trimming, swapping state, stealing nodes, re
 distance to the next node, with a lane's loop length from its row or timeline (`loop_length_of`). The `AutoParam`
 members are one-line forwarders to them until a2c3c. A lane's undo is its pair in the lane store (see "Undo records
 the address" above); a cable edit's pairs name its sound (`edits::cableEditInStep`). The Edits (`SetParamValue`,
-`SetPatchCable`, `PasteParamAutomation`, `DeleteParamAutomation`, `SetCablePolarity`) work on the lane the resolver
+`SetPatchCable`, `PasteParamAutomation`, `DeleteLaneAutomation`, `SetCablePolarity`) work on the lane the resolver
 gives.
 
 A param's per-kind behaviour comes from the param tables keyed by `(params::Kind, id)`
@@ -862,7 +862,7 @@ arrangement records whether or not the CC follows anything; its position arithme
 
 ## Instrument-private rules
 
-The instrument's patching (`synth::matrix::kParamRules`, `src/synth/matrix/descriptors.h`) keeps each patched param's
+The instrument's patching (`synth::matrix::kParamRules`, `src/instruments/classic/audio/matrix/descriptors.h`) keeps each patched param's
 chain, curve, `patching_bipolar` rule, neutral and range. They are not published: a host never sees how cables
 combine.
 

@@ -6,7 +6,7 @@
 // Exit: 0 = all checks pass, 1 = a failure.
 //
 // Gate edit-substrate:
-//     the Edit substrate on its own: the dispatcher's wiring, and SetParamValue, DeleteParamAutomation and
+//     the Edit substrate on its own: the dispatcher's wiring, and SetParamValue, delete_param_automation and
 //     PasteParamAutomation's mutation, Consequence, coalescence and undo, plus ParamSnapshot staying equivalent to the
 //     store through region and scalar edits (self-checking)
 //
@@ -332,7 +332,7 @@ void testSetParamValueRegionAndFlag(deluge::edits::Context& ctx) {
 	check(deluge::players::shownValue(*ms) == target, "region/flag: value applied");
 }
 
-// DeleteParamAutomation funnels the AUTOMATION_DELETE sites. Seed automation, delete via the Edit,
+// delete_param_automation funnels the AUTOMATION_DELETE sites. Seed automation, delete through it,
 // assert the lane cleared and an AUTOMATION_DELETE Action holds the (stolen-nodes) undo Consequence.
 void testDeleteParamAutomation(deluge::edits::Context& ctx) {
 	constexpr int32_t kParam = 5;
@@ -347,9 +347,10 @@ void testDeleteParamAutomation(deluge::edits::Context& ctx) {
 	deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *ms->doc(), 32, -200, true);
 	check(!ms->doc()->nodes().empty(), "delete: seeded automation");
 
-	deluge::edits::DeleteParamAutomation edit{*deluge::edits::addressFor(*ms), ActionAddition::NOT_ALLOWED,
-	                                          deluge::edits::SetParamValue::Resolve::EXACT};
-	check(deluge::edits::apply(ctx, edit) == Error::NONE, "delete: apply succeeds");
+	check(deluge::edits::delete_param_automation(ctx, *deluge::edits::addressFor(*ms), ActionAddition::NOT_ALLOWED,
+	                                             deluge::edits::SetParamValue::Resolve::EXACT)
+	          == Error::NONE,
+	      "delete: apply succeeds");
 	check(ms->doc()->nodes().empty(), "delete: automation cleared");
 
 	Action* a = actionLogger.firstAction[BEFORE];
@@ -383,8 +384,7 @@ void testParamEditsByAddressUndo(deluge::edits::Context& ctx) {
 	actionLogger.firstAction[BEFORE] = nullptr;
 	deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *lane->doc(), 0, 100, false);
 	deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *lane->doc(), 32, -200, true);
-	deluge::edits::DeleteParamAutomation clear{address};
-	check(deluge::edits::apply(ctx, clear) == Error::NONE && lane->doc()->nodes().empty(),
+	check(deluge::edits::delete_param_automation(ctx, address) == Error::NONE && lane->doc()->nodes().empty(),
 	      "by address: a clear empties the automation");
 	a = actionLogger.firstAction[BEFORE];
 	check(a != nullptr && a->type == ActionType::AUTOMATION_DELETE && a->firstConsequence != nullptr,
@@ -395,7 +395,7 @@ void testParamEditsByAddressUndo(deluge::edits::Context& ctx) {
 // The param Edits are built from an address alone.
 static_assert(!std::is_constructible_v<deluge::edits::SetParamValue, std::optional<deluge::project::ParamAddress>,
                                        int32_t, int32_t, int32_t, ModelStackWithAutoParam*>);
-static_assert(!std::is_constructible_v<deluge::edits::DeleteParamAutomation,
+static_assert(!std::is_constructible_v<deluge::edits::DeleteLaneAutomation,
                                        std::optional<deluge::project::ParamAddress>, ModelStackWithAutoParam*>);
 
 // A setup write sets the value alone: no undo step, no automation.

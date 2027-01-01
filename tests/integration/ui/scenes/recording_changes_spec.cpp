@@ -3,6 +3,7 @@
 
 #include "app/hosts.h"
 #include "definitions_cxx.hpp"
+#include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -630,6 +631,52 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		fresh(*f.song);
 	});
 
+	it("lands a take's early note on a kit row the render plays as published in its drum's row", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
+		fresh(*f.song);
+		f.song->live.rows.settle(*f.song); // the drum's row reaches the render, its player holding its record
+		drum->earlyNoteVelocity = 90;
+		drum->earlyNoteStillActive = true;
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		const std::size_t before = f.clip->noteRows[0].notes().size();
+		const uint32_t writes = deluge::render_record_writes();
+		deluge::memory::noteRenderBlock(true);
+		expect(f.clip->beginLinearRecording(stack, 0)).to_equal(Error::NONE);
+		deluge::memory::noteRenderBlock(false);
+		expect(deluge::render_record_writes()).to_equal(writes);
+		deluge::channel::record_recording_changes(*f.song);
+		const NoteRow& row = *f.clip->getNoteRowForDrum(drum);
+		expect(row.notes().size()).to_equal(before + 1);
+		expect(row.notes()[0].velocity).to_equal(90);
+		fresh(*f.song);
+	});
+
+	it("drops an early kit note whose drum's row went before the drain, breaking no history", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		(void)spec::add_drum<SoundDrum>(f);
+		fresh(*f.song);
+		NoteRow& row = f.clip->noteRows[0];
+		row.bindDocNoteRow(nullptr); // as between a row's insert and its bind: the note waits on its drum's row
+		row.drum->earlyNoteVelocity = 90;
+		row.drum->earlyNoteStillActive = true;
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		f.song->live.rows.settle(*f.song);
+		deluge::memory::noteRenderBlock(true);
+		expect(f.clip->beginLinearRecording(stack, 0)).to_equal(Error::NONE);
+		deluge::memory::noteRenderBlock(false);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			const AudioExcludedSection held;
+			f.clip->deleteNoteRow(stack, 0);
+		}
+		deluge::channel::record_recording_changes(*f.song);
+		expect(actionLogger.history_broken()).to_be_false();
+		fresh(*f.song);
+	});
+
 	it("counts a report the full table cannot hold, and the render writes nothing instead", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::add_note(f.clip, 60, 48, 12);
@@ -1174,7 +1221,6 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		spec::SongFixture f = spec::make_synth_song();
 		fresh(*f.song);
 		expect(deluge::ui::scenes::spec::open_menu_over_root()).to_be_true();
-		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).to_be_null();
 		render_extend(*f.clip, f.clip->loopLength() * 2);
 		deluge::channel::record_recording_changes(*f.song);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();

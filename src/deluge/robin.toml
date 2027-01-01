@@ -4,7 +4,7 @@
 [library.deluge_app]
 only = ["app", "app-asan", "app-cov", "app-tsan", "firmware", "firmware-dev", "firmware-debug"]
 use = ["app_code"]
-sources = ["**/*.cpp", "**/*.c", "bench/app_bench.cpp", "../app/app.cpp", "../app/composition.cpp", "../app/entry.cpp", "../app/guest.cpp", "../app/hosts.cpp", "../app/root_view.cpp", "../app/ui_host.cpp", "../app/remote_display.cpp"]
+sources = ["**/*.cpp", "**/*.c", "bench/app_bench.cpp", "../app/app.cpp", "../app/composition.cpp", "../app/entry.cpp", "../app/guest.cpp", "../app/hosts.cpp", "../app/root_view.cpp", "../app/ui_host.cpp", "../app/remote_display.cpp", "../app/pad_timing.cpp"]
 deps = ["serialization"]
 link_deps = ["scenes", "views_grid"]
 
@@ -17,7 +17,6 @@ link_deps = ["deluge_app_gui"]
 
 # Code that runs only when somebody does something. The folders that voices read samples through are not among it.
 [library.deluge_app.when.device.files]
-"hid/**/*.cpp".optimize = "size"
 "io/debug/**/*.cpp".optimize = "size"
 "model/action/**/*.cpp".optimize = "size"
 "model/consequence/**/*.cpp".optimize = "size"
@@ -64,6 +63,7 @@ sources = [
     "bench/note_cases.cpp",
     "bench/physical_cases.cpp",
     "bench/pitch_shift_cases.cpp",
+    "bench/plays_cases.cpp",
     "bench/pmu_a9.cpp",
     "bench/publish_cases.cpp",
     "bench/record_pair_cases.cpp",

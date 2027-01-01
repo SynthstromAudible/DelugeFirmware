@@ -45,7 +45,6 @@
 #include "model/instrument/sound_target.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
-#include "model/packed_owner.h"
 #include "model/project_bridge/chain_bridge.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/slot_bridge.h"
@@ -56,7 +55,6 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/source_resources.h"
-#include "project/owner_key_cell.h"
 #include "storage/browse/dx_cartridge_read.h"
 #include "storage/browse/folder_import.h"
 #include "storage/browse/sample_claim.h"
@@ -111,7 +109,7 @@ struct BrowserAnswer {
 	std::string path{};
 	/// How a deletion ended.
 	FileDeleteOutcome deleted = FileDeleteOutcome::Failed;
-	/// The error a MIDI device definition's load ran into, or none.
+	/// The error a MIDI device definition's load or a slicer's open ran into, or none.
 	std::optional<deluge::ui::scenes::bind::ErrorCode> error{};
 	/// Where the `.syx` read stands.
 	DxCartridgeRead::Status dx = DxCartridgeRead::Status::Idle;
@@ -239,7 +237,6 @@ deluge::model::SoundTarget resolvedFor(const deluge::ui::scenes::menu::MenuConte
 	deluge::model::SoundTarget resolved{.sound = nullptr,
 	                                    .mod = {},
 	                                    .params = nullptr,
-	                                    .arp = nullptr,
 	                                    .range = nullptr,
 	                                    .rangeIndex = menuCtx.range_index,
 	                                    .sourceIndex = menuCtx.source_index,
@@ -257,7 +254,6 @@ deluge::model::SoundTarget resolvedFor(const deluge::ui::scenes::menu::MenuConte
 	    clip != nullptr && clip->type == ClipType::INSTRUMENT ? static_cast<InstrumentClip*>(clip) : nullptr;
 	if (clip != nullptr) {
 		resolved.params = &clip->paramManager;
-		resolved.arp = instrumentClip != nullptr ? &instrumentClip->arpSettings : nullptr;
 	}
 	if (menuCtx.addresses.slot) {
 		::Sound* sound = deluge::bridge::soundAt(*currentSong, *menuCtx.addresses.slot);
@@ -272,7 +268,6 @@ deluge::model::SoundTarget resolvedFor(const deluge::ui::scenes::menu::MenuConte
 				auto* drum = static_cast<SoundDrum*>(sound);
 				NoteRow* row = instrumentClip->getNoteRowForDrum(drum);
 				resolved.params = row != nullptr ? &row->params() : nullptr;
-				resolved.arp = &drum->arpSettings;
 			}
 		}
 	}
@@ -415,8 +410,8 @@ void shellLongPressImportDone(bool success) {
 	answerBrowser({.kind = BrowserAnswer::Kind::LongPressImportDone, .success = success});
 }
 
-void shellSliceReady(bool opened) {
-	answerBrowser({.kind = BrowserAnswer::Kind::SliceReady, .success = opened});
+void shellSliceReady(bool opened, std::optional<deluge::ui::scenes::bind::ErrorCode> error) {
+	answerBrowser({.kind = BrowserAnswer::Kind::SliceReady, .success = opened, .error = error});
 }
 
 void setFolderImportDispatch(FolderImportDispatch dispatch) {
@@ -491,15 +486,6 @@ void setShellBrowserFromDrumCreator(bool fromCreator) {
 }
 
 namespace {
-/// What `publishMenuTarget` last published. Playback automation reads it on the audio tier, so it is one lock-free
-/// word: an owner is its pointer and its alternative's index.
-std::atomic<uint64_t> publishedOwner{0};
-static_assert(std::atomic<uint64_t>::is_always_lock_free);
-std::atomic<ParamManagerForTimeline*> publishedParams{nullptr};
-deluge::project::OwnerKeyCell publishedOwnerKey;
-} // namespace
-
-namespace {
 /// The owner @p target (resolved from @p menuCtx) edits, as the view knows it: from the menu's own clip and sound, not
 /// the current UI's (a publish runs at a teardown or a song swap too). None where it edits no addressed owner.
 std::optional<deluge::project::OwnerKey> menuOwnerKey(const deluge::ui::scenes::menu::MenuContext& menuCtx,
@@ -527,9 +513,8 @@ std::optional<deluge::project::OwnerKey> menuOwnerKey(const deluge::ui::scenes::
 
 void publishMenuTarget() {
 	const deluge::model::SoundTarget target = menuTarget();
-	publishedOwner.store(deluge::model::pack_owner(target.mod), std::memory_order_relaxed);
-	publishedParams.store(target.params, std::memory_order_relaxed);
-	publishedOwnerKey.store(menuOwnerKey(deluge::ui::scenes::menu_scene().menu_context(), target));
+	deluge::gui::ui::publishSoundMenuTarget(target.mod, target.params,
+	                                        menuOwnerKey(deluge::ui::scenes::menu_scene().menu_context(), target));
 }
 
 deluge::model::SoundTarget menuTarget() {
@@ -706,7 +691,7 @@ void deliverAnswer(const BrowserAnswer& answer) {
 		deliverDxCartridgeRead(answer.dx);
 		break;
 	case BrowserAnswer::Kind::SliceReady:
-		browser_scene().slice_ready(answer.success);
+		browser_scene().slice_ready(answer.success, answer.error);
 		break;
 	case BrowserAnswer::Kind::PreviewSettled:
 		browser_scene().preview_settled(answer.success);
@@ -784,16 +769,3 @@ bool shellVisitFellBackToEditor() {
 }
 
 } // namespace deluge::ports
-
-// The sound menu's published target, as `util/sound_menu_open.h` declares it: read on the audio tier.
-deluge::model::LaneOwner deluge::gui::ui::sound_menu_owner() {
-	return deluge::model::unpack_owner(deluge::ports::publishedOwner.load(std::memory_order_relaxed));
-}
-
-ParamManagerForTimeline* deluge::gui::ui::soundMenuStackParams() {
-	return deluge::ports::publishedParams.load(std::memory_order_relaxed);
-}
-
-std::optional<deluge::project::OwnerKey> deluge::gui::ui::soundMenuOwner() {
-	return deluge::ports::publishedOwnerKey.load();
-}

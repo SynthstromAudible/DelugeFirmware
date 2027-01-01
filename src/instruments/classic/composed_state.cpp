@@ -16,12 +16,12 @@
  */
 
 #include "instruments/classic/composed_state.h"
+import deluge.instruments.classic.audio.engine_table;
 #include "instruments/classic/flat_layout.h"
 #include "instruments/classic/flat_sound_state.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/words.h"
-#include "synth/engines/engine_table.h"
 import deluge.base.numeric.fixed_point;
 
 import std.compat;
@@ -194,11 +194,11 @@ void put_lfo(FlatSoundState& f, size_t i, const state::LfoState& lfo) {
 } // namespace
 
 const state::DualSourceState* dual_of(const ComposedState& plays) noexcept {
-	return synth::oscillators_of(plays.engine);
+	return audio::engine_table::oscillators_of(plays.engine);
 }
 
 state::DualSourceState* dual_of(ComposedState& plays) noexcept {
-	return synth::oscillators_of(plays.engine);
+	return audio::engine_table::oscillators_of(plays.engine);
 }
 
 OscType osc_type_of(const state::SlotState& kind) noexcept {
@@ -366,7 +366,7 @@ std::pair<ComposedState, Recall> compose(const FlatSoundState& f) {
 		recall.modulators = modulators;
 		recall.modulator1_to_modulator0 = f.modulator1_to_modulator0;
 		recall.dx7 = dx7_of(f.dx7);
-		state.engine = synth::dual_state_for(f.synth_mode, dual);
+		state.engine = audio::engine_table::dual_state_for(f.synth_mode, dual);
 	}
 	return {std::move(state), std::move(recall)};
 }
@@ -421,7 +421,7 @@ FlatSoundState flatten(const ComposedState& state, const Recall& recall) {
 		return f;
 	}
 	const state::DualSourceState& dual = *dual_of(state);
-	f.synth_mode = synth::mode_of(state.engine);
+	f.synth_mode = audio::engine_table::mode_of(state.engine);
 	f.dx7 = dx7_file_of(recall.dx7);
 	for (size_t s = 0; s < 2; s++) {
 		auto [source, phase] = unpack_slot(dual.slots[s], recall.slots[s]);

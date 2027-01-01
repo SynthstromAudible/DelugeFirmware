@@ -317,11 +317,11 @@ describe arranger_root("scenes/arranger: the arranger hosted as the root", $ {
 			   auto* const audio = static_cast<AudioOutput*>(currentSong->getOutputFromIndex(4));
 			   const deluge::project::TrackId midi_id{*midi->id()};
 			   const int32_t cv_channel = cv->getChannel();
-			   const auto audio_input = audio->inputChannel;
+			   const auto audio_input = audio->playedInputChannel();
 			   // The tracks the MIDI track passes, the CV and the audio track: neither auditioned, nor changed.
 			   const auto passed = [&] {
 				   return std::format("cv {} ch {}, audio input {}", cv->isAnyAuditioningHappening(),
-				                      cv->getChannel() == cv_channel, audio->inputChannel == audio_input);
+				                      cv->getChannel() == cv_channel, audio->playedInputChannel() == audio_input);
 			   };
 			   const std::string untouched = "cv false ch true, audio input true";
 			   const int32_t channel = midi->getChannel();

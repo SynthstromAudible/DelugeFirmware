@@ -8,12 +8,12 @@
 // The matrix core's four-lane forms against its scalar functions, lane for lane: operand corners and random operands,
 // and every param the four-lane curves compute, with corner and random presets, on the host and on ARM.
 
+#include "instruments/classic/audio/matrix/descriptors.h" // kParamNeutral, kParamRange
 #include "modulation/params/param.h"
 #include "param_regions.h"
 #include "raw_words.h"
-#include "synth/matrix/descriptors.h" // kParamNeutral, kParamRange
 
-#include "synth/matrix/matrix_fixed.h"
+#include "instruments/classic/audio/matrix/matrix_fixed.h"
 
 #include <array>
 #include <cstddef>

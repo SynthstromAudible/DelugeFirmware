@@ -1,9 +1,11 @@
 #include "ui/scenes/bind/ports/device_actions.h"
+#include "app/pad_timing.h"
+#include "definitions_cxx.hpp"
 #include "deluge.h"
-#include "hid/led/pad_timing.h"
 #include "io/midi/midi_settings_app.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "ports/device_actions.h"
+#include "ports/pad_timing.h"
 #include "ports/shell_action_dispatch.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/device_actions.h"
@@ -36,9 +38,13 @@ public:
 		Deluge::factoryReset();
 		gui::ui::reapplyLiveSettingsAfterReset();
 	}
-	int32_t step_pad_dimmer(int8_t detents) override { return deluge::hid::pad_timing::step_dimmer(detents); }
+	int32_t step_pad_dimmer(int8_t detents) override {
+		deluge::app::PadTiming* const timing = deluge::ports::pad_timing::installed();
+		return timing != nullptr ? timing->step_dimmer(detents) : kMaxLedBrightness * 4;
+	}
 	std::optional<int32_t> step_pad_refresh_time(int8_t delta) override {
-		return deluge::hid::pad_timing::step_refresh_time(delta);
+		deluge::app::PadTiming* const timing = deluge::ports::pad_timing::installed();
+		return timing != nullptr ? timing->step_refresh_time(delta) : std::nullopt;
 	}
 };
 

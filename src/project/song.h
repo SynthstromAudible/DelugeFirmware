@@ -115,8 +115,18 @@ public:
 	/// @brief Takes the row @p address names away: a restore to a version with no row. Unnoted, as make_note_row().
 	/// @return Whether the row was held.
 	bool drop_note_row(const NoteRowAddress& address);
-	/// @return Whether @p clip makes and drops its own rows (RowAccess::holds_presence).
-	[[nodiscard]] bool holds_row_presence(ClipId clip) const;
+	/// @return @p clip's row order as a version (RowAccess::order); none for a clip ordered by pitch, or gone.
+	[[nodiscard]] Shared<RowOrder> row_order_version(ClipId clip) const;
+	/// @brief Runs the row-order hook with @p clip's order as it stands, before a write makes, drops or moves one of
+	///        its rows. With no hook, a write under LaneWrite::Unrecorded clears the history and any other recorded
+	///        write is an unheld edit; a clip ordered by pitch notes nothing.
+	/// It is noted by @p by.
+	void note_row_order(ClipId clip, Recorder by) const;
+	/// @brief @p clip's rows take @p order (RowAccess::reorder): an undo putting a kit clip's order back. Unnoted, as
+	///        make_note_row().
+	void reorder_rows(ClipId clip, const RowOrder& order);
+	/// @return Whether @p clip's rows are ordered by pitch (RowAccess::orders_by_pitch).
+	[[nodiscard]] bool orders_rows_by_pitch(ClipId clip) const;
 	/// @brief @p access reaches the rows from now on; a default-made one makes and drops none.
 	void set_row_access(RowAccess access) noexcept { row_access_.hook = access; }
 	/// @brief Runs the row hook with @p row as it stands, before it is written. With no hook, notes nothing. A record
@@ -273,6 +283,7 @@ private:
 	void note_row_by(const DocNoteRow& row, const RowNoted& noted) const;
 	void note_row_as_is_by(const NoteRowAddress& address, const RowNoted& noted) const;
 	void note_clip_fields_by(ClipId clip, const ClipFieldsNoted& noted) const;
+	void note_row_order_by(ClipId clip, const RowOrderNoted& noted) const;
 	DocClipFields* write_clip_fields_by(ClipId clip, const ClipFieldsNoted& noted);
 
 	uint64_t identity_{nextIdentity()};

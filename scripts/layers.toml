@@ -260,8 +260,7 @@ may_include = [
     "effects/",
     "serialization/",
     # the synth's config, which the instrument derives from its state (the instrument is the synth's plugin)
-    "synth/voice/sound_config.h",
-    "synth/voice/unison.h",
+    "instruments/classic/audio/voicing.cppm",
     "dsp/fixed/pitch/",
     # the fixed-point types its state holds, and the filter slots' modes its block facts name
     # (`deluge.dsp.fixed.filter`'s `:filter_modes`)
@@ -269,14 +268,18 @@ may_include = [
     "dsp/fixed/filter.cppm",
     # the DSP core's numbers the sources' states hold
     "dsp/core.cppm",
-    "synth/engines/engine_table.h",
-    "synth/table_rows.h",
+    # the engine table, and the block values begin_block makes for the voices with the table rows' walks
+    "instruments/classic/audio/engine_table.cppm",
+    "instruments/classic/audio/backend.cppm",
     # the voice seam, whose instrument side the pool is
     "synth/voice.cppm",
-    # the block values begin_block makes for the synth's voices, and the engine's facts it makes them from
-    "synth/voice/block_values.h",
     # the numbers its records write as text
     "base/text/",
+    # the drawing data: the source contract's shapes and the DX7 operators it draws, and the legacy param numbering
+    # its engine-view records index by (classic's rewrites name params by typed ids)
+    "synth/source.cppm",
+    "dsp/fixed/dx7.cppm",
+    "modulation/params/param.h",
 ]
 
 # The rows of the runtime's param collections, by kind and index: the instrument's public params and the global
@@ -464,6 +467,42 @@ may_include = [
     "project/",
     "base/function_ref.h",
 ]
+
+# The voice-building library's contracts, what every instrument's code implements: sources, engines and the voice seam.
+# They name no backend and no instrument.
+[[library]]
+name = "synth"
+root = "src/synth"
+prefix = "synth/"
+clean = true
+may_include = ["dsp/", "base/", "plugin/types/"]
+
+# The Deluge instrument's render tier: its backend, sources, engines and voice, its matrix, envelopes and LFOs. Its words
+# are the instrument's public modules and the synth contracts; the classic-audio-boundary rule holds its remaining
+# legacy includes to an allowlist.
+[[library]]
+name = "instruments-classic-audio"
+root = "src/instruments/classic/audio"
+prefix = "instruments/classic/audio/"
+clean = true
+may_include = [
+    "dsp/",
+    "base/",
+    "plugin/",
+    "synth/",
+    "effects/saturation.h",
+    "instruments/classic/types.cppm",
+    "instruments/classic/types/",
+    "instruments/classic/state.cppm",
+    "instruments/classic/state/",
+    "instruments/classic/patch.cppm",
+    "instruments/classic/patch/",
+    "memory/memory_allocator_interface.h",
+    "util/lookuptables/lookuptables.h",
+    "modulation/params/param.h",
+]
+# Argon, which the matrix and the FM engine import as the named module `argon`.
+modules = ["argon"]
 
 # The modern instrument: its public state (its structure, which its render tier and its glue both read) and its glue
 # (the instrument behind the plugin interface, its codec: the state's save and load, and its drawings).
@@ -714,7 +753,7 @@ reason = "the shell knows no model: it includes the toolkit, gfx, notify, midi i
 [[rule]]
 name = "scenes-includes-outside"
 files = ["src/ui/scenes/**"]
-pattern = '^(?!ui/|base/|libdeluge/|midi/|io/|model/|modulation/|playback/|processing/|storage/|effects/|host/chains/|host/params/|instruments/|synth/modulation/|plugin/|serialization/|project/|music/|note_devices/arp/)(?:.*/)'
+pattern = '^(?!ui/|base/|libdeluge/|midi/|io/|model/|modulation/|playback/|processing/|storage/|effects/|host/chains/|host/params/|instruments/|plugin/|serialization/|project/|music/|note_devices/arp/)(?:.*/)'
 reason = "the scenes include the UI stack, the model and its ports, never the legacy UI or the app's internals"
 
 [[rule]]
@@ -763,24 +802,35 @@ pattern = '^(RZA1|drivers|bsp)/'
 reason = "the application reaches the hardware only through libdeluge"
 
 [[rule]]
-name = "synth-boundary"
-files = ["src/synth/**"]
-# The instrument's public modules are the synth's words until its code moves into the instrument.
-pattern = '^(storage|model|processing|gui|playback|hid|io|bench|RZA1|bsp|drivers|memory|util|modulation|project)/|^instruments/(?!classic/(types|state|patch)(\.cppm$|/))'
+name = "classic-audio-boundary"
+files = ["src/instruments/classic/audio/**"]
+# Classic's render tier names the instrument's public modules; the rest of the instrument is not its words.
+pattern = '^(storage|model|processing|gui|playback|hid|io|bench|RZA1|bsp|drivers|memory|util|modulation|project)/|^instruments/(?!classic/((types|state|patch)(\.cppm$|/)|audio/))'
 allow = [
     "memory/memory_allocator_interface.h",
     "util/lookuptables/lookuptables.h",
     "modulation/params/param.h",
 ]
 transitive = true
-reason = "the synth library reaches no app layer, the legacy dsp library or the platform, directly or through another header"
+reason = "classic's render tier reaches no app layer or the platform, directly or through another header"
 
 [[rule]]
-name = "synth-no-definitions"
-files = ["src/synth/**"]
+name = "classic-audio-private"
+files = ["src/**", "tests/integration/**"]
+exclude = ["src/instruments/classic/**"]
+# An import counts as an include of the module's file, so this holds deluge.instruments.classic.audio.* too. The
+# legacy runtime's includes and imports of the tier, and those of the integration scenarios that drive it, are its debt,
+# counted in the baseline.
+pattern = '^instruments/classic/audio/'
+shrink_only = true
+reason = "classic's render tier is private to the instrument: the host and the UI see it through its public modules"
+
+[[rule]]
+name = "classic-audio-no-definitions"
+files = ["src/instruments/classic/audio/**"]
 pattern = '^definitions_cxx\.hpp$'
 transitive = true
-reason = "the synth's words are the instrument's public modules (deluge.instruments.classic.types, deluge.instruments.classic.patch); definitions_cxx.hpp re-exports them to the app"
+reason = "classic's render tier's words are the instrument's public modules (deluge.instruments.classic.types, deluge.instruments.classic.patch); definitions_cxx.hpp re-exports them to the app"
 
 [[rule]]
 name = "classic-public-no-runtime"
@@ -895,8 +945,8 @@ memory = "sdram"
 reason = "drawing data, computed on the UI task"
 
 [[placement]]
-path = "src/synth/engines/drawing"
-namespace = "deluge::synth::drawing"
+path = "src/instruments/classic/drawing"
+namespace = "deluge::instruments::classic::drawing"
 memory = "sdram"
 reason = "drawing data, computed on the UI task"
 
@@ -920,13 +970,13 @@ files = ["src/deluge/{storage/load,storage/save,storage/browse,model/session}/**
 pattern = '^(gui/|hid/display/|hid/led/)'
 reason = "lane (c): the engines raise outcomes; the shell decides what they look like"
 
-# The strings the UI shows are the UI's alone: src/ui, the legacy UI's glue under ports/, and hid/. A lower layer raises an
+# The strings the UI shows are the UI's alone: src/ui and the legacy UI's glue under ports/. A lower layer raises an
 # outcome or a code, or names a domain value, and the UI picks the words. An import of deluge.ui.l10n or one of its
 # partitions counts as an include of the file that declares it; the generated id module (deluge.ui.l10n.id), which
 # no scanned root declares, is scripts/check_layer_rules.py's `below-ui-no-l10n-import`.
 [[rule]]
 name = "below-ui-no-l10n"
 files = ["src/**"]
-exclude = ["src/ui/**", "src/deluge/ports/**", "src/deluge/hid/**"]
+exclude = ["src/ui/**", "src/deluge/ports/**"]
 pattern = '^ui/l10n/'
 reason = "nothing below the UI includes or imports ui/l10n: the lower layers report, the UI words it"

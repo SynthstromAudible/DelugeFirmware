@@ -170,6 +170,15 @@ void NoteRowRecords::restore(Song& song, const Key& key, const Shared<Record>& v
 	// back, the row as it was, is let go of outside the guard
 }
 
+Shared<RowOrder> RowOrderRecords::live(const Song& song, const Key& key) {
+	return song.row_order_version(ClipId{key});
+}
+void RowOrderRecords::restore(Song& song, const Key& key, const Shared<Record>& version, const Noted& /*by*/) {
+	if (version) {
+		song.reorder_rows(ClipId{key}, *version);
+	}
+}
+
 Shared<FxChain> MasterChainRecord::live(const Song& song, const Key& /*key*/) {
 	return song.master_effects.version();
 }

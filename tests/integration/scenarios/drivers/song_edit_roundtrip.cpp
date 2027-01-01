@@ -77,6 +77,7 @@
 #include <cstring>
 
 #include "model/edits/write_recorder.h"
+import deluge.instruments.classic.audio.voicing;
 #include "model/mod_controllable/filters/filter_config.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_projection.h"
@@ -90,7 +91,6 @@
 #include "scenarios/drivers/tree_load.h"
 #include "storage/value_tree_deserializer.h"
 #include "support/current_song.h"
-#include "synth/voice/sound_config.h"
 #include <cctype>
 #include <optional>
 #include <regex>
@@ -337,7 +337,7 @@ int32_t checkSoundConfigs(Song& song, const char* label) {
 			bad++;
 		}
 		// A copy: the unison-table check below reprojects, and every field must be compared as loaded.
-		const deluge::synth::SoundConfig snap = sound.config();
+		const deluge::instruments::classic::audio::voicing::SoundConfig snap = sound.config();
 		auto expect = [&](bool ok, const char* field) {
 			if (!ok) {
 				std::fprintf(io.err, "M4b FAIL %s: %s snapshot != record\n", label, field);
@@ -411,7 +411,7 @@ int32_t checkSoundConfigs(Song& song, const char* label) {
 		              && instruments::classic::voicing(d()).master.transpose == otherTranspose,
 		          "transpose");
 		setThrough(sound, "transpose", std::to_string(transpose));
-		const deluge::synth::SoundConfig before = sound.config();
+		const deluge::instruments::classic::audio::voicing::SoundConfig before = sound.config();
 		roundTrip(setThrough(sound, "osc2/oscillatorSync", before.engine.osc_sync ? "0" : "1")
 		              && sound.config().engine.osc_sync == instruments::classic::oscillator_sync(d())
 		              && instruments::classic::oscillator_sync(d()) != before.engine.osc_sync,
@@ -464,7 +464,7 @@ int32_t checkSoundConfigs(Song& song, const char* label) {
 		    && setThrough(sound, "unison/detune", before.voicing.unison_detune == 20 ? "30" : "20")
 		    && setThrough(sound, "unison/spread", before.voicing.unison_spread == 10 ? "15" : "10");
 		{
-			const deluge::synth::SoundConfig edited = sound.config();
+			const deluge::instruments::classic::audio::voicing::SoundConfig edited = sound.config();
 			roundTrip(unisonLanded && edited.voicing.unison.count == otherUnison
 			              && instruments::classic::unison(d()).count == otherUnison
 			              && edited.voicing.unison_detune == instruments::classic::unison(d()).detune
@@ -524,7 +524,7 @@ int32_t checkSoundConfigs(Song& song, const char* label) {
 				bad++;
 			}
 		};
-		const deluge::synth::SoundConfig before = sound.config();
+		const deluge::instruments::classic::audio::voicing::SoundConfig before = sound.config();
 		roundTrip(setThrough(sound, "modulator2/toModulator1", before.engine.modulator1_to_modulator0 ? "0" : "1")
 		              && sound.config().engine.modulator1_to_modulator0
 		                     == instruments::classic::modulator1_to_modulator0(d())

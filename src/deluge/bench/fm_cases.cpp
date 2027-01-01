@@ -1,18 +1,15 @@
 /// @file
 /// @brief The FM engine cases' rig, setup and blocks.
-/// @details Each block is an FM voice's block as the voice renders it: synth::FMEngine::render into the rig's own
+/// @details Each block is an FM voice's block as the voice renders it: engines::FMEngine::render into the rig's own
 /// buffers (the shared ones are read-only outside cases.cpp), then the modulator levels stored for the next block.
 
 #include "bench/cases.h"
 
-#include "synth/engines/engine_controls.h"
-#include "synth/engines/fm_engine.h"
-#include "synth/engines/source_levels.h"
-#include "synth/sources/backend.h"
-#include "synth/voice/sound_config.h"
-#include "synth/voice/unison.h"
-#include "synth/voice/unison_part.h"
-#include "synth/voice/voice_inputs.h"
+import deluge.instruments.classic.audio.controls;
+import deluge.instruments.classic.audio.engines;
+import deluge.instruments.classic.audio.backend;
+import deluge.instruments.classic.audio.voicing;
+#include "instruments/classic/audio/voice/voice_inputs.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -44,11 +41,12 @@ constexpr Q<31> kOverallAmplitude = dsp::q<31>(0.125);
 constexpr Q<31> kFeedback = dsp::q<31>(0.3);
 
 struct FmRig {
-	synth::FMEngine engine{};
-	std::array<synth::UnisonPart, instruments::classic::types::kMaxNumVoicesUnison> parts{};
-	synth::SoundConfig config{};
+	instruments::classic::audio::engines::FMEngine engine{};
+	std::array<instruments::classic::audio::voicing::UnisonPart, instruments::classic::types::kMaxNumVoicesUnison>
+	    parts{};
+	instruments::classic::audio::voicing::SoundConfig config{};
 	synth::NoteSetup setup{};
-	synth::SourceLevels levels{};
+	instruments::classic::audio::controls::SourceLevels levels{};
 	dsp::fixed::Cong noise{};
 	bool swap = false; ///< A ramping case's levels are at their alternate values this block
 	alignas(16) std::array<Q<31>, 2 * kMaxBlock> osc{};
@@ -59,18 +57,19 @@ struct FmRig {
 
 FmRig rig{};
 
-std::span<synth::UnisonPart> parts(const FmConfig& config) {
+std::span<instruments::classic::audio::voicing::UnisonPart> parts(const FmConfig& config) {
 	return {rig.parts.data(), config.unison};
 }
 
 } // namespace
 
 void FmCase::setup(std::size_t /*n*/) {
-	synth::SoundConfig& sound = rig.config;
-	sound = synth::SoundConfig{};
+	instruments::classic::audio::voicing::SoundConfig& sound = rig.config;
+	sound = instruments::classic::audio::voicing::SoundConfig{};
 	sound.engine.mode = instruments::classic::types::SynthMode::Fm;
 	sound.engine.modulator1_to_modulator0 = config_.chain;
-	sound.voicing.unison = synth::derive_unison(config_.unison, kUnisonDetune, config_.stereo ? kUnisonSpread : 0);
+	sound.voicing.unison = instruments::classic::audio::voicing::derive_unison(config_.unison, kUnisonDetune,
+	                                                                           config_.stereo ? kUnisonSpread : 0);
 
 	rig.setup = synth::NoteSetup{};
 	for (synth::SourceSetup& source : rig.setup.sources) {
@@ -78,23 +77,23 @@ void FmCase::setup(std::size_t /*n*/) {
 	}
 	rig.setup.modulator_audible = {config_.modulators >= 1, config_.modulators >= 2};
 
-	for (synth::UnisonPart& part : rig.parts) {
-		for (synth::SourceSlot& slot : part.slots) {
+	for (instruments::classic::audio::voicing::UnisonPart& part : rig.parts) {
+		for (auto& slot : part.slots) {
 			slot.osc_pos = {};
 			slot.carrier_feedback = {};
 		}
 	}
-	const synth::EngineNote note{.parts = parts(config_),
-	                             .setup = &rig.setup,
-	                             .config = &sound,
-	                             .note_code = kNote,
-	                             .velocity = kVelocity,
-	                             .reset = true,
-	                             .noise = &rig.noise};
+	const instruments::classic::audio::backend::EngineNote note{.parts = parts(config_),
+	                                                            .setup = &rig.setup,
+	                                                            .config = &sound,
+	                                                            .note_code = kNote,
+	                                                            .velocity = kVelocity,
+	                                                            .reset = true,
+	                                                            .noise = &rig.noise};
 	rig.engine.calculate_phase_increments(note);
 
 	rig.engine.reset_levels();
-	rig.levels = synth::SourceLevels{};
+	rig.levels = instruments::classic::audio::controls::SourceLevels{};
 	rig.swap = false;
 }
 
@@ -104,7 +103,7 @@ void FmCase::block(std::size_t n) {
 	const Q<31> carrier_volume = alt ? kCarrierVolumeAlt : kCarrierVolume;
 	const Q<31> modulator_volume = alt ? kModulatorVolumeAlt : kModulatorVolume;
 
-	synth::FmControls controls{};
+	instruments::classic::audio::controls::FmControls controls{};
 	controls.carrier_volume = {carrier_volume, carrier_volume};
 	controls.carrier_pitch_adjust = {Q<24>::one(), Q<24>::one()};
 	controls.carrier_feedback = {config_.carrier_fb ? kFeedback : Q<31>{}, config_.carrier_fb ? kFeedback : Q<31>{}};
@@ -118,7 +117,7 @@ void FmCase::block(std::size_t n) {
 	controls.overall_pitch_adjust = Q<24>::one();
 	controls.stereo_unison = config_.stereo;
 
-	const synth::EngineBlock block{
+	const instruments::classic::audio::backend::EngineBlock block{
 	    .osc_buffer = rig.osc.data(),
 	    .num_samples = static_cast<int32_t>(n),
 	    .parts = parts(config_),

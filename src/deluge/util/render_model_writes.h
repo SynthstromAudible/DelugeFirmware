@@ -145,6 +145,13 @@ private:
 /// @return The count.
 uint32_t render_row_reads();
 
+#ifdef DELUGE_HOST
+/// @brief [task] The render's reads of an output's or a drum's plays (Output::played(), Drum::played()) before anything
+///        set them: a track the render reached before its seed or any table naming it. The scene audit gates it at 0.
+/// @return The count.
+uint32_t render_plays_unseeded() noexcept;
+#endif
+
 /// @brief [task] [audio] Counts a model allocation (deluge_model_alloc) when the caller is on the render tier: a write
 ///        the render makes to a record a step shares takes a copy, which it must never need.
 void note_model_allocation();
@@ -221,6 +228,11 @@ extern "C" uint32_t deluge_render_output_list_reads(void);
 /// @brief [task] render_settings_read_faults(), for the harness and the scene audit: any fails the run.
 /// @return The count.
 extern "C" uint32_t deluge_render_settings_read_faults(void);
+#ifdef DELUGE_HOST
+/// @brief [task] render_plays_unseeded(), for the harness: any fails the run.
+/// @return The count.
+extern "C" uint32_t deluge_render_plays_unseeded(void);
+#endif
 
 /// @brief [task] render_note_row_faults(), for the harness and the scene audit: any fails the run.
 /// @return The count.

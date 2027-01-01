@@ -2895,7 +2895,7 @@ requires = ["llvm-cxxfilt", "llvm-objcopy", "llvm-readelf"]
 name = "placement-selftest"
 template = "unittest"
 path = "tools"
-gates = "the post-link placement gate's parse, call walk, boot prefix cuts, vtable entries, vtables hot code loads, frame sizes, known findings and hot report"
+gates = "the post-link placement gate's parse, call walk, boot cuts, vtables by symbol, dispatch roots, frame sizes, known findings and hot report"
 areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_check_placement"]
 
@@ -3148,7 +3148,7 @@ paths = ["src/deluge/model/**", "src/project/**", "src/commands/**", "src/serial
 [area.synth]
 paths = ["src/synth/**", "src/note_devices/**", "src/instruments/**", "src/plugin/**", "src/deluge/processing/**",
          "src/deluge/modulation/**", "tests/unit/instruments/**", "tests/unit/plugin/**",
-         "tests/unit/note_devices/**", "tests/unit/synth/**"]
+         "tests/unit/note_devices/**"]
 [area.dsp]
 paths = ["src/dsp/**", "tests/unit/dsp/**"]
 [area.effects]
@@ -3158,7 +3158,7 @@ paths = ["src/effects/**", "src/host/**", "tests/unit/effects/**", "tests/unit/h
 paths = ["src/deluge/storage/browse/**", "src/deluge/ports/browser_host.*", "src/deluge/storage/load/**",
          "src/deluge/storage/save/**", "src/ui/scenes/browser/**", "src/ui/shell/**"]
 [area.ui]
-paths = ["src/ui/**", "src/app/**", "src/deluge/ports/**", "src/deluge/hid/**", "tests/unit/ui/**", "tests/unit/app/**",
+paths = ["src/ui/**", "src/app/**", "src/deluge/ports/**", "tests/unit/ui/**", "tests/unit/app/**",
          "tests/integration/ui/**", "tests/ui-scripts/**", "tests/golden/ui/**", "tests/golden/gfx/**", "tests/fixtures/scenes_spec/**",
          "tests/fixtures/*.card"]
 # The render gates' sources and records: songs, presets, wavetable pins, the stem export's hash.

@@ -346,10 +346,14 @@ void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured
                   FoldRule rule) {
 	// The engine's followers hear the write whole, before the step keeps what it keeps of it
 	song.live.feed.deliver(project::Change{captured, project::Cause::Write});
-	// A row made or dropped in a clip that does not hold its rows' presence (a kit row, which comes and goes with its
-	// drum) is no step's to make or drop: its drum's own records bring it back
+	// A row made or dropped in a kit clip whose order the write left unnoted (the rows an instrument change makes, or
+	// a clip copy's) is no step's to make or drop: what made it brings it back (the copy kept whole). A kit row edit
+	// notes its clip's order (RowOrderRecords), and its rows then come and go by their records.
+	const auto& orders = captured.template of<project::RowOrderRecords>();
 	std::erase_if(captured.template of<project::NoteRowRecords>(), [&](const auto& pair) {
-		return (!pair.before || !pair.after) && !song.project.holds_row_presence(pair.key.clip);
+		return (!pair.before || !pair.after) && !song.project.orders_rows_by_pitch(pair.key.clip)
+		       && std::ranges::none_of(
+		           orders, [&](const auto& order) { return order.key == std::to_underlying(pair.key.clip); });
 	});
 	if (captured.empty()) {
 		return;
@@ -645,7 +649,7 @@ Error apply_opening(Context& ctx, ReversibleEdit& edit, const StepOpening& openi
                     std::optional<RunKey> run, std::optional<RunKey> marks = std::nullopt) {
 	deluge::modulation::LaneOperation operation;
 	deluge::modulation::commitRecording(ctx.song); // first: committing a take's values can open a step of its own
-	if (opening.require_step && !opening.owner && !actionLogger.may_open_step(opening.type, opening.from_menu)) {
+	if (opening.require_step && !opening.owner && !actionLogger.may_open_step(opening.type)) {
 		if (step != nullptr) {
 			*step = nullptr;
 		}
@@ -661,7 +665,7 @@ Error apply_opening(Context& ctx, ReversibleEdit& edit, const StepOpening& openi
 		}
 	}
 	Action* const opened = opening.owner ? actionLogger.step_for(opening.type, *opening.owner)
-	                                     : actionLogger.getNewAction(opening.type, opening.addition, opening.from_menu);
+	                                     : actionLogger.getNewAction(opening.type, opening.addition);
 	if (opened == nullptr && opening.require_step) {
 		if (step != nullptr) {
 			*step = nullptr;
@@ -768,7 +772,7 @@ Error apply(Context& ctx, Edit& edit, StepOpening opening, Action** step) {
 	// The table writes the render queued are no gesture's: they land before the step's transaction, folding into the
 	// newest
 	(void)land_render_mapping_writes(ctx.song);
-	if (opening.require_step && !actionLogger.may_open_step(opening.type, opening.from_menu)) {
+	if (opening.require_step && !actionLogger.may_open_step(opening.type)) {
 		if (step != nullptr) {
 			*step = nullptr;
 		}
@@ -796,7 +800,7 @@ Error apply(Context& ctx, Edit& edit, StepOpening opening, Action** step) {
 		    && !(opening.run && holds_run(*newest, *opening.run))) {
 			actionLogger.closeAction(opening.type); // another setting's run: a step of its own
 		}
-		opened = actionLogger.getNewAction(opening.type, opening.addition, opening.from_menu);
+		opened = actionLogger.getNewAction(opening.type, opening.addition);
 		if (opened != nullptr) {
 			record_pairs(*opened, ctx.song, std::move(captured), opening.run);
 		}

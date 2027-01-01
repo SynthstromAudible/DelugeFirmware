@@ -17,20 +17,38 @@ namespace {
 	return result;
 }
 
-/// @brief Steps 2 to 4 of the protocol: restart the counters, warm up, and time K blocks.
+/// @brief Steps 2 to 4 of the protocol: restart the counters, warm up, and time @p k blocks.
 /// @return The raw delta of the timed blocks.
-[[nodiscard]] Sample measure(const Case& c, std::size_t n, const RunConfig& config, Counters& counters) {
+[[nodiscard]] Sample measure(const Case& c, std::size_t n, std::size_t k, const RunConfig& config, Counters& counters) {
 	counters.start();
 	const std::size_t warmup_blocks = config.warmup_blocks(n);
 	for (std::size_t i = 0; i < warmup_blocks; ++i) {
 		c.block(c.context, n);
 	}
 	const Sample before = counters.read();
-	for (std::size_t i = 0; i < config.timed_blocks; ++i) {
+	for (std::size_t i = 0; i < k; ++i) {
 		c.block(c.context, n);
 	}
 	const Sample after = counters.read();
 	return after - before;
+}
+
+/// A case's timed blocks and their delta.
+struct Timed {
+	std::size_t k;
+	Sample delta;
+};
+
+/// @brief Times @p c at K blocks, halving them while a counter counts past 2^32 from the restart, where a delta modulo
+/// 2^32 may be short; one block is reported as it counts.
+[[nodiscard]] Timed measure_fitting(const Case& c, std::size_t n, const RunConfig& config, Counters& counters) {
+	std::size_t k = config.timed_blocks;
+	Sample delta = measure(c, n, k, config, counters);
+	while (counters.wrapped() && k > 1) {
+		k /= 2;
+		delta = measure(c, n, k, config, counters);
+	}
+	return {.k = k, .delta = delta};
 }
 
 /// @brief The calibration's component.
@@ -60,11 +78,11 @@ std::size_t run(std::span<const Case> cases, const RunConfig& config, Counters& 
 	if (!config.block_sizes.empty()) {
 		const std::size_t first = config.block_sizes.front();
 		kCalibration.setup(kCalibration.context, first);
-		std::ignore = measure(kCalibration, first, config, counters);
+		std::ignore = measure(kCalibration, first, config.timed_blocks, config, counters);
 	}
 	for (const std::size_t n : config.block_sizes) {
 		kCalibration.setup(kCalibration.context, n);
-		const Sample calibration_delta = measure(kCalibration, n, config, counters);
+		const Sample calibration_delta = measure(kCalibration, n, config.timed_blocks, config, counters);
 		sink({.name = kCalibration.name,
 		      .n = n,
 		      .k = config.timed_blocks,
@@ -74,8 +92,13 @@ std::size_t run(std::span<const Case> cases, const RunConfig& config, Counters& 
 
 		for (const Case& c : cases) {
 			c.setup(c.context, n);
-			const Sample delta = less_calibration(measure(c, n, config, counters), calibration_delta);
-			sink({.name = c.name, .n = n, .k = config.timed_blocks, .lanes = c.lanes, .delta = delta});
+			const Timed timed = measure_fitting(c, n, config, counters);
+			// Fewer blocks than K: the calibration at those blocks, so the loop's own cost subtracted is theirs
+			const Sample calibration_at_k = timed.k == config.timed_blocks
+			                                    ? calibration_delta
+			                                    : measure(kCalibration, n, timed.k, config, counters);
+			const Sample delta = less_calibration(timed.delta, calibration_at_k);
+			sink({.name = c.name, .n = n, .k = timed.k, .lanes = c.lanes, .delta = delta});
 			++results;
 		}
 	}

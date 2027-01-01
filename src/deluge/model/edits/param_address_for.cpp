@@ -130,6 +130,8 @@ std::optional<deluge::project::ParamAddress> ownerAddressFor(const deluge::bridg
 }
 
 std::optional<deluge::project::ParamAddress> ownerAddressFor(const ModelStackWithThreeMainThings& modelStack) {
+	// A kit slot's stack (the render's) names no row: it would resolve to the kit's own address, not the drum's
+	deluge::contract::check(!modelStack.isKitSlot(), "KSLT"_f);
 	return ownerAddressFor(deluge::bridge::LaneTarget{.song = modelStack.song,
 	                                                  .timeline = modelStack.getTimelineCounterAllowNull(),
 	                                                  .note_row_id = modelStack.noteRowId,

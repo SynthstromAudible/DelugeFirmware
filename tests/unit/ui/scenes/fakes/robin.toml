@@ -10,6 +10,7 @@ support = [
 ]
 include_dirs = ["../../../../../tests/unit/ui/scenes/bind"]
 deps = [
+    "instruments_classic_audio",
     "scenes",
     "scenes_fakes",
     "scenes_bind",

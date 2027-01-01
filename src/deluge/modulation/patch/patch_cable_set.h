@@ -19,6 +19,8 @@
 
 #include "base/function_ref.h"
 #include "definitions_cxx.hpp"
+#include "instruments/classic/audio/matrix/program.h"
+#include "instruments/classic/audio/modulation/patch_routing.h"
 #include "instruments/classic/cable_records.h"
 #include "model/project_bridge/param_store_handle.h"
 #include "modulation/automation/auto_param.h"
@@ -29,8 +31,6 @@
 #include "modulation/patch/patch_cable.h"
 #include "processing/players/set_kind.h"
 #include "project/param_automation.h"
-#include "synth/matrix/program.h"
-#include "synth/modulation/patch_routing.h"
 import std.compat;
 import deluge.midi.device;
 import deluge.instruments.classic.patch;

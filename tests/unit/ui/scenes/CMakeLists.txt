@@ -21,4 +21,4 @@ deluge_specs_driver(scenes_specs TREES host
           ${DELUGE_REPO_ROOT}/src/ui/scenes/services/message_text.cpp
   # the name maps import deluge.ui.l10n and name the effects', the synth's, the instruments' and the chains' params
   LIBRARIES deluge_spec deluge_midi deluge_ui_views_waveform deluge_ui_widgets_grid deluge_project deluge_ui_l10n
-            deluge_plugin_types deluge_effects deluge_synth deluge_instruments_classic deluge_host_chains deluge_note_devices_arp)
+            deluge_plugin_types deluge_effects deluge_instruments_classic_audio deluge_instruments_classic deluge_host_chains deluge_note_devices_arp)

@@ -10,14 +10,14 @@
 #pragma once
 
 #include "fake_voice_ports.h"
-#include "synth/matrix/matrix_block.h"
-#include "synth/voice/block_values.h"
-#include "synth/voice/sound_config.h"
-#include "synth/voice/voice.h"
+#include "instruments/classic/audio/matrix/matrix_block.h"
+import deluge.instruments.classic.audio.backend;
+import deluge.instruments.classic.audio.voicing;
+#include "instruments/classic/audio/voice/voice.h"
 
 #include "board_config.h" // SSI_TX_BUFFER_NUM_SAMPLES
+#include "instruments/classic/audio/voice/voice_inputs.h"
 #include "modulation/params/param.h"
-#include "synth/voice/voice_inputs.h"
 
 #include <algorithm>
 #include <array>
@@ -33,6 +33,7 @@ namespace deluge::synth::test {
 
 namespace params = deluge::modulation::params;
 using namespace deluge::instruments::classic::types;
+using namespace deluge::instruments::classic::audio::voicing;
 
 constexpr int32_t kBlock = SSI_TX_BUFFER_NUM_SAMPLES;
 constexpr int32_t kMin = std::numeric_limits<int32_t>::min();
@@ -107,7 +108,7 @@ inline SoundConfig snapshot(SynthMode mode) {
 /// A sound's config and one block's values, as a voice renders from them.
 struct RenderConfig {
 	SoundConfig sound;
-	BlockValues values;
+	instruments::classic::audio::backend::BlockValues values;
 };
 
 inline RenderConfig config(SynthMode mode, OscType osc) {

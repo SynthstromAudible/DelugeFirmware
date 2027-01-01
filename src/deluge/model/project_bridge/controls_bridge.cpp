@@ -35,7 +35,10 @@
 #include "instruments/classic/words.h"
 #include "model/drum/drum.h"
 #include "model/edits/edit.h"
+#include "model/edits/preview_scope.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/set_controls.h"
+#include "model/edits/setting_step.h"
 #include "model/fx/effects_binding.h"
 #include "model/fx/effects_owner.h"
 #include "model/instrument/kit.h"
@@ -167,7 +170,12 @@ bool writeKnobPairs(
 	}
 	deluge::edits::Context ctx{song, song.project};
 	deluge::edits::SetControls edit{*address, controls};
-	if (deluge::edits::apply(ctx, edit) != Error::NONE) {
+	// A step of its own (inside another write's transaction, part of that one); under a browser's preview, the
+	// preview's step, which takes what it lands
+	const std::optional<deluge::edits::StepOpening> preview = deluge::edits::PreviewScope::open_step();
+	if (deluge::edits::apply(ctx, edit,
+	                         preview ? *preview : deluge::edits::setting_step(deluge::edits::next_setting_run()))
+	    != Error::NONE) {
 		// The record resolved but its owner did not: write both copies, so they stay equal.
 		model_log::info("controls refused: knobs written directly"_f);
 		applyControls(sound, controls);

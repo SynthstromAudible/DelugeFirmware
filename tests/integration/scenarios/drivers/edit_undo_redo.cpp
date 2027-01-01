@@ -1132,8 +1132,8 @@ void clearRevealsClipValueTarget(Song* song) {
 	check(*played != base, "clear-reveals-clip-value: the player plays the automation, not the clip value");
 	actionLogger.deleteAllLogs();
 
-	deluge::edits::DeleteParamAutomation clear{*address};
-	check(apply_checked(ctx, clear) == Error::NONE, "clear-reveals-clip-value: the automation is cleared");
+	check(deluge::edits::delete_param_automation(ctx, *address) == Error::NONE,
+	      "clear-reveals-clip-value: the automation is cleared");
 	play();
 	const deluge::project::DocAutoParam& lane = *volume->doc();
 	check(lane.nodes().empty() && base_of(*volume) == base,
@@ -9696,8 +9696,8 @@ void songTickPlaysFromPlayerTarget(Song* song) {
 	check(tempoInFirstBar == kFirst / 100, "song-tick: the first bar plays the lane's first tempo");
 	check(tempoInSecondBar == kSecond / 100, "song-tick: the second bar plays the lane's second tempo");
 
-	deluge::edits::DeleteParamAutomation clear{*address};
-	check(deluge::edits::apply(ctx, clear) == Error::NONE, "song-tick: the tempo automation is deleted after");
+	check(deluge::edits::delete_param_automation(ctx, *address) == Error::NONE,
+	      "song-tick: the tempo automation is deleted after");
 	song->setParamsInAutomationMode(false);
 	publish();
 	arrangement.lastProcessedPos = posBefore;
@@ -10209,9 +10209,12 @@ void inactiveRowBindsNothingTarget(Song* song) {
 			players::PendingNoteOnList pending{};
 			const uint32_t before = players::playerDemandBinds;
 			{
-				// The row steps as the render steps it: on the render, with the render's own run held off
+				// The row steps as the render steps it: on the render, with the render's own run held off. The render
+				// plays a kit's rows from their published players, and a clip not the kit's active one publishes none:
+				// the step of its model row is a probe, so its reach into the row list is no fault
 				AudioExcludedSection section;
 				const deluge::memory::RenderBlock render;
+				const deluge::RenderReadProbe probe;
 				(void)clip->player().play_row(*ms, row, 0, pending);
 			}
 			check(players::playerDemandBinds == before,

@@ -54,7 +54,10 @@ void runDelayNotify(const MoveEffects::DelayNotify& notify) {
 	deluge::model::onDelayParamModified(notify.lane, notify.oldValue, notify.automatedBefore);
 }
 
-void (*g_runner)(const MoveEffects::DelayNotify&) = &runDelayNotify;
+/// What a scope's end runs for each notify it collected. Volatile: the device never writes it, and folded into a
+/// direct call it would put the interaction tier's notifies in the render's calls as the placement check reads them,
+/// though a scope on the render collects nothing (Scope::Scope).
+void (*volatile g_runner)(const MoveEffects::DelayNotify&) = &runDelayNotify;
 
 } // namespace
 

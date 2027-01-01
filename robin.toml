@@ -538,7 +538,7 @@ deps = [
     "dsp_drivers",
     "dsp_fixed",
     "dsp_fp",
-    "synth",
+    "instruments_classic_audio",
     "synth_source",
     "synth_engine",
     "synth_voice",
