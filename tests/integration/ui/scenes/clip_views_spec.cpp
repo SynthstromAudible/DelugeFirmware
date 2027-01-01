@@ -21,15 +21,20 @@
 #include "definitions_cxx.hpp"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
+#include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/clip_view.h"
+#include "model/clip/clip_writes.h"
 #include "model/edits/clip_length.h"
 #include "model/edits/edit.h"
+#include "model/model_stack.h"
 #include "model/note/row_publication.h"
 #include "model/song/song.h"
+#include "modulation/params/staged_repeat.h"
+#include "playback/playback_handler.h"
 #include "plugin/types/voice_priority.h"
 #include "project/capture_stores.h"
 #include "project/edit_guard.h"
@@ -108,6 +113,14 @@ Read render_read(const Clip& clip) {
 ClipView render_view(const Clip& clip) {
 	const deluge::memory::RenderBlock on_render;
 	return clip.played_view();
+}
+
+/// @return A clone of @p clip, unlisted, as a take or an overdub is made.
+Clip* clone_of(Song& song, Clip& clip) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, &song, &clip);
+	static_cast<void>(clip.clone(stack, false));
+	return static_cast<Clip*>(stack->getTimelineCounter());
 }
 
 } // namespace
@@ -265,6 +278,39 @@ describe clip_views("model::ClipView: a clip's view, as the render reads it", $ 
 		}
 		expect(std::tuple{render_read(overdub) == render_read(source), deluge::render_clip_field_read_faults() - before})
 		    .to_equal(std::tuple{true, 0u});
+	});
+
+	it("gives a pending overdub's staged next the view of its records, before the render takes it", _ {
+		ViewsSong s;
+		Clip& overdub = *clone_of(*s.f.song, *s.f.song->live.clips.session_clips[0]);
+		overdub.isPendingOverdub = true;
+		overdub.overdubNature = OverDubType::ContinuousLayering;
+		static_cast<void>(deluge::channel::note_made_clip(overdub, deluge::model::ClipList::SESSION, 0,
+		                                                  deluge::channel::MadeKind::OVERDUB));
+		deluge::channel::hand_in_made_clips(*s.f.song);
+		deluge::modulation::restageArrangementTakes(*s.f.song);
+		const Clip* spare = overdub.overdubSpare.load();
+		const bool given = spare != nullptr && render_view(*spare) == deluge::model::view_of(*spare);
+		overdub.isPendingOverdub = false;
+		deluge::modulation::restageArrangementTakes(*s.f.song); // the spare goes
+		expect(given).to_equal(true);
+	});
+
+	it("gives an audio take's spare the view of its records, before the render takes it at a loop end", _ {
+		ViewsSong s;
+		auto& take = static_cast<AudioClip&>(*clone_of(*s.f.song, *s.audio));
+		static_cast<void>(deluge::channel::note_made_clip(take, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+		                                                  deluge::channel::MadeKind::TAKE));
+		take.beingRecordedFromClip = s.audio;
+		playbackHandler.recording = RecordingMode::ARRANGEMENT;
+		deluge::modulation::restageArrangementTakes(*s.f.song);
+		const AudioClip* spare = take.spare.load();
+		const bool given = spare != nullptr && render_view(*spare) == deluge::model::view_of(*spare);
+		playbackHandler.recording = RecordingMode::OFF;
+		deluge::modulation::restageArrangementTakes(*s.f.song); // the spare goes
+		take.beingRecordedFromClip = nullptr;
+		deluge::channel::hand_in_made_clips(*s.f.song); // listed: no pending made clip outlives the song
+		expect(given).to_equal(true);
 	});
 
 	it("restores a clip's fields and an audio clip's record holding the render for no edit", _ {
