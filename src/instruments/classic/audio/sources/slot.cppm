@@ -17,8 +17,6 @@
 
 module;
 
-#include "instruments/classic/audio/sources/input/input_source.h" // IWYU pragma: keep — the slot holds every source by value in its variant
-#include "instruments/classic/audio/sources/sample/sample_source.h"
 #include "instruments/classic/audio/voice/voice_inputs.h"
 
 export module deluge.instruments.classic.audio.sources:slot;
@@ -28,6 +26,8 @@ import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.instruments.classic.audio.backend;
 import deluge.instruments.classic.types;
+import :input;
+import :sample;
 import :supersaw;
 import :table;
 import :virtual_analog;
@@ -89,7 +89,7 @@ public:
 	/// Advances the held oscillator's phase by @p delta, else @ref osc_pos (a skipped osc-sync master still runs).
 	void advance_osc_phase(dsp::UQ<32> delta);
 
-	[[nodiscard]] constexpr synth::SampleSource& sample() { return std::get<synth::SampleSource>(ported_); }
+	[[nodiscard]] constexpr SampleSource& sample() { return std::get<SampleSource>(ported_); }
 
 private:
 	/// Builds or keeps the oscillator for a Subtractive or Ringmod note of @p osc_type; else holds none.

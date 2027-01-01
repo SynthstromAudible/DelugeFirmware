@@ -51,6 +51,7 @@
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 import std.compat;
+import deluge.project.clip_places;
 
 namespace deluge::project {
 
@@ -248,6 +249,10 @@ public:
 	/// The clock plays them composed with what plays on its own. Public, as every other part of the song.
 	// NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes)
 	NotedRecord<SongSettings, ModelEdit::Settings> settings{Shared<SongSettings>::make()};
+	/// The session macro table: what each assignable slot does. Every write is noted (a step holds it). Public, as
+	/// every other part of the song.
+	// NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes)
+	NotedRecord<SessionMacros> session_macros{Shared<SessionMacros>::make()};
 	/// What matching an external clock adds to the clock scale while the song plays: the clock's, published for what
 	/// shows; never saved, never undone.
 	int32_t clock_match = 0; // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
@@ -258,13 +263,15 @@ public:
 	}
 	/// Each instrument clip's mode (scale mode), keyed by Clip::id. Public, as every other part of the song.
 	ClipModes clip_modes; // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
-	/// The song's tracks, their devices and arrangement instances, and its clip lists, in order.
+	/// The song's tracks, their devices and arrangement instances, in order.
 	Topology topology;
+	/// Each clip's list, place and track: the model holds a clip exactly while it has a place.
+	ClipPlaces clip_places; // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
 
-	/// @brief The track a clip belongs to (Topology::track_of).
+	/// @brief The track a clip belongs to (ClipPlaces::track_of).
 	/// @param clip A clip's id.
-	/// @return The track's id, or nullopt for a clip the topology does not hold.
-	[[nodiscard]] std::optional<TrackId> track_of(ClipId clip) const { return topology.track_of(clip); }
+	/// @return The track's id, or nullopt for a clip the model does not hold.
+	[[nodiscard]] std::optional<TrackId> track_of(ClipId clip) const { return clip_places.track_of(clip); }
 
 private:
 	/// @brief The next identity: counts up for the whole run.

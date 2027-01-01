@@ -24,6 +24,7 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/engines/sample_clock.h"
 #include "storage/document_format.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
@@ -70,18 +71,19 @@ std::vector<std::string> arguments() {
 	return args;
 }
 
-/// Holds @p value in @p ref for its lifetime, then puts back what was there.
-template <class T>
+/// Holds @p value in @p ref for its lifetime, then puts back what was there. @p V is the value @p ref holds, for a
+/// target that is not itself a copyable value (the render's sample clock holds a frame count).
+template <class T, class V = T>
 class Pinned {
 public:
-	Pinned(T& ref, T value) : ref_(ref), saved_(ref) { ref_ = value; }
+	Pinned(T& ref, V value) : ref_(ref), saved_(ref) { ref_ = value; }
 	~Pinned() { ref_ = saved_; }
 	Pinned(const Pinned&) = delete;
 	Pinned& operator=(const Pinned&) = delete;
 
 private:
 	T& ref_;
-	T saved_;
+	V saved_;
 };
 
 /// Hand @p len bytes of a driver's stream on: to the file @p fileVar names, or to stdout as `prefix` lines.
@@ -147,7 +149,8 @@ void dispatch(Main main) {
 		Pinned current(currentSong, static_cast<Song*>(nullptr));
 		Pinned preloaded(preLoadedSong, static_cast<Song*>(nullptr));
 		Pinned fileReader(activeDeserializer, activeDeserializer);
-		Pinned sampleTimer(AudioEngine::audioSampleTimer, AudioEngine::audioSampleTimer);
+		Pinned<AudioEngine::SampleClock, uint32_t> sampleTimer(AudioEngine::audioSampleTimer,
+		                                                       AudioEngine::audioSampleTimer);
 		Pinned randomNoise(deluge::synth_noise, deluge::dsp::fixed::Cong{kNoiseSeed});
 		Pinned scale(FlashStorage::defaultScale, uint8_t{0});
 		Pinned margins(FlashStorage::audioClipRecordMargins, false);

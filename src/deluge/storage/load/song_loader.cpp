@@ -37,6 +37,7 @@ import std.compat;
 #include "board_config.h"            // PLACE_SDRAM_BSS
 #include "deluge_storage_resource.h" // deluge_resource_loader_has_lowest
 #include "memory/general_memory_allocator.h"
+#include "model/action/action_logger.h"
 #include "model/action/history.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/song_serialization.h"
@@ -207,6 +208,7 @@ void SongLoader::endLoad(SongLoadOutcome outcome) {
 	loadPhase_ = LoadPhase::NONE;
 	loadToDelete_ = nullptr;
 	performingLoad = false;
+	actionLogger.set_song_loading(false); // the loaded song's UI comes up (or the old one stays): steps open again
 	arm_.reset();
 
 	// The backstop for the staged song: every way a load can end passes through here, so a buffer that
@@ -474,6 +476,7 @@ void SongLoader::runBeginSegment() {
 	// action (a tap on a note deletes it), and none may outlive the song it would revert.
 	deluge::outcome::follow_up(FollowUp::EndHeldPresses);
 	deluge::model::history().clear();
+	actionLogger.set_song_loading(true); // no step opens until the load ends (endLoad)
 
 	// The essential-samples gate closes and the LOAD and BACK LEDs go out.
 	deluge::outcome::raise(OutcomeKind::SongReleasing);
@@ -709,8 +712,8 @@ void SongLoader::runFinishSegment() {
 	// Delete the old song
 	if (loadToDelete_ != nullptr) {
 		// No action may outlive the song it would revert. The knobs went on adjusting the outgoing song until the swap,
-		// and a handler the render preempted at the swap finished on it; the empty UI stack keeps the action logger
-		// from recording any of that, and this keeps it so whatever the logger's own rule becomes.
+		// and a handler the render preempted at the swap finished on it; the logger opens no step while the song loads
+		// (ActionLogger::set_song_loading), and this keeps it so whatever the logger's own rule becomes.
 		deluge::model::history().clear();
 		// Handed to the render, which lets go of it before it is freed.
 		AudioEngine::retire(loadToDelete_);

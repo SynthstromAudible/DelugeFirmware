@@ -98,6 +98,11 @@ public:
 	void setupPlayback(int32_t newPlaybackState, int32_t playFromPos, bool shouldShiftAccordingToClipInstance = true,
 	                   int32_t buttonPressLatencyForTempolessRecord = 0);
 	void endPlayback();
+	/// @brief [render] endPlayback() as the render runs it (the arrangement reaching its end, a launch that stops the
+	///        song): the mode stops by PlaybackMode::endPlaybackRendered(), the take it ends is finished at the next
+	///        commit, and a song swap it makes is doSongSwapRendered(). The render calls this, not endPlayback(), so
+	///        the placement walk reaches none of the interaction tier's side of a stop.
+	void endPlaybackRendered();
 	void inputTick(bool fromTriggerClock = false, uint32_t time = 0);
 	void startMessageReceived();
 	void continueMessageReceived();
@@ -107,6 +112,9 @@ public:
 	/// A received song position pointer: @p position in MIDI beats (sixteenth notes, 14 bits).
 	void positionPointerReceived(uint16_t position);
 	void doSongSwap(bool preservePlayPosition = false);
+	/// @brief [render] doSongSwap() as an armed launch runs it: the incoming song is positioned by its mode's
+	///        resetPlayPosRendered(), and the swap's interaction side is posted (songSwappedOutRendered()).
+	void doSongSwapRendered();
 	/// @brief Restart playback: from the beginning, or from the screen or the held arranger pad @p request names.
 	void forceResetPlayPos(Song* song, bool restartingPlaybackAtBeginning = false,
 	                       const deluge::project::PlayRequest& request = {});
@@ -318,6 +326,9 @@ public:
 	float getTempoBPMAtArrangementPos(int32_t pos);
 	void getTempoParamsAtArrangementPos(int32_t pos, int32_t* magnitude, int8_t* whichValue);
 	void switchToArrangement();
+	/// @brief [render] switchToArrangement() as a launch event runs it: the session ends by its render form
+	///        (Session::endPlaybackRendered()) and the arrangement starts by resetPlayPosRendered().
+	void switchToArrangementRendered();
 	void switchToSession();
 	/// @param request Where playback starts again: the UI's request, when a UI command ended the record.
 	void finishTempolessRecording(bool startPlaybackAgain, int32_t buttonLatencyForTempolessRecord,
@@ -388,6 +399,14 @@ public:
 	uint32_t setTempoFromAudioClipLength(uint64_t loopLengthSamples);
 
 private:
+	/// The bodies of endPlayback(), doSongSwap() and switchToArrangement(): @p kRendered for the render's forms, which
+	/// call only render forms in turn.
+	template <bool kRendered>
+	void endPlaybackOn();
+	template <bool kRendered>
+	void doSongSwapOn(bool preservePlayPosition);
+	template <bool kRendered>
+	void switchToArrangementOn();
 	bool note_recording_allowed_ = true; ///< The UI's decision: see set_note_recording_allowed().
 	/// What the clock plays.
 	deluge::playback::ClockTiming clock_;
