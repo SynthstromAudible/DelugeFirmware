@@ -206,7 +206,7 @@ uint32_t own_rate_word(int32_t code) {
 	return slot.active ? slot.phase_increment_stored_value.raw() : 0;
 }
 
-/// The slot engine's paths as they render, recorded on the code before its rewrite: name and digest.
+/// The slot engine's paths, pinned as they render: name and digest.
 struct Pinned {
 	std::string_view name;
 	uint64_t digest;
@@ -214,7 +214,7 @@ struct Pinned {
 constexpr std::array kSlotPins{
     Pinned{"own rate, shifted right (code 30)", 0x10e8c2e946213d7a},
     Pinned{"own rate, shifted left (code 60)", 0xabb3fd75e2064193},
-    Pinned{"own rate, at the top semitone's limit (code 150)", 0x8421ae126c7ced25},
+    Pinned{"own rate, above the top semitone's limit (code 150)", 0x8421ae126c7ced25},
     Pinned{"live input at its own rate (code 50)", 0x0d54292d1917f173},
     Pinned{"a sample that cannot play (not playable)", 0x721e718444cd5b22},
     Pinned{"three detuned unison parts", 0x18bc25020674b384},
@@ -339,9 +339,13 @@ describe synth_engine_spec_body("synth engines", ${
 				    .of(int64_t{own_rate_word(code) >> 1});
 			}
 		});
+
+		it("plays up to the top semitone's limit, code 142 at its neutral rate, and refuses the semitone above it", _{
+			expect(std::pair{own_rate_word(142) != 0, own_rate_word(143) != 0}).to_equal(std::pair{true, false});
+		});
 	});
 
-	context("the slot engine's paths, as recorded before its rewrite", _{
+	context("the slot engine's paths, as pinned", _{
 		it("leave each part's increments and activity as they did", _{
 			const auto digests = slot_digests();
 			for (size_t i = 0; i < kSlotPins.size(); i++) {

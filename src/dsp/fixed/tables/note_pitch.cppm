@@ -21,7 +21,7 @@ export module deluge.dsp.fixed.tables:note_pitch;
 import std.compat;
 import deluge.dsp.core;
 
-export namespace deluge::dsp::fixed::tables {
+namespace deluge::dsp::fixed::tables::detail {
 
 /// @brief A wave's phase increment for each semitone of the octave from E10 to D#11: UQ0.32 words of a cycle per
 /// sample at 44.1 kHz.
@@ -35,16 +35,20 @@ inline constexpr std::array<int32_t, 12> kSemitoneRatios{1073741824, 1137589835,
                                                          1352829926, 1433273380, 1518500250, 1608794974,
                                                          1704458901, 1805811301, 1913190429, 2026954652};
 
+} // namespace deluge::dsp::fixed::tables::detail
+
+export namespace deluge::dsp::fixed::tables {
+
 /// @brief The wave increment of @p semitone (0 to 11) in the top octave, from E10.
 [[nodiscard]] constexpr UQ<32> top_octave_increment(int32_t semitone) {
 	// Crossing: a stored table word.
-	return UQ<32>::from_raw(kTopOctaveIncrements[semitone]);
+	return UQ<32>::from_raw(detail::kTopOctaveIncrements[semitone]);
 }
 
 /// @brief 2^(@p semitone / 12), for @p semitone from 0 to 11.
 [[nodiscard]] constexpr Q<30> semitone_ratio(int32_t semitone) {
 	// Crossing: a stored table word.
-	return Q<30>::from_raw(kSemitoneRatios[semitone]);
+	return Q<30>::from_raw(detail::kSemitoneRatios[semitone]);
 }
 
 } // namespace deluge::dsp::fixed::tables

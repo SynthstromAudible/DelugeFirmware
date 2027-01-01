@@ -17,7 +17,7 @@
 
 module;
 
-#include "instruments/classic/audio/voice/voice_inputs.h" // IWYU pragma: keep — host: member access into incomplete type 'const deluge::instruments::classic::audio::backend::Fixed::Setup' (…
+#include "instruments/classic/audio/voice/voice_inputs.h" // IWYU pragma: keep — completes the engine blocks' Setup and VoiceInputs
 
 module deluge.instruments.classic.audio.engines;
 

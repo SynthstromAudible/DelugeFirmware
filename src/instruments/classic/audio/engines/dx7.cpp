@@ -93,17 +93,19 @@ void Dx7Engine::calculate_phase_increments(const backend::EngineNote& note) {
 }
 
 // The voice's phase draws came first (randomize_osc_phases); here, per part, the DX7's note-on, whose port draws its
-// detunes and phases. A part of this note that cannot sound has started nothing, so it only goes quiet; a part above
-// the count, still playing a note before, is retired.
+// detunes and phases. A voice may be reused while it plays, so a part this note cannot sound, and every part above the
+// count, is retired: it gives back the DX7 an earlier note left it.
 bool Dx7Engine::note_on(const backend::EngineNote& note) {
 	const synth::Dx7Setup& dx7 = note.setup->dx7;
 	const UnisonIncrements<32> increments = increments_of(note);
 	const int32_t count = note.config->voicing.unison.count;
 	for (int32_t u = 0; u < count; u++) {
-		const std::optional<dsp::UQ<32>> increment = increments[u];
-		parts_[u].active = increment.has_value();
-		if (increment.has_value()) {
+		if (const std::optional<dsp::UQ<32>> increment = increments[u]) {
 			parts_[u].phase_increment = *increment;
+			parts_[u].active = true;
+		}
+		else {
+			retire_part(u);
 		}
 		for (sources::SourceSlot& slot : note.parts[u].slots) {
 			slot.active = false; // DX7 mode plays no slot

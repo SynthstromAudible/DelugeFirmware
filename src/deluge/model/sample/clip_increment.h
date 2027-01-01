@@ -51,9 +51,9 @@ import deluge.dsp.fixed.tables;
 [[nodiscard]] inline int32_t transposed_neutral(int32_t transpose, uint32_t sample_rate, uint32_t engine_rate) {
 	const int32_t note_within_octave = static_cast<uint16_t>(transpose + 240) % 12;
 	const int32_t octave = (static_cast<uint16_t>(transpose + 120) / 12) - 10;
-	// The interval is Q1.30 of 1×, so its word read as Q8.24 is 64×, six octaves up: lower octaves shift it down,
-	// higher up
-	const int32_t interval = deluge::dsp::fixed::tables::kSemitoneRatios[note_within_octave];
+	// Crossing: the interval is Q1.30 of 1×, so its word read as Q8.24 is 64×, six octaves up: lower octaves shift
+	// it down, higher ones up
+	const int32_t interval = deluge::dsp::fixed::tables::semitone_ratio(note_within_octave).raw();
 	uint64_t neutral =
 	    octave <= 6 ? static_cast<uint64_t>(interval >> (6 - octave)) : static_cast<uint64_t>(interval) << (octave - 6);
 	if (sample_rate != engine_rate) {

@@ -119,8 +119,8 @@ settings are `voicing::SoundConfig` (`DelugeSynth::derive`).
   shares — each source marked active in every part where it can sound (`mark_active`), its phase increments worked
   out, its slot started (`start_sources`) — over the Deluge voice's slots. A wave's increment is UQ0.32 cycles per
   sample, a sample's or live input's is UQ8.24 of its own rate (`own_rate_increment`); both go through one
-  `unison_increments`, and the own rate crosses into the slot's shared word once. `retire_parts(from)` lets the parts
-  above a unison count go.
+  `unison_increments`, and the own rate crosses into the slot's shared word once. `retire_parts(parts, from)` lets
+  the parts above a unison count go.
 - **`DualSourceEngine`** (`engines/dual_source.cppm`): the per-source loop through the `Source` contract, the A→B osc-sync
   capture, the noise source, the level pre-roll helpers and the sample/DX7 releases.
   - **`SubtractiveEngine`**: the mono sources, then the stereo ones over a stereo copy, source 1 optionally synced to
@@ -129,13 +129,13 @@ settings are `voicing::SoundConfig` (`DelugeSynth::derive`).
   slot's `osc_pos` and carrier feedback, and its modulator grid (phases, increments, feedback, level de-zipper) is its
   own. It seeds and randomizes the modulators and works out their increments.
 - **`Dx7Engine`** (`engines/dx7.cppm`, `:dx7`): DX7 mode, a whole-voice engine of its own over no slot. Each unison
-  part's DX7 voice, active flag and increment are the engine's; a part that stops playing (too high, or above the
-  unison count) is retired, its pooled DX7 voice given back, by `retire_parts(from)`; it renders them at the DX7's level (ramped across the block as
-  the oscillators' levels are, held on a filter-gain change or a slow first attack) and pans them across the unison
-  spread. Its note-on reads `Dx7Setup` (the patch, the DX7's pitch, whether it can sound) and marks the voice's slots
-  inactive; its render reads `Dx7Controls` and the block's `dx7_active_currently` / `dx7_patch_changed`. It has no
-  noise source. The voice fills its controls from the DX7's own params: its level, amplitude modulation and pitch
-  adjust (`dx7Level`, `dx7AmpMod`, `dx7PitchAdjust`).
+  part's DX7 voice, active flag and increment are the engine's. A part that stops playing (too high, a DX7 that cannot
+  sound, or above the unison count), at a note-on or a pitch change, is retired: its pooled DX7 voice goes back. It
+  renders the parts at the DX7's level (ramped across the block as the oscillators' levels are, held on a filter-gain
+  change or a slow first attack) and pans them across the unison spread. Its note-on reads `Dx7Setup` (the patch, the
+  DX7's pitch, whether it can sound) and marks the voice's slots inactive; its render reads `Dx7Controls` and the
+  block's `dx7_active_currently` / `dx7_patch_changed`. It has no noise source. The voice fills its controls from the
+  DX7's own params: its level, amplitude modulation and pitch adjust (`dx7Level`, `dx7AmpMod`, `dx7PitchAdjust`).
 
 The engines are rows of `engine_table.cppm` (each names its saved state, its mode and whether its state holds the two
 oscillator slots); the saved `EngineState` variant is generated from them. Which engine plays a row is the engines

@@ -38,7 +38,7 @@ namespace {
 /// the unison detune. For a 44.1 kHz sample it leaves two semitones under 2^31, more than osc cents, master cents and
 /// the unison detune (up to 125 cents) add; a sample at another rate keeps less.
 constexpr dsp::UQ<24> kOwnRateLimit =
-    dsp::uq<24>(static_cast<double>(dsp::fixed::tables::kSemitoneRatios[11]) / static_cast<double>(1 << 24));
+    dsp::uq<24>(static_cast<double>(dsp::fixed::tables::semitone_ratio(11).raw()) / static_cast<double>(1 << 24));
 
 /// The slot's increment word for a wave's UQ0.32 increment.
 constexpr dsp::UQ<32> slot_word(dsp::UQ<32> increment) {

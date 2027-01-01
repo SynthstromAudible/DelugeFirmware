@@ -50,7 +50,7 @@ public:
 	void bind(int32_t u, ports::DxVoicePort* port);
 	/// @brief The port part @p u plays through; null when unbound.
 	[[nodiscard]] constexpr ports::DxVoicePort* port(int32_t u) const { return parts_[u].dx7.port(); }
-	/// @brief Marks the parts that can sound, works out their increments, retires the parts above the count, and
+	/// @brief Works out each part's increment, retires the parts that cannot sound and those above the count, and
 	/// starts each sounding part's DX7.
 	/// @return False when a part's DX7 cannot start (its pool is empty).
 	bool note_on(const backend::EngineNote& note) override;

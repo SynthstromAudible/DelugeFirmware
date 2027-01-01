@@ -232,7 +232,7 @@ constexpr std::string_view kRetriggered = "c6f3b030c9df7c01";
 constexpr std::string_view kFirstBlockRamp = "e74f0772b9e50cb3";
 constexpr std::string_view kPatchChange = "12d9f0478b0ad262";
 
-/// The DX7 engine's paths as they render, recorded on the code before its rewrite: name and fingerprint.
+/// The DX7 engine's paths, pinned as they render: name and fingerprint.
 struct Pinned {
 	std::string_view name;
 	std::string_view fingerprint;
@@ -369,6 +369,26 @@ describe dx7_engine_spec_body("the DX7 engine", ${
 			expect(std::pair{dx.let_go(2), dx.let_go(3)}).to_equal(std::pair{true, true});
 		});
 
+		it("hands its DX7 back when a note retriggered on its voice is too high for it", _{
+			PartPortsRig dx;
+			NoteSetup setup = dx7_setup();
+			RenderConfig cfg = config(SynthMode::Dx7, OscType::Dx7);
+			dx.start(setup, cfg, 127, 1);
+			setup.dx7.transpose = 9;
+			dx.start(setup, cfg, 127, 1);
+			expect(dx.let_go(0)).to_be_true();
+		});
+
+		it("hands its DX7 back when a note retriggered on its voice has a DX7 that cannot sound", _{
+			PartPortsRig dx;
+			NoteSetup setup = dx7_setup();
+			RenderConfig cfg = config(SynthMode::Dx7, OscType::Dx7);
+			dx.start(setup, cfg, 60, 2);
+			setup.dx7.ever_active = false;
+			dx.start(setup, cfg, 62, 2);
+			expect(std::pair{dx.let_go(0), dx.let_go(1)}).to_equal(std::pair{true, true});
+		});
+
 		it("touches no part that was not playing", _{
 			PartPortsRig dx;
 			const NoteSetup setup = dx7_setup();
@@ -382,7 +402,7 @@ describe dx7_engine_spec_body("the DX7 engine", ${
 		});
 	});
 
-	it("plays its other paths as recorded before its rewrite", _{
+	it("plays its other paths as pinned", _{
 		const std::vector<std::string> prints = dx7_fingerprints();
 		for (size_t i = 0; i < kDx7Pins.size(); i++) {
 			expect(std::pair{kDx7Pins[i].name, prints[i]})

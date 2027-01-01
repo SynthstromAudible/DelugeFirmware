@@ -15,8 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-module;
-
 /// @file
 /// @brief The engines that play the voice's source slots: their note-on, their increments, and the parts they retire.
 export module deluge.instruments.classic.audio.engines:slot;
