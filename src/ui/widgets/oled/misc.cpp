@@ -41,7 +41,7 @@ void output_name(OledFrame& f, Rect rect, const OutputNameData& data) {
 	// 48-row one), so it is what this asks. Reading the canvas instead would let a mismatched
 	// `(Style, Geometry)` pair take the 64-row branch with the 48-row style; now the pair cannot
 	// disagree, because only the style is consulted. The four constants below stay literals --
-	// ui/widgets/core/metrics.h records why they are deliberately not derived from `title_height`.
+	// ui/widgets/core/metrics.cppm records why they are deliberately not derived from `title_height`.
 	const bool tall = f.style.menu_base_y == core::kMenuBaseY64;
 	const int32_t type_y = rect.y + (tall ? core::kOutputTypeY64 : core::kOutputTypeY48);
 	const int32_t name_y = rect.y + (tall ? core::kOutputNameY64 : core::kOutputNameY48);

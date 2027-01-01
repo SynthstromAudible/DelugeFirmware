@@ -801,9 +801,13 @@ describe shell_input_lowering("shell::InputLowering", $ {
 	context("a context's presses", _ {
 		it("reports none held, none used up and the default hold time when built without a lowering", _ {
 			InputLowering in(uitest::test_profile_input(), {});
-			const UiContext ctx{in.held(), in.held_pads(), false, false, 0, in.profile()};
-			expect(ctx.press_used_up(ButtonId::Play)).to_be_false();
-			expect(ctx.held_since(ButtonId::Play)).to_equal(uint32_t(0));
+			in.set_hold_time_ms(250);
+			in.begin_tick(1000);
+			in.on_board_event(button_ev(8, 2, true), 1000); // Record
+			in.mark_press_used_up(ButtonId::Record);
+			const UiContext ctx{in.held(), in.held_pads(), false, false, 1000, in.profile()};
+			expect(ctx.press_used_up(ButtonId::Record)).to_be_false();
+			expect(ctx.held_since(ButtonId::Record)).to_equal(uint32_t(0));
 			expect(ctx.hold_time_ms).to_equal(uint32_t(kDefaultHoldTimeMs));
 		});
 

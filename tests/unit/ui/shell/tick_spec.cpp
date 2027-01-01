@@ -136,8 +136,10 @@ public:
 			                deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Normal));
 		}
 	}
-	Result handle(const UiEvent& event, const UiContext&) override {
+	Result handle(const UiEvent& event, const UiContext& ctx) override {
 		events++;
+		play_held_since = ctx.held_since(ButtonId::Play);
+		hold_time_seen = ctx.hold_time_ms;
 		waiting = waiting || wait_on_event;
 		last_event_kind = event.kind;
 		order += event.kind == UiEvent::Kind::Pad ? 'P' : event.kind == UiEvent::Kind::Encoder ? 'E' : 'B';
@@ -228,6 +230,9 @@ public:
 	/// to input it reads in `handle()`.
 	bool emit_repaint_from_handle = false;
 	UiEvent::Kind last_event_kind = UiEvent::Kind::AllReleased;
+	/// What the last event's context reported: since when Play was held, and the hold time.
+	uint32_t play_held_since = 0;
+	uint32_t hold_time_seen = 0;
 	std::optional<uint32_t> timer;
 	/// What `frame_driven()` answers.
 	bool frame = false;
@@ -467,6 +472,19 @@ describe shell_tick("shell::Shell::tick", $ {
 		expect(r.fake.blits.size()).to_be_greater_than(blits_before);
 		expect(r.base.grid_renders).to_equal(2);
 		expect(r.base.oled_renders).to_equal(4);
+	});
+
+	it("hands a scene the lowering's presses and hold time in its context", _ {
+		deluge::base::notify::dirty().drain();
+		Rig r;
+		r.shell.init({kBase, 0});
+		r.shell.lowering().set_hold_time_ms(250);
+		r.shell.tick(0);
+
+		r.shell.on_board_event(button_ev(8, 3, true), 25); // Play
+		r.shell.tick(30);
+		expect(r.base.play_held_since).to_equal(uint32_t(25));
+		expect(r.base.hold_time_seen).to_equal(uint32_t(250));
 	});
 
 	it("an overlay composites over the base and leaves the rest as the base painted it", _ {

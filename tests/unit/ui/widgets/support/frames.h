@@ -113,7 +113,7 @@ using Rig64 = OledRig<deluge::ui::gfx::oled::Geometry{128, 64, 0}>;
 ///
 /// `input` is a live member, so a spec sets `r.input.pads` / `r.input.held_pads` *after*
 /// constructing the rig and `r.frame` still sees it -- frames read the snapshot through the
-/// reference they hold rather than copying the event span (see ui/widgets/grid/frame.h).
+/// reference they hold rather than copying the event span (see ui/widgets/grid/frame.cppm).
 ///
 /// @note As `OledRig`: the rig's root frame defaults to a focused root, and `begin_tick` must be
 ///       called once per simulated tick.

@@ -294,7 +294,7 @@ void Shell::init(SceneId initial) {
 
 void Shell::boot() {
 	// No `init()` call: nothing goes on the stack here, so the panels stay blank until the
-	// application pushes its own root. See the header for why `boot()` puts up no splash.
+	// application pushes its own root. See `shell.cppm` for why `boot()` puts up no splash.
 	for (OledSurface& s : surfaces_.oled()) {
 		s.gate.request_repaint();
 	}

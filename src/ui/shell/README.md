@@ -7,7 +7,7 @@ legacy UIs: scenes (`src/ui/scenes`) supply the behaviour, and a host -- on the 
 its guest (`src/app`) -- calls `Shell::tick`. Namespace `deluge::ui::shell`; no allocation on the tick
 path, no mutable globals, `snake_case` members, `PascalCase` types, `k` constants.
 
-Each header is its own module, imported as `deluge.ui.shell.<header>`; the board profiles are
+Each `.cppm` is its own module, imported as `deluge.ui.shell.<name>`; the board profiles are
 `deluge.ui.shell.profiles.deluge` and `.test_board`. `Mirror` and `Screensaver` are partitions of
 `deluge.ui.shell.shell` (`shell/mirror.cppm`, `shell/screensaver.cppm`), which re-exports them.
 

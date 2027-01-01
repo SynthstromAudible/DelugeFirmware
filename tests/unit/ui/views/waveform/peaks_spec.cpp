@@ -1,5 +1,5 @@
-// peaks.h: a column's read and peak, its bar and its single-row brightness. Each Qn example pins the correct value on
-// an input where main's renderer (`origin/main:src/deluge/gui/waveform/waveform_renderer.cpp`) went wrong.
+// peaks.cppm: a column's read and peak, its bar and its single-row brightness. Each Qn example pins the correct value
+// on an input where main's renderer (`origin/main:src/deluge/gui/waveform/waveform_renderer.cpp`) went wrong.
 
 #include <array>
 #include <cstdint>
@@ -26,7 +26,7 @@ const std::vector<int32_t> kValues{kI32Min / 2, -1, 0, 1, (1 << 23) - 1, 1 << 23
 } // namespace
 
 // clang-format off
-describe peaks_group("peaks.h", ${
+describe peaks_group("peaks.cppm", ${
 	it("holds a peak only in a PEAK column", _ {
 		const Peak p{.min = -5, .max = 9};
 		expect(ColumnRead::of(p).peak().value()).to_equal(p);

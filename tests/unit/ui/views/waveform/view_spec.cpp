@@ -1,4 +1,4 @@
-// view.h's opens, clamps, scrolls and zooms on the inputs where main's navigator
+// view.cppm's opens, clamps, scrolls and zooms on the inputs where main's navigator
 // (`origin/main:src/deluge/gui/waveform/waveform_basic_navigator.cpp`) went wrong, each Qn example pinning the correct
 // value.
 
@@ -37,7 +37,7 @@ std::array<MarkerPin, 4> pins_at(const WaveformView& v, std::array<std::optional
 } // namespace
 
 // clang-format off
-describe view_group("view.h", ${
+describe view_group("view.cppm", ${
 	it("Q4: gives an empty waveform a whole zoom of 1, and neither zoom direction moves it", _ {
 		const WaveformView empty = WaveformView::open(0, std::nullopt);
 		expect(empty.max_zoom()).to_equal(1);

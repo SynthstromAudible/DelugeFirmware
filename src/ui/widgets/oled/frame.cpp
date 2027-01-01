@@ -37,7 +37,7 @@ bool empty(const Rect& clip) {
 
 /// One point of a walked shape, translated but not clipped -- the caller holds the ClipScope, so
 /// the canvas drops it if it is outside. A free function rather than a member so OledFrame stays
-/// an aggregate (see the note at the end of frame.h).
+/// an aggregate (see the note at the end of frame.cppm).
 void plot(const OledFrame& f, int32_t x, int32_t y) {
 	f.canvas.draw_pixel(f.origin.x + x, f.origin.y + y);
 }

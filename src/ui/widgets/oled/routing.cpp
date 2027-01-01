@@ -134,7 +134,7 @@ void segmented_switch(OledFrame& f, Rect area, std::span<const std::string_view>
 
 	// The labels: `drawStringCentered(label, x, startY, kTextSpacingX, kTextSpacingY, width)`,
 	// which is what `TextStyle::truncate` ports. Note the `+ 1` on every slot but the first: see
-	// the header's note on the label/inversion offset.
+	// `routing.cppm`'s note on the label/inversion offset.
 	int32_t x = start_x;
 	for (size_t i = 0; i < n; i++) {
 		text(f, Rect{x + (i == 0 ? 0 : 1), start_y, widths[i], area.h}, labels[i],

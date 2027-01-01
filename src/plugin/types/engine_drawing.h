@@ -24,7 +24,7 @@ import std.compat;
 /// names its own (the table lives with the engine); the engine-view port carries the name to the scenes as plain data.
 namespace deluge::plugin {
 
-/// @brief One engine drawing, as the views draw them (src/ui/views/oled/engines.h).
+/// @brief One engine drawing, as the views draw them (src/ui/views/oled/engines.cppm).
 enum class DrawingKind : uint8_t {
 	None,              ///< Nothing to draw.
 	CyclePair,         ///< Two cycles, the first solid over the second dotted.

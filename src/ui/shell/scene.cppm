@@ -157,7 +157,8 @@ struct UiEvent {
 	deluge::midi::DeviceId device{};
 };
 
-/// @brief The press a context reports until a lowering says otherwise, in milliseconds: the legacy default hold time
+/// @brief The hold time a context reports until a lowering says otherwise, in milliseconds: the legacy default hold
+/// time
 ///        (`LoweringConfig::hold_time_ms`).
 inline constexpr uint16_t kDefaultHoldTimeMs = 100;
 
@@ -315,7 +316,7 @@ struct Action {
 	bool lock = false;         ///< `LockInput`: true to take the lock, false to release.
 	uint16_t popup_string = 0; ///< `Popup`: the string id to show.
 	/// `Popup`: which flavour of popup, as `notify::Notice::popup_type` spells it -- the legacy
-	/// `PopupType` value as a bare `uint8_t`, so this header does not have to reach into
+	/// `PopupType` value as a bare `uint8_t`, so this module does not have to reach into
 	/// `hid/display`. 0 means "unspecified" and is mapped to the general-purpose popup, never to
 	/// "no popup"; the popup service is what interprets the rest (how long it lingers, and what
 	/// `hasPopupOfType`-style gating it participates in).

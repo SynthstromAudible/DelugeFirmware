@@ -61,7 +61,7 @@ struct ClipScope {
 /// @warning An aggregate of references, built per frame on the stack and passed by reference. It
 ///          owns nothing and outlives nothing.
 struct OledFrame : core::FrameInput {
-	// `FrameInput` (ui/widgets/core/frame_context.h) supplies `ctx`, `mask`, every input accessor, the
+	// `FrameInput` (ui/widgets/core/frame_context.cppm) supplies `ctx`, `mask`, every input accessor, the
 	// `claim_*()` methods and `gate()` -- one copy of the input-consumption contract for both
 	// surfaces. A public, non-virtual base keeps `OledFrame` an aggregate; its initialiser list
 	// therefore starts with a `{ctx, mask}` brace pair for the base subobject.
@@ -112,7 +112,7 @@ struct OledFrame : core::FrameInput {
 	///        consuming, and a partial mask keeps some inputs for the parent.
 	/// @param body invoked as `body(OledFrame&)`
 	template <class F>
-	void region(gfx::oled::Rect local, core::InputMask granted, F&& body) {
+	constexpr void region(gfx::oled::Rect local, core::InputMask granted, F&& body) {
 		const gfx::oled::Point child_origin{origin.x + local.x, origin.y + local.y};
 		const gfx::oled::Rect child_clip =
 		    clip.intersect(gfx::oled::Rect{child_origin.x, child_origin.y, local.w, local.h});
@@ -127,7 +127,7 @@ struct OledFrame : core::FrameInput {
 	/// @param granted whether the child inherits this frame's input mask
 	/// @param body invoked as `body(OledFrame&)`
 	template <class F>
-	void region(gfx::oled::Rect local, bool granted, F&& body) {
+	constexpr void region(gfx::oled::Rect local, bool granted, F&& body) {
 		region(local, granted ? core::InputMask::all() : core::InputMask::none(), std::forward<F>(body));
 	}
 
@@ -135,7 +135,7 @@ struct OledFrame : core::FrameInput {
 	/// @param local the sub-rectangle, in this frame's coordinates
 	/// @param body invoked as `body(OledFrame&)`
 	template <class F>
-	void region(gfx::oled::Rect local, F&& body) {
+	constexpr void region(gfx::oled::Rect local, F&& body) {
 		region(local, core::InputMask::all(), std::forward<F>(body));
 	}
 

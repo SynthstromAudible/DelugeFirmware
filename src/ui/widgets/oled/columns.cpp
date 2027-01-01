@@ -30,7 +30,7 @@ constexpr int32_t kLabelHeight = core::kTextSpacingY;
 /// Legacy's label and title buffers were bounded at 64 characters; stack arrays here, because
 /// this layer allocates nothing.
 constexpr size_t kTextBufferSize = 64;
-/// One row of headroom above the value region -- see the note on `columns` in the header.
+/// One row of headroom above the value region -- see the note on `columns` in `columns.cppm`.
 constexpr int32_t kSlotBleedY = 1;
 
 /// Ports legacy `HorizontalMenu::renderColumnLabel`: draws the label with spaces removed, trimmed
@@ -149,7 +149,7 @@ void render_slot(OledFrame& f, Rect value_rect, const Column& col, bool focused)
 	const Point origin{f.origin.x + value_rect.x, f.origin.y + value_rect.y};
 	const Rect clip =
 	    f.clip.intersect(Rect{origin.x, origin.y - kSlotBleedY, value_rect.w, value_rect.h + kSlotBleedY});
-	// Input is narrowed per column *and* per input (ui/widgets/core/frame_context.h rule 3):
+	// Input is narrowed per column *and* per input (ui/widgets/core/frame_context.cppm rule 3):
 	//
 	//   - a column that is not the focused one is granted nothing. `Column::render` is a
 	//     caller-supplied function pointer and the widgets a scene reaches for there (`list`,
@@ -191,7 +191,7 @@ bool starts_page(std::span<const Column> cols, int32_t i, int32_t acquired, int3
 }
 
 /// Ports legacy `HorizontalMenu::preparePaging` (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`). See
-/// `paging_of` in the header for the two legacy quirks kept.
+/// `paging_of` in `columns.cppm` for the two legacy quirks kept.
 PageWindow window_of(std::span<const Column> cols, int32_t focused) {
 	PageWindow w;
 	const int32_t n = static_cast<int32_t>(cols.size());
@@ -256,7 +256,7 @@ PageWindow window_of(std::span<const Column> cols, int32_t focused) {
 void render_page(OledFrame& f, Rect rect, std::span<const Column> cols, const PageWindow& w, int32_t focused) {
 	// Legacy's base_y is a literal `14 + OLED_MAIN_TOPMOST_PIXEL` with no panel-height branch, so
 	// it is the same row on every geometry -- NOT list's height-selected kMenuBaseY48/64; see the
-	// note on kHorizontalMenuBaseY in ui/widgets/core/metrics.h.
+	// note on kHorizontalMenuBaseY in ui/widgets/core/metrics.cppm.
 	const int32_t base_y = rect.y + core::kHorizontalMenuBaseY;
 	const int32_t column_width = rect.w / kPageSlots;
 	const int32_t page_columns = w.last - w.first;

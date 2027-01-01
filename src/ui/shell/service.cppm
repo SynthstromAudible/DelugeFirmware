@@ -125,9 +125,8 @@ class NullService final : public Service {};
 
 /// @brief The single, shared `NullService` instance every unfilled `Services` slot points at.
 ///
-/// An inline function so the function-local `static` is one instance across every translation
-/// unit that includes this header, exactly as an `inline` variable would be, without needing
-/// C++17's inline-variable syntax for a class that must stay hidden behind a reference.
+/// A function so the function-local `static` is the one instance every importer of this module
+/// shares, built on first use, for a class that must stay hidden behind a reference.
 /// @return The shared instance.
 inline Service& null_service() {
 	static NullService instance;

@@ -123,7 +123,7 @@ void title(OledFrame& f, std::string_view s, bool underline) {
 	f.glyphs(s, 0, core::kTitleY, f.style.title_font);
 	if (underline) {
 		// The rule sits on the band's last row: `Style::title_height`, which is `kTitleSeparatorY`
-		// on both shipped profiles (pinned by the static_asserts in ui/widgets/core/style.h), so a profile
+		// on both shipped profiles (pinned by the static_asserts in ui/widgets/core/style.cppm), so a profile
 		// with a taller title face moves its separator down with it.
 		f.hline(f.style.title_height, 0, f.bounds().w - 1);
 	}

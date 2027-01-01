@@ -398,7 +398,7 @@ describe option_window_w("ui::widgets::oled::option_window", $ {
 		// **This does not pin the draw order, and does not claim to.** The glyph blit is `|=`
 		// (`ui/gfx/oled/canvas.cpp`'s glyph blit), so the union is the same whichever runs first: moving
 		// the footer draw before the rows and re-running this example passes. The widget draws it last
-		// anyway because legacy does (see popup.h). What this example
+		// anyway because legacy does (see popup.cppm). What this example
 		// *does* pin is that the overlapping case renders identically to legacy at all.
 		uitest::Rig48 r;
 		widgets::core::ScrollText sc;

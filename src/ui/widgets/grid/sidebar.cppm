@@ -286,7 +286,7 @@ core::Response audition_pad(GridFrame& f, int32_t x, int32_t y, const AuditionPa
 ///        implementations' shared shape.
 ///
 /// The frame is the whole surface, and the sidebar is its two rightmost columns in the *same*
-/// coordinate space (ui/widgets/grid/frame.h): legacy writes them at the display width and display
+/// coordinate space (ui/widgets/grid/frame.cppm): legacy writes them at the display width and display
 /// width + 1 of a row that is display-width-plus-sidebar-width wide, which is the same one
 /// coordinate space the root `GridFrame` spans. So this opens `region{16, 0, 2, rows}` and paints
 /// `left` down column 16 and `right` down column 17.

@@ -33,7 +33,7 @@ export namespace deluge::ui::widgets::oled {
 ///   and whether the column has focus. That `focused` argument is "am I the current column", for
 ///   drawing; the slot frame is inert for every other column, so a renderer built out of
 ///   `list`/`show_enum`/`toggle` -- none of which take a `focused` parameter -- does nothing when
-///   it is not the focused column's own slot. @see ui/widgets/core/frame_context.h, rules 2 and 3, for how
+///   it is not the focused column's own slot. @see ui/widgets/core/frame_context.cppm, rules 2 and 3, for how
 ///   the two compose.
 struct Column {
 	std::string_view label;

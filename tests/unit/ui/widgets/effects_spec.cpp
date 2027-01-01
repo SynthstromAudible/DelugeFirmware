@@ -49,7 +49,7 @@ struct Tick {
 	std::vector<widgets::core::PadEvent> pads;
 };
 
-/// A *fresh* frame over the rig's grid, as the shell builds one per tick (ui/widgets/grid/frame.h: a
+/// A *fresh* frame over the rig's grid, as the shell builds one per tick (ui/widgets/grid/frame.cppm: a
 /// `GridFrame` is a per-tick object -- four references and a rectangle, free to build).
 ///
 /// Reusing `GridRig::frame` across the ticks below would also work: `local_events()` has no
@@ -73,7 +73,7 @@ describe effects_grid("ui::widgets::grid::effects", $ {
 
 	it("greys the column a cols bit selects, counting from the right", _ {
 		// Legacy tests `greyoutCols & (1 << (kDisplayWidth + kSideBarWidth - 1 - x))`, so bit 0 is
-		// the LAST column of the frame, not the first -- see the note in effects.h.
+		// the LAST column of the frame, not the first -- see the note in effects.cppm.
 		uitest::GridRig r = painted_rig();
 		greyout(r.frame, GreyoutMask{.cols = 1u << 0}, 0x100000);
 

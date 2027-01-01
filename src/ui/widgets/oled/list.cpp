@@ -138,7 +138,7 @@ core::Response list(OledFrame& f, Rect rect, core::ListState& state, std::span<c
 	resp.entered = f.select_pressed() && rows[cursor].selectable;
 
 	const gfx::oled::FontId font = f.style.row_font;
-	const int32_t row_h = f.style.row_height;                             // kTextSpacingY, per style.h
+	const int32_t row_h = f.style.row_height;                             // kTextSpacingY, per style.cppm
 	const int32_t label_x = rect.x + f.style.inset_x;                     // menu_item.cpp's kTextSpacingX
 	const int32_t icon_x = rect.right() - core::kSubmenuIconSpacingX - 3; // menu_item.h
 

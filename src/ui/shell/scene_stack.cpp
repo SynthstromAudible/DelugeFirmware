@@ -9,8 +9,8 @@ void SceneStack::resume_new_input_top(Scene* before) {
 	Scene* const after = &input_top();
 	if (after == before || after == &null_) {
 		// Same scene on both sides of the mutation: nothing changed hands, so there is no
-		// transition to announce; see the header's contract table. `null_` is excluded because an empty stack, or one
-		// left holding nothing but `input_transparent()` layers, has no input top to resume: the
+		// transition to announce; see the contract table in `scene_stack.cppm`. `null_` is excluded because an empty
+		// stack, or one left holding nothing but `input_transparent()` layers, has no input top to resume: the
 		// `NullScene` is what `input_top()` reports for "nobody", not a scene that took over.
 		return;
 	}

@@ -12,7 +12,7 @@ export namespace deluge::ui::widgets::grid {
 /// all, where it caps `PadGrid`'s storage -- so the cap can never truncate a real frame:
 /// `f.bounds().w` is at most the grid's column count, which is at most this. The `std::min` against
 /// it in the implementation is belt-and-braces against a future wider `PadGrid`, not a live limit.
-/// A Deluge row is 18 pads wide (16 main + 2 sidebar, one coordinate space -- see ui/widgets/grid/frame.h),
+/// A Deluge row is 18 pads wide (16 main + 2 sidebar, one coordinate space -- see ui/widgets/grid/frame.cppm),
 /// so the buffers cost 128 bytes of stack for a frame that uses 18 of them.
 inline constexpr uint8_t kMaxRowCells = gfx::grid::kMaxGridCols;
 

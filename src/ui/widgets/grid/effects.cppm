@@ -125,11 +125,11 @@ struct HoldPolicy {
 ///       setTimer(TimerName::UI_SPECIFIC (`origin/main:src/deluge/gui/ui_timer_manager.h`), 500)`, qwerty_ui.cpp), a
 ///       one-shot timer whose callback fires once. This port arms the equivalent with
 ///       `gate.request_repaint_after(short_press_ms, now)` at press -- so the shell wakes for the deadline instead of a
-///       timer table -- and latches the single firing in `Hold::hold_reported` (see ui/widgets/core/state.h).
+///       timer table -- and latches the single firing in `Hold::hold_reported` (see ui/widgets/core/state.cppm).
 ///
 /// @note Every event in the tick is processed, in order. Legacy calls `padAction` once per event and
 ///       therefore cannot drop one; `local_events()` is rebuilt each frame from `input.pads`
-///       (ui/widgets/grid/frame.h), so an event this function skipped would be gone for good, not deferred.
+///       (ui/widgets/grid/frame.cppm), so an event this function skipped would be gone for good, not deferred.
 ///       The loop consumes the whole span and @p hold always reflects *all* of it -- a tick
 ///       carrying `[release A, press B]` both ends A's press and starts tracking B.
 ///

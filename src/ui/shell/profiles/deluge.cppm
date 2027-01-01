@@ -18,7 +18,7 @@ extern const std::span<const ButtonId> kDelugeButtonMatrix;
 
 /// Deluge LED indices by ButtonId: x + y*9 for each button with an LED (e.g., Play at (8,3) → 35),
 /// -1 for encoder buttons (SelectEnc, TempoEnc, XEnc, YEnc, ModEnc0, ModEnc1).
-/// Contract: LedId values = ButtonId values per ui/shell/leds.h.
+/// Contract: LedId values = ButtonId values per ui/shell/leds.cppm.
 extern const std::span<const int8_t> kDelugeLedByButton;
 
 /// Deluge encoder order: libdeluge index → EncoderRole (0=Vertical, 1=Horizontal, 2=Tempo, 3=Select, 4=GoldUpper,

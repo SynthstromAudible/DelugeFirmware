@@ -12,8 +12,8 @@ it reproduces `main`'s pixels and pad colours exactly.
 | `deluge_ui_widgets_oled` (`oled/`, namespace `deluge::ui::widgets::oled`) | `OledFrame` and the OLED widgets | `deluge_ui_widgets_core`, `deluge_ui_gfx_oled` |
 | `deluge_ui_widgets_grid` (`grid/`, namespace `deluge::ui::widgets::grid`) | `GridFrame` and the pad components | `deluge_ui_widgets_core`, `deluge_ui_gfx_grid` |
 
-All three are `STATIC` libraries built as C++26. Each header is its own module, imported as
-`deluge.ui.widgets.<library>.<header>` (`deluge.ui.widgets.oled.frame`, `deluge.ui.widgets.grid.rows`).
+All three are `STATIC` libraries built as C++26. Each `.cppm` is its own module, imported as
+`deluge.ui.widgets.<library>.<name>` (`deluge.ui.widgets.oled.frame`, `deluge.ui.widgets.grid.rows`).
 
 ## Rules
 

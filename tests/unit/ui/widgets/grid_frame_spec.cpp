@@ -154,7 +154,7 @@ describe grid_frame("ui::widgets::grid::GridFrame", $ {
 		expect(int(r.frame.pad(3, 2, Color{1, 1, 1}).velocity)).to_equal(40);
 	});
 	it("re-filters when the snapshot's events are swapped under a reused frame", _ {
-		// The frame is per-tick by contract (ui/widgets/grid/frame.h), but the cache must not *depend* on
+		// The frame is per-tick by contract (ui/widgets/grid/frame.cppm), but the cache must not *depend* on
 		// that: it is keyed on the snapshot's `pads` span, not on "have I run before", so the one
 		// long-lived frame a rig (or a shell that reuses frames) holds still sees each new tick.
 		uitest::GridRig r;

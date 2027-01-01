@@ -375,7 +375,7 @@ void meter(OledFrame& f, Rect slot, Hint hint, float norm, int32_t raw, int32_t 
 		return slider(f, slot, norm);
 	case Hint::LengthSlider:
 		// min_pos defaults to true, matching legacy's only call site (see the note on
-		// length_slider in meters.h).
+		// length_slider in meters.cppm).
 		return length_slider(f, slot, norm);
 	case Hint::Pan:
 		return pan(f, slot, raw);

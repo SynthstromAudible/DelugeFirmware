@@ -1,7 +1,7 @@
 # deluge_ui_widgets_grid
 
-`GridFrame` and the pad components, in namespace `deluge::ui::widgets::grid`. Each header is its own module, imported
-as `deluge.ui.widgets.grid.<header>`.
+`GridFrame` and the pad components, in namespace `deluge::ui::widgets::grid`. Each `.cppm` is its own module, imported
+as `deluge.ui.widgets.grid.<name>`.
 
 Rules (`scripts/layers.toml`, library `ui-widgets-grid`):
 - Import only `deluge.ui.widgets.core.*`, the gfx grid, colour and palette modules, and the standard library.

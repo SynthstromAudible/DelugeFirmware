@@ -259,7 +259,7 @@ describe list_w("ui::widgets::oled::list", $ {
 		}
 	});
 
-	it("does not latch select_pressed: the caller supplies edges (ui/widgets/core/input.h)", _ {
+	it("does not latch select_pressed: the caller supplies edges (ui/widgets/core/input.cppm)", _ {
 		// `select_pressed` is an *edge* -- true only on the tick the button went down -- and the
 		// widget deliberately does no de-duplication of its own. Two consecutive ticks with the
 		// flag still set therefore report `entered` twice. That is the contract, not a bug: a

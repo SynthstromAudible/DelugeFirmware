@@ -79,7 +79,7 @@ void add_line(WrappedLines& out, std::string_view text, size_t line_start, int32
 
 WrappedLines wrap_lines(std::string_view text, int32_t max_width_px, [[maybe_unused]] int32_t max_chars_per_line,
                         gfx::oled::FontId font) {
-	// max_chars_per_line is deliberately unused; see the note in text_wrap.h.
+	// max_chars_per_line is deliberately unused; see the note in text_wrap.cppm.
 
 	WrappedLines out{};
 

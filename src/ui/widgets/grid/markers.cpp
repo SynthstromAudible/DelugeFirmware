@@ -11,7 +11,7 @@ void marker_tint(GridFrame& f, int32_t x, int32_t y_start, int32_t y_end, gfx::C
 	}
 
 	for (int32_t y = y_start; y < y_end; ++y) {
-		// The pad's own red channel, quartered -- see the note in the header on why red alone.
+		// The pad's own red channel, quartered -- see the note in `markers.cppm` on why red alone.
 		const uint8_t value = static_cast<uint8_t>(f.peek(x, y).r / 4);
 		f.pad(x, y, colour.transform([value](uint8_t a) {
 			return static_cast<uint8_t>(value + static_cast<uint8_t>((uint32_t{a} * 3) / 4));

@@ -77,7 +77,7 @@ scene          state, input, ports, clocks, repaint gates
 * **Present members** are `const` members of the scene defined in `<scene>/present.cpp`. They take the `Style` and the
   surface's bounds where the picture depends on them, never a frame, and write nothing; scene state derived from the
   panel or from drawn pixels is `render_*`'s.
-* **Views** are `views/oled/<scene>.{h,cpp}` and `views/grid/<screen>.{h,cpp}` (the libraries' READMEs hold their
+* **Views** are `views/oled/<scene>.{cppm,cpp}` and `views/grid/<screen>.{cppm,cpp}` (the libraries' READMEs hold their
   rules). A view's struct holds values and `std::string_view`s only.
 * **Input** is split by what it changes (the views' READMEs hold the rule): a view claims UI-state input (a cursor,
   a focused column, a select press, held select, pads) and returns it as a `Response` the scene interprets; `render_*`

@@ -204,7 +204,7 @@ struct InputMask {
 ///    have been meant for, so there is nothing for focus to arbitrate.
 ///
 /// 5. **`select_pressed` / `back_pressed` are edges the caller supplies once per press**, as the
-///    snapshot's own note says (ui/widgets/core/input.h). Widgets do not latch them, and a claim is not a
+///    snapshot's own note says (ui/widgets/core/input.cppm). Widgets do not latch them, and a claim is not a
 ///    latch either: it records ownership for this tick and is cleared by the next `begin_tick()`.
 struct FrameContext {
 	/// @brief This tick's input snapshot.

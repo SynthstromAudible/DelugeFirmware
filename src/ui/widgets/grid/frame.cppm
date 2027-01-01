@@ -105,7 +105,7 @@ inline constexpr core::PadMask kNoPadsHeld{};
 ///       same* event span as its parent, never a filtered copy, without the staleness.
 ///       `local_events()` does the filtering, per call, on demand.
 struct GridFrame : core::FrameInput {
-	// `FrameInput` (ui/widgets/core/frame_context.h) supplies `ctx`, `mask`, every input accessor, the
+	// `FrameInput` (ui/widgets/core/frame_context.cppm) supplies `ctx`, `mask`, every input accessor, the
 	// `claim_*()` methods and `gate()` -- one copy of the input-consumption contract for both
 	// surfaces. A public, non-virtual base keeps `GridFrame` an aggregate; its initialiser list
 	// therefore starts with a `{ctx, mask}` brace pair for the base subobject. Everything
@@ -192,7 +192,7 @@ struct GridFrame : core::FrameInput {
 	/// @brief Read back the colour currently on a pad, without painting.
 	///
 	/// The counterpart to `pad()` for an overlay that re-tints what earlier components already
-	/// drew (`greyout`, ui/widgets/grid/effects.h). Clipping lives here, in the one place that owns it,
+	/// drew (`greyout`, ui/widgets/grid/effects.cppm). Clipping lives here, in the one place that owns it,
 	/// rather than in each caller's own `rect.x + x` arithmetic.
 	/// @param x local column
 	/// @param y local row
@@ -243,7 +243,7 @@ struct GridFrame : core::FrameInput {
 	///        order, with its coordinates translated to be local to *this* frame -- not to
 	///        @p local.
 	///
-	/// The reuse the `void`-returning column components (ui/widgets/grid/columns.h) ask of their
+	/// The reuse the `void`-returning column components (ui/widgets/grid/columns.cppm) ask of their
 	/// callers: "which pad in my column was hit this tick" is one scan over `local_events()`,
 	/// and this is that scan, written once. Releases are skipped. @p local is clipped to
 	/// `bounds()` first -- that bounds the caller's rectangle to the region it asked for; the
@@ -304,7 +304,7 @@ struct GridFrame : core::FrameInput {
 	///        a region only ever narrows. Pads are not in the mask and are never narrowed.
 	/// @param body  invoked as `body(GridFrame&)`
 	template <class F>
-	void region(gfx::grid::Rect local, core::InputMask granted, F&& body) {
+	constexpr void region(gfx::grid::Rect local, core::InputMask granted, F&& body) {
 		const gfx::grid::Rect translated{rect.x + local.x, rect.y + local.y, local.w, local.h};
 		GridFrame child{child_input(granted), grid, translated, clip.intersect(translated), flashes, surface_gate};
 		std::forward<F>(body)(child);
@@ -313,13 +313,13 @@ struct GridFrame : core::FrameInput {
 	/// @brief `region()` with the coarse spelling: `true` inherits every input this frame has,
 	///        `false` grants none.
 	template <class F>
-	void region(gfx::grid::Rect local, bool granted, F&& body) {
+	constexpr void region(gfx::grid::Rect local, bool granted, F&& body) {
 		region(local, granted ? core::InputMask::all() : core::InputMask::none(), std::forward<F>(body));
 	}
 
 	/// @brief `region(local, InputMask::all(), body)`: a child that inherits this frame's mask.
 	template <class F>
-	void region(gfx::grid::Rect local, F&& body) {
+	constexpr void region(gfx::grid::Rect local, F&& body) {
 		region(local, core::InputMask::all(), std::forward<F>(body));
 	}
 

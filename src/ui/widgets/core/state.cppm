@@ -34,7 +34,7 @@ struct ScrollText {
 	int16_t offset = 0;
 	int8_t dir = 1;
 	uint32_t next_step_ms = 0;
-	// Change-detection keys: scroll_text (ui/widgets/oled/scroll_text.h) compares these against the
+	// Change-detection keys: scroll_text (ui/widgets/oled/scroll_text.cppm) compares these against the
 	// current string's pixel width and the current rect's width on every call, and re-runs the
 	// reset sequence (offset 0, dir +1, the first kScrollTime pause armed) whenever either
 	// differs, instead of carrying stale scroll state into now-different content.
@@ -79,7 +79,7 @@ struct Hold {
 	uint32_t down_ms = 0;
 	bool held = false;
 	uint8_t x = 0, y = 0;
-	/// One-shot latch for `gesture()`'s `GestureEvent::Hold` (ui/widgets/grid/effects.h).
+	/// One-shot latch for `gesture()`'s `GestureEvent::Hold` (ui/widgets/grid/effects.cppm).
 	///
 	/// @note Appended last, after down_ms/held/x/y, so any positional initialization of
 	///       {down_ms, held, x, y} elsewhere is unaffected.

@@ -79,7 +79,7 @@ core::Response scroll_text(OledFrame& f, Rect rect, std::string_view s, FontId f
 	}
 
 	// clear_pad_x widens only the cleared rect; it never touches drawString's own end_x,
-	// invertArea's span, or the scroll bounds (see scroll_text.h's doc comment).
+	// invertArea's span, or the scroll bounds (see scroll_text.cppm's doc comment).
 	Rect clear_rect = rect;
 	clear_rect.w += clear_pad_x;
 	f.clear(clear_rect);

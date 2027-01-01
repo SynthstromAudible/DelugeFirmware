@@ -41,7 +41,7 @@ GestureEvent gesture(GridFrame& f, core::Hold& hold, HoldPolicy policy, int32_t&
 	// Every event, in order: legacy runs SessionView::padAction once per event
 	// (`origin/main:src/deluge/gui/views/session_view.cpp`) and so cannot drop one. Returning early here would lose the
 	// rest of the tick outright -- `local_events()` is rebuilt per frame, never replayed. When more than one event
-	// produces a result, the last one wins; see the header for why.
+	// produces a result, the last one wins; see `effects.cppm` for why.
 	for (const core::PadEvent& e : f.local_events()) {
 		if (!hold.held) {
 			if (!e.pressed) {

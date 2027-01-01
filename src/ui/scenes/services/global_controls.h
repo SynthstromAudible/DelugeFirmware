@@ -236,11 +236,10 @@ public:
 	///                 `Services::midi_learn`; the `no_learn_mode()` default is for a caller that
 	///                 has none (and for a spec that wants a switchable one).
 	///
-	/// @note `lowering` is a **non-const** reference because a context's presses (`UiContext::presses`,
-	///       `ui/shell/scene.cppm`) are read-only, so the context cannot serve:
-	/// `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)'s PLAY and RECORD arms
-	///       *write* the used-up bit. `ModKnobs` takes the same argument for the same kind of
-	///       reason.
+	/// @note `lowering` is a **non-const** reference: the PLAY and RECORD arms *write* the used-up
+	///       bit, as `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`) does, and a
+	///       context only reads its presses (`UiContext::presses`, `ui/shell/scene.cppm`).
+	///       `ModKnobs` takes the same argument for the same reason.
 	GlobalControls(deluge::ui::shell::SceneStack& stack, deluge::ui::shell::InputLowering& lowering,
 	               LearnMode& learn = no_learn_mode())
 	    : stack_(stack), lowering_(lowering), learn_(learn) {}

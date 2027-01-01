@@ -45,14 +45,14 @@ public:
 	// not).
 	/// @return Whether a slide painted this frame; when not, the caller settles the view (`settle`).
 	template <typename Paint>
-	bool step(GridFrame& f, gfx::grid::Rect main, Paint&& paint) {
+	constexpr bool step(GridFrame& f, gfx::grid::Rect main, Paint&& paint) {
 		if (const Pending p = std::exchange(pending_, Pending{});
 		    p.kind != Pending::Kind::None && shown_.has_value() && shown_->dims() == dims_of(main)) {
 			gfx::grid::PadGrid& to = p.kind == Pending::Kind::Scroll
 			                             ? begin_scroll(scroll_, *shown_, p.direction, f.now_ms(), p.squares)
 			                             : begin_zoom(zoom_, *shown_, p.zoom, f.now_ms());
 			GridFrame bare = root_grid_frame(to, f.ctx, core::InputMask::none(), nullptr, nullptr, true);
-			paint(bare);
+			std::forward<Paint>(paint)(bare);
 		}
 		bool slid = false;
 		if (scroll_.active || zoom_.active) {
@@ -68,9 +68,9 @@ public:
 	// TODO(c++26): take std::function_ref<…> once the device's libstdc++ provides it (arm-none-eabi GCC 16; 15.2.1 does
 	// not).
 	template <typename Paint>
-	void settle(GridFrame& f, gfx::grid::Rect main, Paint&& paint) {
+	constexpr void settle(GridFrame& f, gfx::grid::Rect main, Paint&& paint) {
 		f.region(main, [&](GridFrame& m) {
-			paint(m);
+			std::forward<Paint>(paint)(m);
 			const gfx::grid::GridDimensions dims = dims_of(main);
 			shown_.emplace(dims);
 			for (uint8_t y = 0; y < dims.rows; y++) {

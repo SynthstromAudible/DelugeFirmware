@@ -24,7 +24,7 @@ export namespace deluge::ui::widgets::grid {
 ///       express without inventing another meaning for one of its fields; and some of them (e.g.
 ///       `tick_squares`) have no interaction of their own to report at all -- a playhead overlay is
 ///       drawn last, over pads whose meaning belongs to whatever painted them. The read-back a
-///       caller actually wants is one line: `f.first_press_in({x, 0, 1, rows})` (ui/widgets/grid/frame.h)
+///       caller actually wants is one line: `f.first_press_in({x, 0, 1, rows})` (ui/widgets/grid/frame.cppm)
 ///       gives the pressed pad in a column, with its velocity, without each scene hand-rolling the
 ///       same scan over `local_events()`.
 
@@ -452,7 +452,7 @@ void automation_column(GridFrame& f, int32_t x, const AutomationData& data);
 /// for `Muted`, which does not (see tick_colour()).
 enum class TickColour : uint8_t {
 	/// `flashColours[0]`, `{130, 120, 130}` -- the ordinary playhead. Same constant as
-	/// `kPlayheadColour` (ui/widgets/grid/rows.h), which is this entry.
+	/// `kPlayheadColour` (ui/widgets/grid/rows.cppm), which is this entry.
 	Normal = 0,
 	/// The muted row's colour, `menu_item::mutedColourMenu.getRGB()` (pad_leds.cpp).
 	Muted = 1,
@@ -468,7 +468,7 @@ struct TickSquare {
 	/// The column the playhead is in for this row, or kNoTickSquare.
 	uint8_t col = kNoTickSquare;
 	/// The three legacy colour kinds, as an enum -- the house style for a legacy `#define`/int
-	/// triple in this layer (cf. `NoteFill`, ui/widgets/grid/rows.h).
+	/// triple in this layer (cf. `NoteFill`, ui/widgets/grid/rows.cppm).
 	TickColour colour = TickColour::Normal;
 };
 
@@ -515,7 +515,7 @@ gfx::Color tick_colour(TickColour kind, gfx::Color muted);
 /// @note Nothing is cleared: legacy's tick squares are a substitution the pad driver makes on top of
 ///       whatever the view rendered (`prepareColour`, hid/led/pad_leds.cpp), so a caller
 ///       paints the grid first and calls this last -- exactly as `ClipRowData::playhead_col`
-///       (ui/widgets/grid/rows.h) does for a single row.
+///       (ui/widgets/grid/rows.cppm) does for a single row.
 ///
 /// @note One legacy gate is the caller's, not this component's: `prepareColour` suppresses the tick
 ///       square entirely while `currentUIMode == UI_MODE_HORIZONTAL_SCROLL` (`origin/main:src/deluge/gui/ui/ui.h`)
