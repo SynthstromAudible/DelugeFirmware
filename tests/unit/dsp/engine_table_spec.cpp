@@ -90,7 +90,7 @@ describe engine_table_spec_body("the engine table", ${
 		expect(holds_oscillators(kUnnamedMode)).to_equal(false);
 	});
 
-	it("finds the oscillators of a state that holds them, and none in FM", _{
+	it("finds the oscillators of a state that holds them, and none in FM or DX7", _{
 		EngineState sub{SubtractiveState{.oscillators = a_dual()}};
 		expect(oscillators_of(sub) == &std::get<SubtractiveState>(sub).oscillators).to_equal(true);
 		EngineState ring{RingModState{.oscillators = a_dual()}};
@@ -101,6 +101,10 @@ describe engine_table_spec_body("the engine table", ${
 		expect(oscillators_of(fm) == nullptr).to_equal(true);
 		const EngineState& const_fm = fm;
 		expect(oscillators_of(const_fm) == nullptr).to_equal(true);
+		EngineState dx7{Dx7State{}};
+		expect(oscillators_of(dx7)).to_be_null();
+		const EngineState& const_dx7 = dx7;
+		expect(oscillators_of(const_dx7)).to_be_null();
 	});
 
 	it("plays two slots as the mode's engine, and as subtractive where the mode keeps none", _{

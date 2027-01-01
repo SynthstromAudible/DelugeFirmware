@@ -30,6 +30,7 @@ import deluge.instruments.classic.audio.voicing;
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "support/spec_main.h"
@@ -100,6 +101,30 @@ struct DxRig {
 		for (int32_t u = 0; u < kMaxNumVoicesUnison; u++) {
 			rig->voice.bind_dx7(u, &tone);
 		}
+	}
+};
+
+/// A rig whose DX7 parts each play through a port of their own, so one part's unassign silences no other; the ports
+/// are declared first so they outlive the engine.
+struct PartPortsRig {
+	std::array<ToneDxPort, kMaxNumVoicesUnison> tones;
+	std::unique_ptr<Rig> rig = std::make_unique<Rig>();
+	PartPortsRig() {
+		for (int32_t u = 0; u < kMaxNumVoicesUnison; u++) {
+			rig->voice.bind_dx7(u, &tones[u]);
+		}
+	}
+	/// Starts @p code at @p count unison parts and renders a block.
+	void start(const NoteSetup& setup, RenderConfig& cfg, int32_t code, uint8_t count) {
+		cfg.sound.voicing.unison = derive_unison(count, 20, 0);
+		cfg.values.dx7_active_currently = true;
+		rig->voice.randomize_osc_phases(cfg.sound, rig->noise);
+		(void)rig->voice.note_on(setup, cfg.sound, note(code), rig->clock(), 1, rig->noise);
+		(void)render_block(*rig, setup, cfg);
+	}
+	/// Whether port @p u's log ends with an unassign.
+	[[nodiscard]] bool let_go(int32_t u) const {
+		return !tones[u].calls.empty() && tones[u].calls.back() == "unassign";
 	}
 };
 
@@ -207,6 +232,41 @@ constexpr std::string_view kRetriggered = "c6f3b030c9df7c01";
 constexpr std::string_view kFirstBlockRamp = "e74f0772b9e50cb3";
 constexpr std::string_view kPatchChange = "12d9f0478b0ad262";
 
+/// The DX7 engine's paths, pinned as they render: name and fingerprint.
+struct Pinned {
+	std::string_view name;
+	std::string_view fingerprint;
+};
+constexpr std::array kDx7Pins{
+    Pinned{"not ever active", "f0f56886e8629e46"},      Pinned{"too high at its note-on", "f0f56886e8629e46"},
+    Pinned{"through the filters", "8496367c2bea6f7a"},  Pinned{"in stereo, three spread parts", "835eab3b2cf23ce5"},
+    Pinned{"not active currently", "b2766cffb13e4424"}, Pinned{"pitched too high to render", "144e1dd85f5a946e"},
+};
+
+/// Each pinned path's fingerprint, in kDx7Pins' order.
+std::vector<std::string> dx7_fingerprints() {
+	NoteSetup silent = dx7_setup();
+	silent.dx7.ever_active = false;
+	NoteSetup too_high = dx7_setup();
+	too_high.dx7.transpose = 80;
+	NoteSetup pitched = dx7_setup();
+	pitched.initial_patching.preset_values[params::LOCAL_DX7_PITCH_ADJUST] = deluge::dsp::Q<31>::from_raw(kMax);
+	return {
+	    fingerprint(play(SynthMode::Dx7, silent, as_is)),
+	    fingerprint(play(SynthMode::Dx7, too_high, as_is)),
+	    fingerprint(play(SynthMode::Dx7, dx7_setup(), [](RenderConfig& cfg) { cfg.values.has_filters = true; })),
+	    fingerprint(play(SynthMode::Dx7, dx7_setup(),
+		                 [](RenderConfig& cfg) {
+		                     cfg.sound.voicing.unison = derive_unison(3, 20, 50);
+		                     cfg.sound.voicing.unison_spread = 50;
+		                     cfg.stereo = true;
+	                     })),
+	    fingerprint(play(SynthMode::Dx7, dx7_setup(),
+		                 [](RenderConfig& cfg) { cfg.values.source_active_currently = {false, false}; })),
+	    fingerprint(play(SynthMode::Dx7, pitched, as_is)),
+	};
+}
+
 } // namespace
 
 // clang-format off
@@ -270,6 +330,84 @@ describe dx7_engine_spec_body("the DX7 engine", ${
 		};
 		const Played dx7 = play(SynthMode::Dx7, with_osc2, osc2_on);
 		expect(fingerprint(dx7)).to_equal(std::string{kFreeRunning});
+	});
+
+	context("a part it stops playing", _{
+		it("hands its DX7 back when a retune takes it too high", _{
+			PartPortsRig dx;
+			NoteSetup setup = dx7_setup();
+			RenderConfig cfg = config(SynthMode::Dx7, OscType::Dx7);
+			dx.start(setup, cfg, 127, 1);
+			setup.dx7.transpose = 9;
+			dx.rig->voice.calculate_phase_increments(setup, cfg.sound);
+			expect(dx.let_go(0)).to_be_true();
+		});
+
+		it("hands back the parts above a lowered unison count, which a raised count does not play again", _{
+			PartPortsRig dx;
+			const NoteSetup setup = dx7_setup();
+			RenderConfig cfg = config(SynthMode::Dx7, OscType::Dx7);
+			dx.start(setup, cfg, 60, 4);
+			RenderConfig fewer = cfg;
+			fewer.sound.voicing.unison = derive_unison(2, 20, 0);
+			dx.rig->voice.calculate_phase_increments(setup, fewer.sound);
+			expect(std::pair{dx.let_go(2), dx.let_go(3)}).to_equal(std::pair{true, true});
+			expect(std::pair{dx.let_go(0), dx.let_go(1)}).to_equal(std::pair{false, false});
+			const size_t heard = dx.tones[2].calls.size();
+			dx.rig->voice.calculate_phase_increments(setup, cfg.sound);
+			(void)render_block(*dx.rig, setup, cfg);
+			expect(dx.tones[2].calls.size()).to_equal(heard);
+		});
+
+		it("hands back the parts above the count a retriggered note plays at", _{
+			PartPortsRig dx;
+			const NoteSetup setup = dx7_setup();
+			RenderConfig cfg = config(SynthMode::Dx7, OscType::Dx7);
+			dx.start(setup, cfg, 60, 4);
+			RenderConfig fewer = cfg;
+			dx.start(setup, fewer, 62, 2);
+			expect(std::pair{dx.let_go(2), dx.let_go(3)}).to_equal(std::pair{true, true});
+		});
+
+		it("hands its DX7 back when a note retriggered on its voice is too high for it", _{
+			PartPortsRig dx;
+			NoteSetup setup = dx7_setup();
+			RenderConfig cfg = config(SynthMode::Dx7, OscType::Dx7);
+			dx.start(setup, cfg, 127, 1);
+			setup.dx7.transpose = 9;
+			dx.start(setup, cfg, 127, 1);
+			expect(dx.let_go(0)).to_be_true();
+		});
+
+		it("hands its DX7 back when a note retriggered on its voice has a DX7 that cannot sound", _{
+			PartPortsRig dx;
+			NoteSetup setup = dx7_setup();
+			RenderConfig cfg = config(SynthMode::Dx7, OscType::Dx7);
+			dx.start(setup, cfg, 60, 2);
+			setup.dx7.ever_active = false;
+			dx.start(setup, cfg, 62, 2);
+			expect(std::pair{dx.let_go(0), dx.let_go(1)}).to_equal(std::pair{true, true});
+		});
+
+		it("touches no part that was not playing", _{
+			PartPortsRig dx;
+			const NoteSetup setup = dx7_setup();
+			RenderConfig cfg = config(SynthMode::Dx7, OscType::Dx7);
+			dx.start(setup, cfg, 60, 1);
+			dx.rig->voice.calculate_phase_increments(setup, cfg.sound);
+			expect(dx.let_go(0)).to_be_false();
+			for (int32_t u = 1; u < kMaxNumVoicesUnison; u++) {
+				expect(dx.tones[u].calls.empty()).to_be_true();
+			}
+		});
+	});
+
+	it("plays its other paths as pinned", _{
+		const std::vector<std::string> prints = dx7_fingerprints();
+		for (size_t i = 0; i < kDx7Pins.size(); i++) {
+			expect(std::pair{kDx7Pins[i].name, prints[i]})
+			    .to_equal(std::pair{kDx7Pins[i].name, std::string{kDx7Pins[i].fingerprint}});
+		}
 	});
 });
 // clang-format on

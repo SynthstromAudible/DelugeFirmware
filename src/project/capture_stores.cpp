@@ -89,6 +89,7 @@ Shared<DocAudioClip> AudioClipRecords::live(const Song& song, const Key& key) {
 }
 void AudioClipRecords::restore(Song& song, const Key& key, Shared<Record> version, const Noted& by) {
 	song.audio_clip_structure.restore(key, std::move(version), by);
+	song.clip_changed(ClipId{key});
 }
 
 Shared<DocClipMode> ClipModeRecords::live(const Song& song, const Key& key) {
@@ -142,11 +143,12 @@ void ClipFieldRecords::restore(Song& song, const Key& key, const Shared<Record>&
 	}
 	DocClipFields back = *version;
 	{
-		// One swap the render sees whole: every field changes together
-		const EditGuard guard{ModelEdit::Nodes};
+		// The render reads the fields only as the clip's view, but writes them on its tick: held until W4
+		const EditGuard guard{ModelEdit::ClipRecord};
 		std::swap(clip->fields, back);
 	}
 	// back, the fields as they were, is let go of outside the guard
+	song.clip_changed(ClipId{key});
 }
 
 Shared<DocNoteRow> NoteRowRecords::live(const Song& song, const Key& key) {

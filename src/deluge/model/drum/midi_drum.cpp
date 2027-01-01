@@ -84,25 +84,28 @@ void MIDIDrum::noteOff(ModelStackWithThreeMainThings* modelStack, int32_t veloci
 		if (instruction.glideNoteCodeOffPostArp[n] == ARP_NOTE_NONE) {
 			break;
 		}
-		noteOffPostArp(instruction.glideNoteCodeOffPostArp[n]);
+		noteOffPostArp(instruction.glideNoteCodeOffPostArp[n], instruction.glideOutputMIDIChannelOff[n]);
 	}
 	for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
 		if (instruction.noteCodeOffPostArp[n] == ARP_NOTE_NONE) {
 			break;
 		}
-		noteOffPostArp(instruction.noteCodeOffPostArp[n]);
+		noteOffPostArp(instruction.noteCodeOffPostArp[n], instruction.outputMIDIChannelOff[n]);
 	}
 }
 
 void MIDIDrum::noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, int32_t noteIndex) {
 	NonAudioDrum::noteOnPostArp(noteCodePostArp, arpNote, noteIndex);
 	lastVelocity = arpNote->velocity;
-	midiEngine.sendNote(this, true, noteCodePostArp, arpNote->velocity, channel(), kMIDIOutputFilterNoMPE);
+	const uint8_t sendOn = channel();
+	arpNote->outputMemberChannel[noteIndex] = {.channel = sendOn}; // where the note-off goes
+	midiEngine.sendNote(this, true, noteCodePostArp, arpNote->velocity, sendOn, kMIDIOutputFilterNoMPE);
 }
 
-void MIDIDrum::noteOffPostArp(int32_t noteCodePostArp) {
-	NonAudioDrum::noteOffPostArp(noteCodePostArp);
-	midiEngine.sendNote(this, false, noteCodePostArp, kDefaultNoteOffVelocity, channel(), kMIDIOutputFilterNoMPE);
+void MIDIDrum::noteOffPostArp(int32_t noteCodePostArp, ArpNoteOutput sentOn) {
+	NonAudioDrum::noteOffPostArp(noteCodePostArp, sentOn);
+	midiEngine.sendNote(this, false, noteCodePostArp, kDefaultNoteOffVelocity,
+	                    sentOn.sent() ? sentOn.channel : channel(), kMIDIOutputFilterNoMPE);
 }
 
 void MIDIDrum::killAllVoices() {
@@ -183,8 +186,10 @@ void MIDIDrum::expressionEvent(int32_t newValue, int32_t expressionDimension) {
 		int32_t value7 = newValue >> 24;
 		// Note: use the note code currently on post-arp, because this drum supports "Chord Simulator" and "Octaves" and
 		// the note code could be different
-		midiEngine.sendPolyphonicAftertouch(this, channel(), value7, arpeggiator.active_note.noteCodeOnPostArp[0],
-		                                    kMIDIOutputFilterNoMPE);
+		// on the channel the note went out on, whatever the drum's channel is now
+		const ArpNoteOutput out = arpeggiator.active_note.outputMemberChannel[0];
+		midiEngine.sendPolyphonicAftertouch(this, out.sent() ? out.channel : channel(), value7,
+		                                    arpeggiator.active_note.noteCodeOnPostArp[0], kMIDIOutputFilterNoMPE);
 	}
 }
 

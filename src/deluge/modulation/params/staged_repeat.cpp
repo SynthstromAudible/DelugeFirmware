@@ -26,6 +26,7 @@
 #include "model/channel/take_repeats.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip_array.h"
+#include "model/clip/clip_view.h"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
@@ -417,6 +418,7 @@ void stageAudioSpare(Song& song, AudioClip& take) {
 		return;
 	}
 	take.spareAgainst = against;
+	deluge::model::give_view(*spare); // the render reaches it at a loop end, unlisted: as its records stand
 	take.spare.store(spare, std::memory_order_release);
 }
 

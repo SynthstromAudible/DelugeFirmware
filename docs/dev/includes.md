@@ -23,7 +23,9 @@ headers that are C whoever includes them (the libdeluge ABI).
   that builds the file or an includer; otherwise include it under the guard that needs it, or keep it with a pragma.
 
 The two host configs are trees of their own, `build/includes-host` and `build/includes-host-app`, configured by the
-driver on every run (so a dependency bump, CppSpec's say, reaches the headers they judge against) and never built.
+driver, which regenerates whatever a changed CMake file left stale on every run (so a dependency bump, CppSpec's say,
+reaches the headers they judge against) and configures them afresh when the command or environment changes. No target
+of theirs is built, only the modules the judged files import.
 
 clangd shows the same diagnostics, but sees only the device build: where it calls an include unused that the host build
 needs, the gate is right.

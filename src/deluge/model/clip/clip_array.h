@@ -19,6 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
+#include "model/clip/clip_view.h"
 #include "util/containers.h"
 #include "util/exceptions.h"
 #include "util/render_model_writes.h"
@@ -41,6 +42,7 @@ public:
 		}
 		AudioExcludedSection section; // the render walks this container: see noteEdit()
 		noteEdit();
+		deluge::model::give_view(*clip); // the render may reach it from now on: it reads it as its records stand
 		try {
 			clips_.insert(clips_.begin() + index, clip);
 		} catch (deluge::exception&) {

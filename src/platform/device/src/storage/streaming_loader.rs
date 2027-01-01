@@ -72,8 +72,8 @@ fn queue_is_drained(mgr: *mut c_void) -> bool {
 /// Enqueues `chunk_backing` for the fill task under a queue-owned lease and wakes the drain.
 ///
 /// The owned lease is what lets a fire-and-forget request survive: `deluge_resource_loader_next`
-/// silently de-queues any chunk without a live lease, so an un-owned entry whose requester dropped
-/// its lease would be discarded unfilled.
+/// skips any chunk without a live lease, so an un-owned entry whose requester dropped its lease
+/// would never be filled. A chunk already ready, or being filled, is not queued again.
 fn enqueue_chunk_for_fill(chunk_backing: *mut crate::sys::DelugeChunkBacking) {
     // `chunk_backing` is a resident, leased `StreamedChunk*`.
     let mgr = resource_manager();
@@ -134,7 +134,8 @@ const LOWEST_PRIORITY: u32 = 0xFFFF_FFFF;
 /// ([`release_owned`](FillOps::release_owned)) or handed back to the queue
 /// ([`enqueue_lowest`](FillOps::enqueue_lowest)).
 pub trait FillOps {
-    /// Pops the most urgent queued, still-leased chunk; null when the queue is empty.
+    /// Pops the most urgent queued, still-leased chunk that is not ready; null when the queue is
+    /// empty.
     fn next(&self) -> *mut c_void;
     /// Returns whether `chunk` has been marked unloadable since it was enqueued.
     ///
@@ -179,8 +180,8 @@ pub trait FillOps {
     ///
     /// `chunk` must be live (see [`FillOps`]).
     unsafe fn release_owned(&self, chunk: *mut c_void);
-    /// Re-enqueues `chunk` at `LOWEST_PRIORITY` after a failed read; any queue-owned lease stays
-    /// held with the entry.
+    /// Puts `chunk` back on the queue at `LOWEST_PRIORITY` after a failed read, keeping the
+    /// queue-owned lease with the entry: the one re-queue of a popped chunk the manager takes.
     ///
     /// # Safety
     ///
@@ -280,7 +281,7 @@ mod prod {
 
     unsafe extern "C" {
         pub fn deluge_resource_loader_next(mgr: *mut c_void) -> *mut c_void;
-        pub fn deluge_resource_loader_enqueue(mgr: *mut c_void, slot: u32, priority: u32);
+        pub fn deluge_resource_loader_requeue_owned(mgr: *mut c_void, slot: u32, priority: u32);
         pub fn deluge_resource_slot_of(mgr: *mut c_void, ptr: *mut c_void) -> u32;
         pub fn deluge_resource_external_lease_count_by_slot(mgr: *mut c_void, slot: u32) -> u32;
         pub fn deluge_resource_loader_release_owned(mgr: *mut c_void, slot: u32) -> bool;
@@ -371,7 +372,7 @@ mod prod {
             // SAFETY: `mgr`/`chunk` are both still valid (the chunk hasn't been
             // freed — it's still leased, just its read failed).
             let slot = unsafe { deluge_resource_slot_of(self.mgr, chunk) };
-            unsafe { deluge_resource_loader_enqueue(self.mgr, slot, LOWEST_PRIORITY) };
+            unsafe { deluge_resource_loader_requeue_owned(self.mgr, slot, LOWEST_PRIORITY) };
         }
     }
 }
@@ -459,5 +460,5 @@ abi_pin!(
 
 // The production wiring's imports, `pub` in `prod` only so this pin can reach them; other crates
 // call `deluge_storage_resource`'s typed functions, not these imports.
-abi_pin!(in self::prod: deluge_resource_loader_next, deluge_resource_loader_enqueue, deluge_resource_slot_of,
+abi_pin!(in self::prod: deluge_resource_loader_next, deluge_resource_loader_requeue_owned, deluge_resource_slot_of,
     deluge_resource_external_lease_count_by_slot, deluge_resource_loader_release_owned);

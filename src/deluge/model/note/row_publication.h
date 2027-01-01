@@ -21,6 +21,7 @@
 /// rebuilt, which the render takes at the top of a block: a block sees an operation's rows, lists and tracks whole,
 /// or none of them.
 
+#include "model/clip/clip_view.h"
 #include "model/note/row_params.h"
 #include "processing/engines/render_domain.h"
 #include "project/doc_note_row.h"
@@ -30,6 +31,7 @@
 import std;
 import deluge.base.concurrency.publication;
 
+class Clip;
 class InstrumentClip;
 class ParamCollection;
 class Song;
@@ -75,7 +77,17 @@ public:
 		/// again.
 		bool expect{false};
 	};
+	/// A clip's view, as its records stood at the batch's making: the take makes it the one the render reads
+	/// (Clip::take_view()).
+	struct View {
+		Clip* clip;
+		ClipView view;
+		/// The clip's Clip::render_view_writes() as the view was built.
+		uint32_t render_writes{0};
+	};
 	const ::Song* song{nullptr};
+	/// The views of the clips whose fields or audio record changed since the last batch, of any clip type.
+	std::vector<View> views;
 	/// Which batch of its publishing this is, counted from 1.
 	uint32_t serial{0};
 	std::vector<Entry> entries;
@@ -126,6 +138,9 @@ public:
 	/// whole
 	///        at the next publish().
 	void mark(project::ClipId clip, std::optional<project::NoteRowId> row) noexcept;
+	/// @brief [interaction] @p clip's fields or audio record changed: its view rides the next batch. Out of memory,
+	///        every clip's view rides it.
+	void mark_view(project::ClipId clip) noexcept;
 	/// @brief [interaction] Builds a table for every changed clip, listed or made since the last commit
 	///        (channel::pending_made_clips()), and hands them over as one batch. While the last batch is still untaken,
 	///        or out of memory, it hands over nothing: its clips stay marked for the next pass.
@@ -142,12 +157,16 @@ public:
 	void settle_staged(::Song& song, const void* leaving = nullptr) noexcept;
 	/// @brief [interaction] @p clip is leaving the render's reach: a waiting batch naming it is withdrawn, its other
 	///        clips marked again.
-	void gone(InstrumentClip& clip);
+	void gone(Clip& clip);
 	/// @brief [interaction] Hand over every change and take it at once, the render held off: a spec's or audit's
 	///        settled state.
 	void settle(::Song& song);
 	/// @return [interaction] The clips whose played table differs from their records (count them after settle()).
 	[[nodiscard]] int32_t check(::Song& song) const;
+	/// @return [interaction] The clips whose newest view differs from their records (count them after settle()).
+	[[nodiscard]] int32_t check_views(::Song& song) const;
+	/// @return Host builds: how many clips a handed-over batch left with a stale view (a write that marked nothing).
+	[[nodiscard]] uint32_t views_stale_seen() const noexcept { return views_stale_seen_; }
 	/// @brief [interaction] An edit asks for @p clip's next events (InstrumentClip::expectEvent()), before or after its
 	///        write: where the pass changed the clip's rows, which reach the render later, the take finds them again
 	///        from the new rows.
@@ -203,6 +222,8 @@ private:
 	/// @return The clips whose newest table (@p staged's, else the played one) differs from their records; clips
 	///         still marked are skipped.
 	[[nodiscard]] int32_t stale_clips(::Song& song, const RowBatch* staged) const;
+	/// @return The clips whose newest view differs from their records; clips still marked are skipped.
+	[[nodiscard]] int32_t stale_views(::Song& song) const;
 
 	struct Changed {
 		project::ClipId clip;
@@ -217,9 +238,16 @@ private:
 	base::concurrency::Publication<RowBatch, AudioEngine::RenderRetire<RowBatch>> batch_;
 	uint32_t held_back_{0};
 	uint32_t stale_seen_{0};
+	uint32_t views_stale_seen_{0};
+	/// model::render_view_writes_total() as the last publish found it.
+	uint32_t render_view_writes_seen_{0};
 	uint32_t retired_while_played_{0};
+	/// The clips whose view the next batch carries (mark_view()).
+	std::vector<project::ClipId> views_;
 	/// A mark found no room: the next publish() marks every clip whole.
 	bool all_marked_{false};
+	/// A view mark found no room: the next publish() carries every clip's view.
+	bool all_views_{false};
 };
 
 /// @return [either tier] The table the render plays for @p clip, or nullptr before its first batch.

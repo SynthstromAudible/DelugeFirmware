@@ -54,7 +54,29 @@ void destroy_row_params(RowParams& box) noexcept {
 	memory::dealloc(&box);
 }
 
+#ifdef DELUGE_HOST
+namespace {
+std::atomic<uint32_t> g_retired_row_params{0};
+std::atomic<uint32_t> g_row_params_swap_fallbacks{0};
+} // namespace
+
+uint32_t retired_row_params() noexcept {
+	return g_retired_row_params.load(std::memory_order_relaxed);
+}
+
+uint32_t row_params_swap_fallbacks() noexcept {
+	return g_row_params_swap_fallbacks.load(std::memory_order_relaxed);
+}
+
+void note_row_params_swap_fallback() noexcept {
+	g_row_params_swap_fallbacks.fetch_add(1, std::memory_order_relaxed);
+}
+#endif
+
 void RowPublishing::retire_params(RowParams& box) noexcept {
+#ifdef DELUGE_HOST
+	g_retired_row_params.fetch_add(1, std::memory_order_relaxed);
+#endif
 	box.older_retired = retiring_params_;
 	box.retire_after = published_ + 1;
 	retiring_params_ = &box;
@@ -162,6 +184,10 @@ void RowPublishing::take(::Song& song) noexcept {
 	}
 	if (batch->settings) {
 		take_staged_settings(song);
+	}
+	// The views first: a row the take seeks or stops reads its clip's length as the same operation left it
+	for (const RowBatch::View& view : batch->views) {
+		view.clip->take_view(view.view, view.render_writes);
 	}
 	for (std::size_t i = 0; i < batch->entries.size(); ++i) {
 		const RowBatch::Entry& entry = batch->entries[i];

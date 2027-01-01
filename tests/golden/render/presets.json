@@ -97,9 +97,9 @@
  },
  "community/Backdraft Pad": {
   "frames": 88200,
-  "peak": 356802560,
-  "rms_db": -28.41,
-  "sha256": "37ae225abfa57cfee27efee6a2b28cd296e732c177120117a51f85cecf754710"
+  "peak": 336204288,
+  "rms_db": -29.23,
+  "sha256": "6a765f8a02f3a2941521a11da58b2c027a8c4adf060b38e59b0efdc4d218123f"
  },
  "community/Bad Zwirlz Su": {
   "frames": 88200,
@@ -181,9 +181,9 @@
  },
  "community/Cornwall": {
   "frames": 88200,
-  "peak": 12593152,
-  "rms_db": -52.27,
-  "sha256": "553bcb80bc186c03cc2d7a2a58a97c9d682f15ebb26a4e484f48888ff1e0f64a"
+  "peak": 11593472,
+  "rms_db": -53.24,
+  "sha256": "f3dedbfe069d84054c219350d4dab03a701539573e3085b44823f6f69cd4ea86"
  },
  "community/Crime Time": {
   "frames": 88200,
@@ -223,9 +223,9 @@
  },
  "community/Dystopian Sky": {
   "frames": 88200,
-  "peak": 24668160,
-  "rms_db": -51.14,
-  "sha256": "851ea42ad58f54275f850992d53d95cbb1fa99f6f1ddc8bc754edc7bb9d472cd"
+  "peak": 27494656,
+  "rms_db": -50.42,
+  "sha256": "34ddc86d505b79aef45d8c7571acd86397fc1aff69fbc52607e485e1a689ff71"
  },
  "community/Echoy Melody": {
   "frames": 88200,
@@ -235,9 +235,9 @@
  },
  "community/Farvoice": {
   "frames": 88200,
-  "peak": 61465856,
+  "peak": 61483264,
   "rms_db": -42.68,
-  "sha256": "81fb20258ad6372b56237da5da4bf0c69f7117a7413f2cc9f5086e6b9aa15f89"
+  "sha256": "c3162bc34f8d52490a97649575a6a5d334cf85681a30c0e50eda8197c7f9a940"
  },
  "community/Faulty Circuit": {
   "frames": 88200,
@@ -403,9 +403,9 @@
  },
  "community/MPE Curvilinear": {
   "frames": 88200,
-  "peak": 90851072,
-  "rms_db": -34.11,
-  "sha256": "7dc69bdb0b99a8558947aed00720f3bf3a6a5fdd81084dabb681f1c3c8c70081"
+  "peak": 90521600,
+  "rms_db": -34.1,
+  "sha256": "a06083db6d2d2437e9fd3a8eec8eb6234b6cbaa99daac61559ac56ec7d65943e"
  },
  "community/MPE Desert Strata": {
   "frames": 88200,
@@ -535,15 +535,15 @@
  },
  "community/Pusher": {
   "frames": 88200,
-  "peak": 221091584,
-  "rms_db": -31.51,
-  "sha256": "9d7024b1b2f28aeae7bb09031cc966238eedd9a1180ba11e438d3191247e9538"
+  "peak": 217966080,
+  "rms_db": -31.6,
+  "sha256": "7e2948fa88a53c72d21e507067c506949c8a81a2c72f6111c4c885682dae0f06"
  },
  "community/Rainy Wasteland": {
   "frames": 88200,
-  "peak": 19998720,
-  "rms_db": -56.35,
-  "sha256": "15afcb4669b1a88ecb16c5c52c3cad5e88251ad982a8639d1897854f9b7b36fe"
+  "peak": 25738496,
+  "rms_db": -55.72,
+  "sha256": "b24874b963223700d2a682e27642fee592543e7b139213f774493ba588ac3efc"
  },
  "community/Richy Rich": {
   "frames": 88200,
@@ -727,9 +727,9 @@
  },
  "community/Wall Of Static": {
   "frames": 88200,
-  "peak": 193563136,
-  "rms_db": -30.5,
-  "sha256": "8d2e168cddc2a67374b0c907d750495778af443b9f9e3a9cac49b5cbb185ca90"
+  "peak": 209349120,
+  "rms_db": -30.11,
+  "sha256": "cf50e801e2907dffe97e6a042e3348440ba88118d2b6def3248038806ecd861a"
  },
  "community/Warble Harp Lead": {
   "frames": 88200,

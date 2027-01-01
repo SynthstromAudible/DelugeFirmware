@@ -54,9 +54,9 @@ dispatch = [
 # type that only appears among a function's parameters never makes it the tier's.
 # - the render tiers' namespaces;
 # - the synth contracts instantiated over classic's backend;
-# - the families classic's tier defines that still carry deluge::synth or global names (the voice, its engines and
-#   sources, the matrix, the LFO sync helpers, the envelopes and LFOs); the rest of deluge::synth (the voice seam's
-#   host-side types) is the app's and may be Thumb;
+# - the families classic's tier defines that still carry deluge::synth or global names (the voice, the matrix, the LFO
+#   sync helpers, the envelopes and LFOs); the rest of deluge::synth (the voice seam's host-side types) is the app's and
+#   may be Thumb;
 # - the standard library instantiated over the tier's types (the variant dispatch of a source's shapes).
 # src/dsp is ARM too, but legacy code defines deluge::dsp names and the app instantiates its templates with its own
 # types, so its namespace cannot be named here.
@@ -64,7 +64,7 @@ arm = [
   '^deluge::instruments::classic::audio::',
   '^deluge::instruments::modern::(audio|matrix)::',
   '^deluge::synth::Basic\w*<deluge::instruments::classic::audio::',
-  '^deluge::synth::(Voice|SlotEngine|Dx7Engine)(::|<)',
+  '^deluge::synth::Voice(::|<)',
   '^deluge::synth::matrix::',
   '^deluge::synth::synced_(phase_increment|period_ticks)$',
   '^(Envelope|LFO)::',
@@ -171,13 +171,8 @@ reason = "the ports' empty virtual destructors, folded by identical-code folding
 
 [[known]]
 rule = "isa"
-function = '^deluge::synth::(synced_phase_increment|synced_period_ticks)\('
+function = '^deluge::instruments::classic::audio::modulation::(synced_increment|synced_period_ticks|resync_offset|detail::)'
 reason = "the LFO sync helpers, called out of line only by the app's Sound (Thumb: its LFO phase increment and resync)"
-
-[[known]]
-rule = "isa"
-function = '^LFO::select_wave\('
-reason = "called out of line only by the app's Sound::render (Thumb)"
 
 [[known]]
 rule = "isa"

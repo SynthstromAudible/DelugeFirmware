@@ -53,6 +53,7 @@
 #include "storage/audio/blocking_sample_load.h"
 #include "storage/storage_manager.h"
 #include "util/audio_format_helpers.h"
+#include "util/render_model_writes.h"
 
 import std.compat;
 import deluge.base.text.hex;
@@ -588,7 +589,15 @@ Error Output::beginArrangementRecordingOn(Song* song, int32_t newPos) {
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, song);
 
-	Clip* newClip = createNewClipForArrangementRecording(modelStack);
+	Clip* newClip = nullptr;
+	if constexpr (kRendered) {
+		// The render reads the records of the clip it makes as its own: it made them
+		const deluge::RenderReadProbe probe;
+		newClip = createNewClipForArrangementRecording(modelStack);
+	}
+	else {
+		newClip = createNewClipForArrangementRecording(modelStack);
+	}
 	if (!newClip) {
 		return Error::INSUFFICIENT_RAM;
 	}

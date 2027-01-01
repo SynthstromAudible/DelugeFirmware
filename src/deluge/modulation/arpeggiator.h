@@ -170,9 +170,21 @@ enum class ArpNoteStatus : uint8_t {
 	PLAYING,
 };
 
+/// @brief Where a post-arp note went out, which its note-off goes to as well: its channel (a MIDI channel or MPE member
+///        channel, a CV or gate channel, or a MIDI track's internal destination), and for a MIDI track's MPE note the
+///        zone it went out in.
+struct ArpNoteOutput {
+	uint8_t channel{MIDI_CHANNEL_NONE};
+	/// MIDI_CHANNEL_MPE_LOWER_ZONE or MIDI_CHANNEL_MPE_UPPER_ZONE for an MPE note, else MIDI_CHANNEL_NONE.
+	uint8_t zone{MIDI_CHANNEL_NONE};
+	/// Whether the note went out at all (a note the arpeggiator never passed on has nowhere).
+	[[nodiscard]] constexpr bool sent() const { return channel != MIDI_CHANNEL_NONE; }
+	constexpr bool operator==(const ArpNoteOutput&) const = default;
+};
+
 struct ArpNote {
 	ArpNote() {
-		outputMemberChannel.fill(MIDI_CHANNEL_NONE);
+		outputMemberChannel.fill({});
 		noteCodeOnPostArp.fill(ARP_NOTE_NONE);
 		noteStatus.fill(ArpNoteStatus::OFF);
 	}
@@ -185,7 +197,7 @@ struct ArpNote {
 		return noteStatus[0] == ArpNoteStatus::PENDING && noteCodeOnPostArp[0] != ARP_NOTE_NONE;
 	}
 	void resetPostArpArrays() {
-		outputMemberChannel.fill(MIDI_CHANNEL_NONE);
+		outputMemberChannel.fill({});
 		noteCodeOnPostArp.fill(ARP_NOTE_NONE);
 		noteStatus.fill(ArpNoteStatus::OFF);
 	}
@@ -199,7 +211,7 @@ struct ArpNote {
 
 	// For note-ons
 	std::array<ArpNoteStatus, ARP_MAX_INSTRUCTION_NOTES> noteStatus{};
-	std::array<uint8_t, ARP_MAX_INSTRUCTION_NOTES> outputMemberChannel{};
+	std::array<ArpNoteOutput, ARP_MAX_INSTRUCTION_NOTES> outputMemberChannel{};
 	std::array<int16_t, ARP_MAX_INSTRUCTION_NOTES> noteCodeOnPostArp{};
 	/// For a kit's arpeggiator: the lane the note was played on. Its code is that lane's row's place in the kit's
 	/// active clip, derived (ArpeggiatorForKit::rederive); none for a synth's note.
@@ -225,9 +237,9 @@ public:
 		sampleSyncLengthOn = 0;
 		invertReversed = false;
 		arpNoteOn = nullptr;
-		outputMIDIChannelOff.fill(MIDI_CHANNEL_NONE);
+		outputMIDIChannelOff.fill({});
 		noteCodeOffPostArp.fill(ARP_NOTE_NONE);
-		glideOutputMIDIChannelOff.fill(MIDI_CHANNEL_NONE);
+		glideOutputMIDIChannelOff.fill({});
 		glideNoteCodeOffPostArp.fill(ARP_NOTE_NONE);
 	}
 
@@ -243,9 +255,9 @@ public:
 	ArpNote* arpNoteOn;
 
 	// And these are only valid if doing a note-off
-	std::array<uint8_t, ARP_MAX_INSTRUCTION_NOTES> outputMIDIChannelOff{}; // For MPE
+	std::array<ArpNoteOutput, ARP_MAX_INSTRUCTION_NOTES> outputMIDIChannelOff{}; // where each note went out
 	std::array<int16_t, ARP_MAX_INSTRUCTION_NOTES> noteCodeOffPostArp{};
-	std::array<uint8_t, ARP_MAX_INSTRUCTION_NOTES> glideOutputMIDIChannelOff{}; // For MPE
+	std::array<ArpNoteOutput, ARP_MAX_INSTRUCTION_NOTES> glideOutputMIDIChannelOff{}; // where each glided note went out
 	std::array<int16_t, ARP_MAX_INSTRUCTION_NOTES> glideNoteCodeOffPostArp{};
 };
 
@@ -254,7 +266,7 @@ public:
 	virtual ~ArpeggiatorBase() = default;
 	ArpeggiatorBase() {
 		glideNoteCodeCurrentlyOnPostArp.fill(ARP_NOTE_NONE);
-		outputMIDIChannelForGlideNoteCurrentlyOnPostArp.fill(0);
+		outputMIDIChannelForGlideNoteCurrentlyOnPostArp.fill({});
 	}
 
 	virtual void noteOn(ArpeggiatorSettings* settings, int32_t noteCode, int32_t velocity,
@@ -287,7 +299,7 @@ public:
 	ArpNote active_note; // For the currently active note.
 
 	std::array<int16_t, ARP_MAX_INSTRUCTION_NOTES> glideNoteCodeCurrentlyOnPostArp{};
-	std::array<uint8_t, ARP_MAX_INSTRUCTION_NOTES> outputMIDIChannelForGlideNoteCurrentlyOnPostArp{};
+	std::array<ArpNoteOutput, ARP_MAX_INSTRUCTION_NOTES> outputMIDIChannelForGlideNoteCurrentlyOnPostArp{};
 	uint32_t gatePos = 0;
 	uint8_t lastVelocity = 0;
 

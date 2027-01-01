@@ -33,6 +33,7 @@
 #include "model/channel/recording_changes.h"
 #include "model/channel/take_repeats.h"
 #include "model/clip/audio_clip.h"
+#include "model/clip/clip_view.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/new_colour.h"
@@ -6120,6 +6121,7 @@ void stage_overdub_spare(Song& song, Clip& clip) {
 		song.deleteClipObject(spare, false, InstrumentRemoval::NONE);
 		return;
 	}
+	deluge::model::give_view(*spare); // the render reaches it as it begins recording, unlisted: as its records stand
 	clip.overdubSpare.store(spare, std::memory_order_release);
 }
 
