@@ -183,16 +183,18 @@ uint32_t deluge_resource_external_lease_count_by_slot(DelugeResource* mgr, uint3
 /// Cluster load queue (per-slot state inside the manager; replaces the C++ ClusterPriorityQueue). The
 /// priority is the caller's audio-domain rating — lower = more urgent.
 /// enqueue the chunk at `slot` (a re-enqueue while still queued only raises the priority, so a less
-/// urgent requester cannot push back a chunk someone more urgent waits on). [task]
+/// urgent requester cannot push back a chunk someone more urgent waits on). A no-op for a chunk
+/// that is ready, or popped and not yet released: there is nothing for it to fill. [task]
 void deluge_resource_loader_enqueue(DelugeResource* mgr, uint32_t slot, uint32_t priority) DELUGE_NOEXCEPT;
 
 /// @brief Enqueue the chunk at `slot` AND take a queue-owned hard lease. [task]
 ///
 /// deluge_resource_loader_next serves only leased chunks (filling an evictable one could write into a
-/// recycled slot) and silently discards the rest, so a caller that cannot hold its own lease until the
-/// load lands — a fire-and-forget "fill this eventually" — must enqueue through this instead, letting
-/// the queue hold the lease the guard requires. Idempotent in the lease: re-enqueueing raises the
-/// priority as deluge_resource_loader_enqueue does, without taking a second one.
+/// recycled slot) and skips the rest, leaving them queued, so a caller that cannot hold its own lease
+/// until the load lands — a fire-and-forget "fill this eventually" — must enqueue through this
+/// instead, letting the queue hold the lease the guard requires. Idempotent in the lease: re-enqueueing raises the
+/// priority as deluge_resource_loader_enqueue does, without taking a second one. Like it, a no-op
+/// (no lease taken) for a chunk that is ready or popped and not yet released.
 ///
 /// @warning Every terminal path of the loader MUST pair this with
 /// deluge_resource_loader_release_owned. A stranded queue lease pins the chunk against eviction for
@@ -204,10 +206,19 @@ void deluge_resource_loader_enqueue_owned(DelugeResource* mgr, uint32_t slot, ui
 ///         whose enqueuer owns its own lease.
 /// @note Idempotent, and does not de-queue.
 bool deluge_resource_loader_release_owned(DelugeResource* mgr, uint32_t slot) DELUGE_NOEXCEPT;
+/// @brief Put a popped chunk whose read failed back on the queue at `priority`, keeping the queue's
+/// lease. [task]
+///
+/// The drain's one re-queue of a chunk it popped; a no-op for a chunk not popped, or already
+/// released. The enqueues refuse a popped chunk, so a reader's re-request never touches the lease
+/// and queue state the read in flight depends on.
+void deluge_resource_loader_requeue_owned(DelugeResource* mgr, uint32_t slot, uint32_t priority) DELUGE_NOEXCEPT;
 /// Pop the most-urgent queued + still-leased chunk's backing ptr (clears its queued flag), else NULL. [task]
-/// Queued-but-unleased chunks are skipped: they stay queued, and resident for normal eviction.
+/// Queued-but-unleased chunks are skipped: they stay queued, and resident for normal eviction. A
+/// ready chunk is never served: its entry is dropped, with the queue's lease if it holds one.
 void* deluge_resource_loader_next(DelugeResource* mgr) DELUGE_NOEXCEPT;
-/// Whether any queued + leased chunk sits at the lowest priority (0xFFFFFFFF) — the load-song yield gate. [task]
+/// Whether any queued + leased chunk still to fill sits at the lowest priority (0xFFFFFFFF) — the
+/// load-song yield gate. [task]
 bool deluge_resource_loader_has_lowest(DelugeResource* mgr) DELUGE_NOEXCEPT;
 /// @brief Whether any queued + leased chunk remains at all (any priority). [task]
 ///
@@ -215,7 +226,7 @@ bool deluge_resource_loader_has_lowest(DelugeResource* mgr) DELUGE_NOEXCEPT;
 /// Answers "would deluge_resource_loader_next return non-null" without popping or mutating
 /// anything.
 /// @param mgr Resource manager instance.
-/// @return True if the loader queue holds at least one queued + leased chunk.
+/// @return True if the loader queue holds at least one queued + leased chunk that is not ready.
 bool deluge_resource_loader_has_any(DelugeResource* mgr) DELUGE_NOEXCEPT;
 
 /// Number of cost classes `evictions_by_cost` buckets by (must match the Rust COST_BUCKETS).
@@ -248,9 +259,10 @@ typedef struct DelugeResourceStats {
 	uint64_t scan_free_slots;
 	uint64_t scan_evict_calls;
 	uint64_t scan_evict_slots;
-	// Loader queue depth sampled inside loader_next's existing scan: how many candidates it chose
-	// between. Measured mean 1.19 / max 37 on 2026-08-16 — about one at a time, so there is nothing
-	// to order. A mean well above 1 is when ordering would start to matter.
+	// Loader queue depth sampled inside loader_next's existing scan, once per call: how many
+	// candidates still to fill it chose between. Measured mean 1.19 / max 37 on 2026-08-16 — about
+	// one at a time, so there is nothing to order. A mean well above 1 is when ordering would start
+	// to matter.
 	uint64_t loader_depth_polls;
 	uint64_t loader_depth_total;
 	uint64_t loader_depth_max;
