@@ -57,7 +57,6 @@ mod tests {
     use super::*;
     use core::cell::Cell;
     use core::ffi::c_void;
-    use deluge_base_alloc::deluge_heap_create;
 
     fn owner(n: usize) -> *mut c_void {
         n as *mut c_void
@@ -792,7 +791,9 @@ mod tests {
                 BACKING_HEAP,
             )
         };
-        let acq = |i: u32| unsafe { resource_acquire(mgr, a, i, 64 * 1024) };
+        // Requested, not acquired: the loader serves only chunks still waiting for their fill.
+        unsafe { resource_set_construct(mgr, a, Some(mock_construct)) };
+        let acq = |i: u32| unsafe { resource_request(mgr, a, i, 64 * 1024) };
         let (p0, p1, p2) = (acq(0), acq(1), acq(2));
         let slot = |p| unsafe { resource_slot_of(mgr, p) };
         let (s0, s1, s2) = (slot(p0), slot(p1), slot(p2));
@@ -853,7 +854,9 @@ mod tests {
                 BACKING_HEAP,
             )
         };
-        let p0 = unsafe { resource_acquire(mgr, a, 0, 64 * 1024) };
+        // Requested, not acquired: the loader serves only chunks still waiting for their fill.
+        unsafe { resource_set_construct(mgr, a, Some(mock_construct)) };
+        let p0 = unsafe { resource_request(mgr, a, 0, 64 * 1024) };
         let s0 = unsafe { resource_slot_of(mgr, p0) };
 
         unsafe { resource_loader_enqueue(mgr, s0, 3) };
@@ -867,7 +870,7 @@ mod tests {
 
         // A slot in the last bitset word, past the first 32, is found too.
         let ps: Vec<_> = (1..40)
-            .map(|i| unsafe { resource_acquire(mgr, a, i, 1024) })
+            .map(|i| unsafe { resource_request(mgr, a, i, 1024) })
             .collect();
         let last = *ps.last().unwrap();
         let s_last = unsafe { resource_slot_of(mgr, last) };
@@ -896,8 +899,10 @@ mod tests {
                 BACKING_HEAP,
             )
         };
+        // Requested, not acquired: the loader serves only chunks still waiting for their fill.
+        unsafe { resource_set_construct(mgr, a, Some(mock_construct)) };
         for i in 0..3 {
-            let p = unsafe { resource_acquire(mgr, a, i, 4096) };
+            let p = unsafe { resource_request(mgr, a, i, 4096) };
             assert!(!p.is_null());
             let slot = unsafe { resource_slot_of(mgr, p) };
             // The fill task's own requests come in through the owned enqueue; it is timed too.
@@ -940,7 +945,9 @@ mod tests {
                 BACKING_HEAP,
             )
         };
-        let acq = |i: u32| unsafe { resource_acquire(mgr, a, i, 64 * 1024) };
+        // Requested, not acquired: the loader serves only chunks still waiting for their fill.
+        unsafe { resource_set_construct(mgr, a, Some(mock_construct)) };
+        let acq = |i: u32| unsafe { resource_request(mgr, a, i, 64 * 1024) };
         let (p0, p1, p2) = (acq(0), acq(1), acq(2));
         let slot = |p| unsafe { resource_slot_of(mgr, p) };
         let (s0, s1, s2) = (slot(p0), slot(p1), slot(p2));
@@ -958,8 +965,14 @@ mod tests {
         assert_eq!(unsafe { resource_loader_next(mgr) }, p1);
         assert_eq!(unsafe { resource_loader_next(mgr) }, p0);
 
-        // Once popped, an enqueue sets the priority afresh (the failed-read requeue).
+        // Popped, it takes no enqueue: its fill is in flight.
         unsafe { resource_loader_enqueue(mgr, s0, u32::MAX) };
+        assert!(
+            !unsafe { resource_loader_has_lowest(mgr) },
+            "an enqueue of a chunk in flight is refused"
+        );
+        // The drain's failed-read requeue sets the priority afresh.
+        unsafe { resource_loader_requeue_owned(mgr, s0, u32::MAX) };
         assert!(unsafe { resource_loader_has_lowest(mgr) });
         unsafe { resource_loader_remove(mgr, s0) };
 
@@ -989,9 +1002,11 @@ mod tests {
                 BACKING_HEAP,
             )
         };
+        // Requested, not acquired: the loader serves only chunks still waiting for their fill.
+        unsafe { resource_set_construct(mgr, a, Some(mock_construct)) };
         let leases = |s| unsafe { resource_lease_count_by_slot(mgr, s) };
         let external = |s| unsafe { resource_external_lease_count_by_slot(mgr, s) };
-        let p = unsafe { resource_acquire(mgr, a, 0, 64 * 1024) };
+        let p = unsafe { resource_request(mgr, a, 0, 64 * 1024) };
         let s = unsafe { resource_slot_of(mgr, p) };
 
         unsafe { resource_loader_enqueue(mgr, s, 0) };
@@ -1047,7 +1062,9 @@ mod tests {
             )
         };
         let a = define(16);
-        let p = unsafe { resource_acquire(mgr, a, 0, 64 * 1024) };
+        // Requested, not acquired: the loader serves only chunks still waiting for their fill.
+        unsafe { resource_set_construct(mgr, a, Some(mock_construct)) };
+        let p = unsafe { resource_request(mgr, a, 0, 64 * 1024) };
         let s = unsafe { resource_slot_of(mgr, p) };
         unsafe { resource_loader_enqueue(mgr, s, 0) };
         assert_eq!(unsafe { resource_loader_next(mgr) }, p);
@@ -1119,7 +1136,9 @@ mod tests {
             )
         };
         let a = define(18);
-        let p = unsafe { resource_acquire(mgr, a, 0, slot) };
+        // Requested, not acquired: the loader serves only chunks still waiting for their fill.
+        unsafe { resource_set_construct(mgr, a, Some(mock_construct)) };
+        let p = unsafe { resource_request(mgr, a, 0, slot) };
         let s = unsafe { resource_slot_of(mgr, p) };
         unsafe { resource_loader_enqueue(mgr, s, 0) };
         assert_eq!(unsafe { resource_loader_next(mgr) }, p);
@@ -1158,8 +1177,10 @@ mod tests {
                 BACKING_HEAP,
             )
         };
+        // Requested, not acquired: the loader serves only chunks still waiting for their fill.
+        unsafe { resource_set_construct(mgr, a, Some(mock_construct)) };
         let leases = |s| unsafe { resource_lease_count_by_slot(mgr, s) };
-        let p = unsafe { resource_acquire(mgr, a, 0, 64 * 1024) };
+        let p = unsafe { resource_request(mgr, a, 0, 64 * 1024) };
         let s = unsafe { resource_slot_of(mgr, p) };
 
         unsafe { resource_loader_enqueue(mgr, s, 0) };
@@ -1194,7 +1215,9 @@ mod tests {
                 BACKING_HEAP,
             )
         };
-        let acq = |i: u32| unsafe { resource_acquire(mgr, a, i, 64 * 1024) };
+        // Requested, not acquired: the loader serves only chunks still waiting for their fill.
+        unsafe { resource_set_construct(mgr, a, Some(mock_construct)) };
+        let acq = |i: u32| unsafe { resource_request(mgr, a, i, 64 * 1024) };
         let slot = |p| unsafe { resource_slot_of(mgr, p) };
         let leases = |s| unsafe { resource_lease_count_by_slot(mgr, s) };
         let external = |s| unsafe { resource_external_lease_count_by_slot(mgr, s) };
@@ -1255,6 +1278,197 @@ mod tests {
             "plain-protocol chunk: nothing for the queue to release"
         );
         assert_eq!(leases(s2), 1, "and its requester's own lease is untouched");
+    }
+
+    /// A requestable asset and one chunk of it, requested (constructed, not yet filled) and queued
+    /// under the queue's own lease, as `deluge_streaming_request_chunk` queues a reader's miss.
+    fn queued_request(n: usize) -> (Vec<u128>, *mut DelugeResource, u32, *mut u8, u32) {
+        let (buf, h) = arena(256 * 1024);
+        let mgr = unsafe { resource_create(h, 16, 64) };
+        let a = unsafe {
+            resource_define_asset(
+                mgr,
+                owner(n),
+                Some(mock_materialize),
+                Some(mock_on_evict),
+                core::ptr::null_mut(),
+                COST_IO,
+                BACKING_HEAP,
+            )
+        };
+        unsafe { resource_set_construct(mgr, a, Some(mock_construct)) };
+        let p = unsafe { resource_request(mgr, a, 0, 64 * 1024) };
+        assert!(!p.is_null());
+        let s = unsafe { resource_slot_of(mgr, p) };
+        unsafe { resource_loader_enqueue_owned(mgr, s, 0) };
+        (buf, mgr, a, p, s)
+    }
+
+    /// A reader that misses a chunk whose fill is in flight requests it again, and the fill then
+    /// completes while readers read it. The chunk must not be filled a second time: that read would
+    /// write the card's bytes over a chunk readers are reading.
+    #[test]
+    fn loader_next_never_serves_a_chunk_whose_fill_completed() {
+        let (_buf, mgr, _a, p, s) = queued_request(14);
+        let leases = |s| unsafe { resource_lease_count_by_slot(mgr, s) };
+        assert_eq!(unsafe { resource_loader_next(mgr) }, p, "the fill pops it");
+        unsafe { resource_loader_enqueue_owned(mgr, s, 0) }; // a reader's miss, mid-fill
+        assert_eq!(
+            leases(s),
+            2,
+            "the requester's and the fill's: the re-request took none"
+        );
+        unsafe { resource_mark_ready(mgr, p) };
+        assert!(
+            unsafe { resource_loader_release_owned(mgr, s) },
+            "the fill ends"
+        );
+        assert!(
+            unsafe { resource_loader_next(mgr) }.is_null(),
+            "a filled chunk is not filled again"
+        );
+        assert_eq!(leases(s), 1, "only the requester's lease is left");
+
+        // Ready, it takes no enqueue and no queue lease.
+        unsafe { resource_loader_enqueue_owned(mgr, s, 0) };
+        assert_eq!(leases(s), 1, "no queue lease for a ready chunk");
+        assert!(!unsafe { resource_loader_has_any(mgr) });
+    }
+
+    /// A chunk that becomes ready while it waits (a reservation fills it synchronously) is dropped
+    /// from the queue with the queue's lease, not served.
+    #[test]
+    fn a_chunk_filled_while_it_waits_is_dropped_with_its_queue_lease() {
+        let (_buf, mgr, _a, p, s) = queued_request(19);
+        let leases = |s| unsafe { resource_lease_count_by_slot(mgr, s) };
+        assert_eq!(leases(s), 2, "the requester's lease plus the queue's own");
+        unsafe { resource_mark_ready(mgr, p) };
+        assert!(
+            !unsafe { resource_loader_has_any(mgr) },
+            "a ready entry is no work"
+        );
+        assert!(unsafe { resource_loader_next(mgr) }.is_null());
+        assert_eq!(leases(s), 1, "the queue's lease went with its entry");
+        assert!(
+            !unsafe { resource_loader_release_owned(mgr, s) },
+            "no queue lease is left to strand"
+        );
+    }
+
+    /// A reader's re-request of a chunk in flight leaves the fill's state alone: releasing the asset
+    /// still orphans the chunk, whose backing stays until the fill lets go, and removing the entry
+    /// still leaves the fill its lease.
+    #[test]
+    fn a_re_request_mid_fill_keeps_the_chunk_for_the_read() {
+        let (_buf, mgr, a, p, s) = queued_request(20);
+        let leases = |s| unsafe { resource_lease_count_by_slot(mgr, s) };
+        assert_eq!(unsafe { resource_loader_next(mgr) }, p, "the fill pops it");
+        unsafe { resource_loader_enqueue_owned(mgr, s, 0) };
+        unsafe { resource_loader_enqueue(mgr, s, 0) };
+        unsafe { resource_loader_remove(mgr, s) }; // an invalidate walk
+        assert_eq!(leases(s), 2, "the fill keeps its lease");
+        unsafe { resource_release_asset(mgr, a) };
+        assert_eq!(
+            unsafe { resource_slot_of(mgr, p) },
+            s,
+            "orphaned, not freed, while the read is in flight"
+        );
+        unsafe { resource_release(mgr, p) }; // the requester's late release
+        assert_eq!(leases(s), 1, "a late release leaves the fill its lease");
+        assert!(
+            unsafe { resource_loader_release_owned(mgr, s) },
+            "the fill ends"
+        );
+        assert_eq!(
+            unsafe { resource_slot_of(mgr, p) },
+            NO_SLOT,
+            "the orphan goes once the fill lets go"
+        );
+    }
+
+    /// The same sequence across two threads, the fill task's and a reader's, ordered only by
+    /// relaxed flags so ThreadSanitizer sees no ordering the manager does not itself provide. A
+    /// second fill of the ready chunk is a write racing the reader's read: TSan reports it, and
+    /// the pop's result shows it either way.
+    #[test]
+    fn a_reader_of_a_filled_chunk_never_races_a_second_fill() {
+        use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
+        use std::sync::Arc;
+
+        struct Shared {
+            mgr: *mut DelugeResource,
+            p: *mut u8,
+            slot: u32,
+            step: AtomicU32,
+        }
+        // SAFETY: the manager serializes itself; the payload is what the test is about.
+        unsafe impl Send for Shared {}
+        unsafe impl Sync for Shared {}
+        // Bounded, so a panic on either side fails the test rather than hanging it.
+        fn wait(step: &AtomicU32, at: u32) {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            while step.load(Relaxed) != at {
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "the other thread never reached step {at}"
+                );
+                std::thread::yield_now();
+            }
+        }
+
+        let (_buf, mgr, a, p, slot) = queued_request(15);
+        let sh = Arc::new(Shared {
+            mgr,
+            p,
+            slot,
+            step: AtomicU32::new(0),
+        });
+        let fill = {
+            let sh = Arc::clone(&sh);
+            std::thread::spawn(move || {
+                let mgr = sh.mgr;
+                assert_eq!(
+                    unsafe { resource_loader_next(mgr) },
+                    sh.p,
+                    "the fill pops it"
+                );
+                sh.step.store(1, Relaxed);
+                wait(&sh.step, 2); // the reader has queued it again
+                unsafe { core::ptr::write_bytes(sh.p, 0xA5, 64) }; // the card read
+                unsafe { resource_mark_ready(mgr, sh.p) };
+                unsafe { resource_loader_release_owned(mgr, sh.slot) };
+                sh.step.store(3, Relaxed);
+                wait(&sh.step, 4); // the reader has read it
+                let again = unsafe { resource_loader_next(mgr) };
+                if !again.is_null() {
+                    unsafe { core::ptr::write_bytes(again, 0x5A, 64) }; // the second card read
+                    unsafe { resource_loader_release_owned(mgr, sh.slot) };
+                }
+                !again.is_null()
+            })
+        };
+        wait(&sh.step, 1);
+        // The reader misses the chunk mid-fill, requests it (a hit, leased) and queues it, as
+        // the sample reader's `acquire_and_fill` does.
+        assert!(
+            unsafe { resource_try_acquire(mgr, a, 0) }.is_null(),
+            "not ready mid-fill"
+        );
+        let requested = unsafe { resource_request(mgr, a, 0, 64 * 1024) };
+        assert_eq!(requested, p, "the request hits the chunk being filled");
+        unsafe { resource_loader_enqueue_owned(mgr, slot, 0) };
+        sh.step.store(2, Relaxed);
+        wait(&sh.step, 3);
+        // Its next tick finds the chunk ready, leases it and reads it: the peak scan's read.
+        let held = unsafe { resource_try_acquire(mgr, a, 0) };
+        assert_eq!(held, p, "ready once the fill ends");
+        let read = unsafe { core::ptr::read(held.add(5)) };
+        sh.step.store(4, Relaxed);
+        let filled_again = fill.join().unwrap();
+        unsafe { resource_release(mgr, held) };
+        unsafe { resource_release(mgr, requested) };
+        assert_eq!(read, 0xA5, "the reader saw the first fill");
+        assert!(!filled_again, "the filled chunk was not filled again");
     }
 
     #[test]

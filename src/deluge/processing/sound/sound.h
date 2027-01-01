@@ -31,9 +31,9 @@
 import deluge.instruments.classic.audio.engine_table;
 #include "instruments/classic/audio/matrix/evaluator.h"
 #include "instruments/classic/audio/matrix/matrix_block.h"
-#include "instruments/classic/audio/modulation/lfo.h"
 #include "instruments/classic/audio/modulation/param_plane.h"
 #include "instruments/classic/audio/modulation/patch_routing.h" // Globality*
+import deluge.instruments.classic.audio.modulation;
 import deluge.instruments.classic.audio.voicing;
 #include "libdeluge/system.h"
 #include "memory/stack_guard.h"
@@ -448,8 +448,8 @@ public:
 	/// pass read, so a bit marked while it renders is read by the next block rather than lost.
 	std::atomic<uint32_t> sourcesChanged{};
 
-	LFO globalLFO1;
-	LFO globalLFO3;
+	deluge::instruments::classic::audio::modulation::Lfo globalLFO1;
+	deluge::instruments::classic::audio::modulation::Lfo globalLFO3;
 
 	bool invertReversed{}; // Used by the arpeggiator to invert the reverse flag just for the current voice
 
@@ -484,6 +484,8 @@ public:
 
 	uint32_t timeStartedSkippingRenderingModFX{0};
 	uint32_t timeStartedSkippingRenderingLFO{0};
+	/// A global LFO resync asked for off the render tier, taken at the next block.
+	deluge::instruments::classic::types::LfoResyncRequest lfo_resync_request_;
 	uint32_t timeStartedSkippingRenderingArp{0};
 	uint32_t startSkippingRenderingAtTime = 0; // Valid when not 0. Allows a wait-time before render skipping starts,
 	                                           // for if mod fx are on
@@ -515,7 +517,10 @@ public:
 
 	PatchCableAcceptance maySourcePatchToParam(PatchSource s, uint8_t p, ParamManager* paramManager);
 
-	void resyncGlobalLFOs(bool reset_state = false);
+	/// @brief Resyncs the global LFOs to the transport: at once on the render tier, otherwise at this sound's next
+	/// block, which the render runs (the render alone writes them).
+	void request_lfo_resync(deluge::instruments::classic::types::LfoResync kind =
+	                            deluge::instruments::classic::types::LfoResync::KeepState);
 
 	int8_t getKnobPos(uint8_t p, ParamManagerForTimeline* paramManager, uint32_t timePos, TimelineCounter* counter);
 	int32_t getKnobPosBig(int32_t p, ParamManagerForTimeline* paramManager, uint32_t timePos, TimelineCounter* counter);
@@ -774,7 +779,11 @@ private:
 	void fillEngineViewExtra(deluge::plugin::EngineView& record, const SoundVoiceHost::List& voices);
 
 	/// Restarts a synced global @p lfo and moves it to where the transport stands in its period.
-	void resyncGlobalLFO(LFO& lfo, LFO_ID lfoId, bool reset_state);
+	void resyncGlobalLFOs(deluge::instruments::classic::types::LfoResync kind);
+	/// Applies a resync requested off the render tier, if one waits and @p on_render.
+	void take_lfo_resync(bool on_render);
+	void resyncGlobalLFO(deluge::instruments::classic::audio::modulation::Lfo& lfo, LFO_ID lfoId,
+	                     deluge::instruments::classic::types::LfoResync kind);
 
 	/// @brief What a note-on or note-off reads of this sound beside its voices, read once.
 	/// @param modelStack The note's model stack.

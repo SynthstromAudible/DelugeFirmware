@@ -343,7 +343,7 @@ lines there count as run in the table above; they never ran (the render always f
 | `originalLength < playbackHandler.swungTicksTilNextEvent` | both | 0 / 0 | REC | — |  |
 | `sampleHolder.audioFile` | false | 2121 / 0 | DEF | a clip with no file or an unplayable one; every generated song's samples load |  |
 | `!((Sample*)sampleHolder.audioFile)->unplayable` | false | 2121 / 0 | DEF | as above |  |
-| `((AudioOutput*)output)->envelope.stage() >= Envelope::Stage::Release` | true | 0 / 1957 | LATE | the envelope releasing at the clip's start, after a restart part-way | decision 10 |
+| `((AudioOutput*)output)->envelope.stage() >= EnvelopeStage::Release` | true | 0 / 1957 | LATE | the envelope releasing at the clip's start, after a restart part-way | decision 10 |
 | `!doingLateStart` | both | 0 / 0 | LATE | — | decision 10 |
 | `!voiceSample` | true | 0 / 164 | MEM | the voice pool empty | decision 11 (accepted: no fault record) |
 | `outcome != RegionOutcome::Ready` | true | 0 / 1470 | RES | the clip's start seat (setupClusersForInitialPlay) loading or unavailable | decision 11 (accepted: no fault record) |
@@ -361,7 +361,7 @@ lines there count as run in the table above; they never ran (the render always f
 | `sequenceSyncStartedNumTicksAgo < 0` | true | 0 / 6 | DEF | 'Shouldn't happen' |  |
 | `!mayMakeSound` | true | 0 / 6 | REC | a resume of a clip that may not sound: an arrangement take, as `processCurrentPos`'s replaced-clip check |  |
 | `voiceSample->stretching()` | false | 2 / 0 | EDIT | a clip-length edit while the clip's live voice plays unstretched | decision 10 |
-| `((AudioOutput*)output)->envelope.stage() < Envelope::Stage::Release` | false | 2 / 0 | EDIT | a clip-length edit while the clip's envelope releases | decision 10 |
+| `((AudioOutput*)output)->envelope.stage() < EnvelopeStage::Release` | false | 2 / 0 | EDIT | a clip-length edit while the clip's envelope releases | decision 10 |
 | `voiceSample` | true | 0 / 4 | EDIT | as the two above: the stretching, non-releasing voice returns before it | decision 10 |
 | `!voiceSample` | true | 0 / 4 | MEM | the voice pool empty | decision 11 (accepted: no fault record) |
 
@@ -370,7 +370,7 @@ lines there count as run in the table above; they never ran (the render always f
 | Condition | Side not taken | True / false | Category | Why | Pinned by |
 |---|---|---|---|---|---|
 | `!voiceSample` | true | 0 / 223334 | DEF | AudioOutput renders the clip only while it has a voice |  |
-| `static_cast<AudioOutput*>(this->output)->envelope.stage() < Envelope::Stage::FastRelease` | false | 2 / 0 | LATE | a late start while the clip's previous sound fades out: a second <> + play in quick succession | decision 10 |
+| `static_cast<AudioOutput*>(this->output)->envelope.stage() < EnvelopeStage::FastRelease` | false | 2 / 0 | LATE | a late start while the clip's previous sound fades out: a second <> + play in quick succession | decision 10 |
 | `result == LateStartAttemptStatus::FAILURE` | true | 0 / 1 | RES | the late start failing, not just waiting: its start chunk unavailable (attemptLateSampleStart's probe found or made none); render-audio-stretch-late takes the wait | decision 11 (accepted: no fault record) |
 | `!playbackHandler.isEitherClockActive()` | true | 0 / 16409 | STOP | a near-native clip rendering with the clocks stopped: a stop's fast release ends within its first 128-frame block, so the voice is gone before it renders (see STOP); `doingLateStart` is LATE's | STOP ruling |
 | `doingLateStart` | true | 0 / 16409 | LATE | — | decision 10 |
