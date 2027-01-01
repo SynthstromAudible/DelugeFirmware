@@ -58,7 +58,7 @@ describe string("deluge::string", ${
 		});
 
 		it("returns the length without the dot", _ {
-			size_t length;
+			size_t length = 0;
 			expect(string::fromNoteCode(63, &length, true, true)).to_equal("D.3"s);
 			expect(length).to_equal(2);
 		});

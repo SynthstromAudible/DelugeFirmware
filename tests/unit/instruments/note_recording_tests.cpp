@@ -586,7 +586,8 @@ public:
 
 	// Plays on until the count-in has that many ticks left
 	static void playUntilTicksLeft(int32_t ticks) {
-		for (int32_t i = 0; playbackHandler.getTimeLeftInCountIn() > ticks * kSamplesPerTick && i < 2000; ++i) {
+		for (int32_t i = 0;
+		     playbackHandler.getTimeLeftInCountIn() > static_cast<int32_t>(ticks * kSamplesPerTick) && i < 2000; ++i) {
 			Recording::play(1);
 		}
 	}

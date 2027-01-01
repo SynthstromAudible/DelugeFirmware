@@ -162,7 +162,7 @@ TEST(EncoderAccelerationTest, FastGoldTurnBuildsSpeedAndSlowingDownRestoresPreci
 	for (int direction : {-1, 1}) {
 		EncoderAcceleration gold;
 		double time = 1.0;
-		double multiplier;
+		double multiplier = 0;
 		for (int edge = 0; edge < 40; ++edge) {
 			time += 0.020;
 			multiplier = gold.advance(direction, time, kGoldEncoderAcceleration);

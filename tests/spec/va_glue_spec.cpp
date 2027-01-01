@@ -138,9 +138,9 @@ float warper_colour(int32_t level, AnalogWarpType warp) {
 	const PairedSourceBlock shared = block(warp);
 	const Values values{
 	    .oscillators = {}, .shapes = {}, .warperPitches = {}, .warperLevels = {level, 0}, .warperTimbres = {}};
-	PairedSourceControls last;
-	std::array<OscillatorSetup, 2> oscillators;
-	std::array<WarperSetup, 2> warpers;
+	PairedSourceControls last{};
+	std::array<OscillatorSetup, 2> oscillators{};
+	std::array<WarperSetup, 2> warpers{};
 	paired_source_setup::rampParams(values.rows(), shared, last, true, oscillators, warpers);
 	return warpers[0].params.colour.end;
 }
@@ -168,14 +168,14 @@ Values random_values(std::mt19937& random) {
 double worst_over_blocks(int32_t blocks, uint32_t seed, bool shapes) {
 	std::mt19937 random{seed};
 	const PairedSourceBlock shared = block();
-	PairedSourceControls last;
+	PairedSourceControls last{};
 	Values before{};
 	double furthest = 0;
 	for (int32_t i = 0; i < blocks; i++) {
 		const Values now = random_values(random);
 		const Values& from = (i == 0) ? now : before;
-		std::array<OscillatorSetup, 2> oscillators;
-		std::array<WarperSetup, 2> warpers;
+		std::array<OscillatorSetup, 2> oscillators{};
+		std::array<WarperSetup, 2> warpers{};
 		paired_source_setup::rampParams(now.rows(), shared, last, i == 0, oscillators, warpers);
 		for (int32_t unit = 0; unit < 2; unit++) {
 			const bool shaped = unit == 0;
@@ -209,9 +209,9 @@ describe va_glue(
 		                            .warperPitches = {},
 		                            .warperLevels = {},
 		                            .warperTimbres = {}};
-		        PairedSourceControls last;
-		        std::array<OscillatorSetup, 2> oscillators;
-		        std::array<WarperSetup, 2> warpers;
+		        PairedSourceControls last{};
+		        std::array<OscillatorSetup, 2> oscillators{};
+		        std::array<WarperSetup, 2> warpers{};
 		        paired_source_setup::rampParams(values.rows(), shared, last, true, oscillators, warpers);
 		        expect(warpers[0].params.shape.end).to_equal(1.f);
 		        expect(warpers[1].params.shape.end).to_be_less_than(1.0000001f);
@@ -264,7 +264,7 @@ describe va_glue(
 	        "ramps the oscillators' gains from half their amplitudes at the block's start to half those at its end", _ {
 		        const std::array<int32_t, 2> from{100000000, 3};
 		        const std::array<int32_t, 2> to{98520001, 262};
-		        std::array<OscillatorSetup, 2> oscillators;
+		        std::array<OscillatorSetup, 2> oscillators{};
 		        paired_source_setup::rampGains(from.data(), to.data(), oscillators);
 		        const auto physicalGains = paired_source_setup::sourceGainRamps(from.data(), to.data());
 		        for (int32_t s = 0; s < 2; s++) {
@@ -350,9 +350,9 @@ describe va_glue(
 		        const Values before = random_values(random);
 		        const Values now = random_values(random);
 		        const PairedSourceBlock shared = block();
-		        PairedSourceControls last;
-		        std::array<OscillatorSetup, 2> oscillators;
-		        std::array<WarperSetup, 2> warpers;
+		        PairedSourceControls last{};
+		        std::array<OscillatorSetup, 2> oscillators{};
+		        std::array<WarperSetup, 2> warpers{};
 		        paired_source_setup::rampParams(before.rows(), shared, last, true, oscillators, warpers);
 		        paired_source_setup::rampParams(now.rows(), shared, last, false, oscillators, warpers);
 		        const paired_source_setup::PairedSourceEndpoints endpoints =
