@@ -160,7 +160,7 @@ describe clip_views("model::ClipView: a clip's view, as the render reads it", $ 
 			made.setLoopLength(made.loopLength() * 3); // a take's or a clone's own, written after its making
 			made.setSection(255);
 		}
-		static_cast<void>(deluge::channel::note_made_clip(made, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+		static_cast<void>(deluge::channel::note_made_clip(made, deluge::model::ClipList::ArrangementOnly, 0,
 		                                                  deluge::channel::MadeKind::TAKE));
 		const Values noted = render_values(made);
 		deluge::channel::hand_in_made_clips(*s.f.song); // listed: no pending made clip outlives the song
@@ -416,7 +416,8 @@ describe clip_views("model::ClipView: a clip's view, as the render reads it", $ 
 	it("gives a take the render makes at a count-in's end its view, reading its records with no fault", _ {
 		ViewsSong s;
 		// A MIDI output's. The take's params are made on the render, reading param stores there (a synth's or kit's
-		// clone, a MIDI output's arp defaults): a fault next makes too, not a clip view's, excused below
+		// clone, a MIDI output's arp defaults): a fault next makes too, not a clip view's, excused below until W4
+		// moves the take's making off the render (W4's "render take param reads")
 		Output& output = *(*std::ranges::find_if(s.f.song->live.clips.session_clips, [](const Clip* clip) {
 			                  return clip->output->type == OutputType::MIDI_OUT;
 		                  }))->output;
@@ -430,7 +431,7 @@ describe clip_views("model::ClipView: a clip's view, as the render reads it", $ 
 			begun = output.possiblyBeginArrangementRecordingRendered(s.f.song, 0);
 			played = values_of(output.getActiveClip()->played_view());
 		}
-		deluge::modulation::renderModelReads = lane_reads; // the params' reads, next's (see above)
+		deluge::modulation::renderModelReads = lane_reads; // the params' reads (see above): W4 drops this, gated at 0
 		const uint32_t faults = deluge::render_clip_field_read_faults() - before;
 		Clip& take = *output.getActiveClip();
 		output.recordingInArrangement = false;
@@ -445,7 +446,7 @@ describe clip_views("model::ClipView: a clip's view, as the render reads it", $ 
 		Clip& overdub = *clone_of(*s.f.song, *s.f.song->live.clips.session_clips[0]);
 		overdub.isPendingOverdub = true;
 		overdub.overdubNature = OverDubType::ContinuousLayering;
-		static_cast<void>(deluge::channel::note_made_clip(overdub, deluge::model::ClipList::SESSION, 0,
+		static_cast<void>(deluge::channel::note_made_clip(overdub, deluge::model::ClipList::Session, 0,
 		                                                  deluge::channel::MadeKind::OVERDUB));
 		deluge::channel::hand_in_made_clips(*s.f.song);
 		deluge::modulation::restageArrangementTakes(*s.f.song);
@@ -460,7 +461,7 @@ describe clip_views("model::ClipView: a clip's view, as the render reads it", $ 
 	it("gives an audio take's spare the view of its records, before the render takes it at a loop end", _ {
 		ViewsSong s;
 		auto& take = static_cast<AudioClip&>(*clone_of(*s.f.song, *s.audio));
-		static_cast<void>(deluge::channel::note_made_clip(take, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+		static_cast<void>(deluge::channel::note_made_clip(take, deluge::model::ClipList::ArrangementOnly, 0,
 		                                                  deluge::channel::MadeKind::TAKE));
 		take.beingRecordedFromClip = s.audio;
 		playbackHandler.recording = RecordingMode::ARRANGEMENT;
