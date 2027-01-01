@@ -560,6 +560,15 @@ getOut:
 }
 
 Error Output::possiblyBeginArrangementRecording(Song* song, int32_t newPos) {
+	return beginArrangementRecordingOn<false>(song, newPos);
+}
+
+Error Output::possiblyBeginArrangementRecordingRendered(Song* song, int32_t newPos) {
+	return beginArrangementRecordingOn<true>(song, newPos);
+}
+
+template <bool kRendered>
+Error Output::beginArrangementRecordingOn(Song* song, int32_t newPos) {
 
 	if (!deluge::channel::has_made_clip_room()) {
 		return Error::INSUFFICIENT_RAM;
@@ -567,8 +576,10 @@ Error Output::possiblyBeginArrangementRecording(Song* song, int32_t newPos) {
 
 	// The take's copy, with room for its instance: each job arms one while recording, the interaction tier on demand;
 	// without one no clip is made
-	if (!deluge::memory::onRenderTier()) {
-		(void)deluge::channel::arm_instance_copy(*this);
+	if constexpr (!kRendered) {
+		if (!deluge::memory::onRenderTier()) {
+			(void)deluge::channel::arm_instance_copy(*this);
+		}
 	}
 	if (!deluge::channel::has_take_room(*this)) {
 		return Error::INSUFFICIENT_RAM;
@@ -582,14 +593,26 @@ Error Output::possiblyBeginArrangementRecording(Song* song, int32_t newPos) {
 		return Error::INSUFFICIENT_RAM;
 	}
 
-	newClip->setSection(255);
-	newClip->setLoopLength(kMaxSequenceLength);
+	if constexpr (kRendered) {
+		newClip->make_render_take(kMaxSequenceLength);
+	}
+	else {
+		newClip->setSection(255);
+		newClip->setLoopLength(kMaxSequenceLength);
+	}
 
 	// Pending until the next commit hands it to the model, its addition in the RECORD step. Room was checked above; on
 	// the interaction tier the render may have taken the last of it since
 	if (!deluge::channel::note_made_clip(*newClip, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
 	                                     deluge::channel::MadeKind::LINEAR_TAKE)) {
-		song->deleteClipObject(newClip, false, InstrumentRemoval::NONE);
+		if constexpr (kRendered) {
+			// The room checked above is the render's own until it returns: no note can fail here. The render may not
+			// free a clip (Song::deletePendingOverdubs), so one it could not note would be lost, not freed.
+			deluge::contract::fail("E494"_f);
+		}
+		else {
+			song->deleteClipObject(newClip, false, InstrumentRemoval::NONE);
+		}
 		return Error::INSUFFICIENT_RAM;
 	}
 
@@ -613,16 +636,39 @@ Error Output::possiblyBeginArrangementRecording(Song* song, int32_t newPos) {
 	newClip->beginLinearRecording(modelStackWithTimelineCounter, 0);
 
 	recordingInArrangement = true;
-	if (!deluge::memory::onRenderTier()) {
-		deluge::channel::hand_in_made_clips(*song, newClip); // begun by a gesture: the model has it at once
+	if constexpr (!kRendered) {
+		if (!deluge::memory::onRenderTier()) {
+			deluge::channel::hand_in_made_clips(*song, newClip); // begun by a gesture: the model has it at once
+		}
 	}
 
 	return Error::NONE;
 }
 
 void Output::endAnyArrangementRecording(Song* song, int32_t actualEndPosInternalTicks, uint32_t timeRemainder) {
-	if (!recordingInArrangement) {
+	if (deluge::memory::onRenderTier()) {
+		endAnyArrangementRecordingRendered(song, actualEndPosInternalTicks, timeRemainder);
 		return;
+	}
+	if (Clip* clip = stopArrangementTake(song)) {
+		land_arrangement_end(*song, *clip, actualEndPosInternalTicks, timeRemainder);
+	}
+}
+
+void Output::endAnyArrangementRecordingRendered(Song* song, int32_t actualEndPosInternalTicks, uint32_t timeRemainder) {
+	if (Clip* clip = stopArrangementTake(song)) {
+		// The drain quantizes it, after the finish noted above, so a held note it lengthens may choose the longer
+		// length
+		deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::ARRANGEMENT_TAKE_ENDED,
+		                                        .clip = deluge::project::ClipId{clip->id()},
+		                                        .end_pos = actualEndPosInternalTicks,
+		                                        .time_remainder = timeRemainder});
+	}
+}
+
+Clip* Output::stopArrangementTake(Song* song) {
+	if (!recordingInArrangement) {
+		return nullptr;
 	}
 	recordingInArrangement = false;
 	// The take's instance is its working copy's open one
@@ -640,7 +686,7 @@ void Output::endAnyArrangementRecording(Song* song, int32_t actualEndPosInternal
 		// recording.
 	}
 	if (activeClip == nullptr) {
-		return;
+		return nullptr;
 	}
 	Clip& clip = *activeClip;
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
@@ -648,19 +694,7 @@ void Output::endAnyArrangementRecording(Song* song, int32_t actualEndPosInternal
 	clip.finishLinearRecording(modelStack);
 	clip.expectNoFurtherTicks(song);
 	clip.activeIfNoSolo = false;
-	if (!found) {
-		return;
-	}
-	if (deluge::memory::onRenderTier()) {
-		// The drain quantizes it, after the finish noted above, so a held note it lengthens may choose the longer
-		// length
-		deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::ARRANGEMENT_TAKE_ENDED,
-		                                        .clip = deluge::project::ClipId{clip.id()},
-		                                        .end_pos = actualEndPosInternalTicks,
-		                                        .time_remainder = timeRemainder});
-		return;
-	}
-	land_arrangement_end(*song, clip, actualEndPosInternalTicks, timeRemainder);
+	return found ? &clip : nullptr;
 }
 
 void Output::land_arrangement_end(Song& song, Clip& take, int32_t end_pos, uint32_t time_remainder) {
@@ -688,6 +722,15 @@ void Output::land_arrangement_end(Song& song, Clip& take, int32_t end_pos, uint3
 }
 
 void Output::endArrangementPlayback(Song* song, int32_t actualEndPos, uint32_t timeRemainder) {
+	endArrangementPlaybackOn<false>(song, actualEndPos, timeRemainder);
+}
+
+void Output::endArrangementPlaybackRendered(Song* song, int32_t actualEndPos, uint32_t timeRemainder) {
+	endArrangementPlaybackOn<true>(song, actualEndPos, timeRemainder);
+}
+
+template <bool kRendered>
+void Output::endArrangementPlaybackOn(Song* song, int32_t actualEndPos, uint32_t timeRemainder) {
 
 	if (!activeClip) {
 		return;
@@ -706,7 +749,12 @@ void Output::endArrangementPlayback(Song* song, int32_t actualEndPos, uint32_t t
 		}
 	}
 
-	endAnyArrangementRecording(song, actualEndPos, timeRemainder);
+	if constexpr (kRendered) {
+		endAnyArrangementRecordingRendered(song, actualEndPos, timeRemainder);
+	}
+	else {
+		endAnyArrangementRecording(song, actualEndPos, timeRemainder);
+	}
 }
 
 Clip* Output::getActiveClip() const {
@@ -727,4 +775,8 @@ void Output::setId(uint32_t id) {
 		deluge::bridge::mark_topology_dirty();
 	}
 	id_ = id;
+}
+
+bool Output::shouldRenderInSong() const {
+	return deluge::memory::onRenderTier() ? !played().monitored : !recorderIsEchoing;
 }

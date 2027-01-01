@@ -222,8 +222,7 @@ describe undo_redraws("ActionLogger redraws as dirty facts", $ {
 		expect(deluge::edits::apply(ctx, swing,
 		                            deluge::edits::StepOpening{.type = ActionType::MISC,
 		                                                       .addition = ActionAddition::NOT_ALLOWED,
-		                                                       .require_step = true,
-		                                                       .from_menu = true}))
+		                                                       .require_step = true}))
 		    .to_equal(Error::NONE);
 		(void)drained();
 		(void)actionLogger.revert(BEFORE, true, false);
@@ -243,8 +242,7 @@ describe undo_redraws("ActionLogger redraws as dirty facts", $ {
 		expect(deluge::edits::apply(ctx, swing,
 		                            deluge::edits::StepOpening{.type = ActionType::MISC,
 		                                                       .addition = ActionAddition::NOT_ALLOWED,
-		                                                       .require_step = true,
-		                                                       .from_menu = true}))
+		                                                       .require_step = true}))
 		    .to_equal(Error::NONE);
 		(void)drained();
 		(void)actionLogger.revert(BEFORE, false, false);

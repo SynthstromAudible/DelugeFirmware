@@ -534,6 +534,8 @@ const std::vector<std::string_view> kModMatrixCaseNames{
     "note_undo_long",
     "note_row_play_long",
     "kit_row_play_long",
+    "plays_take",
+    "midi_note_plays",
 };
 
 /// The virtual-analog shapes list's names, in order.

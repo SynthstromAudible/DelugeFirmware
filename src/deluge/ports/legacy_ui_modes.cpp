@@ -8,12 +8,9 @@
 #include "playback/playback_handler.h"
 #include "ports/arranger_root.h"
 #include "ports/automation_view.h"
-#include "ports/load_browser_opens.h"
-#include "ports/note_edit_seam.h"
 #include "ports/root_answers.h"
 #include "ports/root_knobs.h"
 #include "ports/session_root.h"
-#include "ports/song_menus.h"
 #include "ports/undo_navigation.h"
 #include "ports/view.h"
 #include "processing/stem_export/stem_export.h"
@@ -40,17 +37,10 @@ constexpr Gestures kNoteRecordingGestures{Gesture::Auditioning};
 constexpr Gestures kStutterGestures{Gesture::ClipHeld, Gesture::ArrangementRowHeld, Gesture::Auditioning,
                                     Gesture::Stuttering};
 
-/// Whether the UI has no overlay up that an undo step is not meant for: it shows the root; or the note editor, the
-/// note-row editor, the pattern load or the scale list is up, whose edits are undoable. A song load has no root.
-bool steps_allowed_by_ui() {
-	return deluge::ports::view::root_takes_input() || deluge::ports::note_edit::note_editor_open()
-	       || deluge::ports::note_edit::note_row_editor_open() || patternLoadOpen() || scaleListOpen();
-}
 } // namespace
 
 void send_engine_decisions() {
 	playbackHandler.set_note_recording_allowed(deluge::ports::view::held_within(kNoteRecordingGestures));
-	actionLogger.set_steps_allowed(steps_allowed_by_ui());
 	deluge::model::set_stutter_allowed(deluge::ports::view::held_within(kStutterGestures));
 	deluge::gui::ui::send_step_gates();
 }

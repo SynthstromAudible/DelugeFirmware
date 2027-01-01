@@ -2176,6 +2176,31 @@ private:
 	std::size_t destroyed_{0};
 };
 
+/// @brief What the render's take of a track table costs (model::apply_plays): kPlaysTracks tracks' plays, kPlaysKits of
+///        them kits of kPlaysKitRows rows, copied into what the render plays; the take alternates two tables that
+///        differ in one track's channel and one row's note, as a pass that wrote one of each stages one.
+/// @details The figure to compare is cycles per block (cycles / k): the block size does not change the work.
+class PlaysTakeCase {
+public:
+	void setup(std::size_t n);
+	void block(std::size_t n);
+
+private:
+	std::size_t taken_{0};
+};
+
+/// @brief What a MIDI track's post-arp note-on and note-off, then a CV track's, cost on the render tier, where they
+///        read the track's settings (its channel, its MPE settings, its CV modes).
+/// @details The figure to compare is cycles per block (cycles / k): one pair of each per block.
+class MidiNotePlaysCase {
+public:
+	void setup(std::size_t n);
+	void block(std::size_t n);
+
+private:
+	std::size_t played_{0};
+};
+
 /// @brief What a LongRowCase times.
 enum class LongRow : uint8_t {
 	Walk,        ///< the render's walk of the row: each note found from the play position and read, once round

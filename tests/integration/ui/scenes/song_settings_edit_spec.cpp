@@ -222,7 +222,7 @@ describe song_settings_edit("SetSetting", $ {
 			expect(std::string{path} + "=" + recorded(*f.song, address, path)).to_equal(std::string{path} + "=" + value.str());
 			expect(std::string{path} + "=" + projected(*f.song, address, path)).to_equal(std::string{path} + "=" + value.str());
 		}
-		expect(static_cast<int>(midi.outputMPEY)).to_equal(static_cast<int>(CC_EXTERNAL_MOD_WHEEL));
+		expect(static_cast<int>(midi.mpeYCc())).to_equal(static_cast<int>(CC_EXTERNAL_MOD_WHEEL));
 	});
 
 	it("marks a MIDI instrument edited when its Y axis or collapsing changes, so its device definition saves them", _ {
@@ -451,7 +451,7 @@ describe song_settings_edit("SetSetting", $ {
 		expect(recorded(*f.song, input, "outputRecordingFrom")).to_equal(std::to_string(*source->id()));
 		expect(recorded(*f.song, input, "mode")).to_equal(std::string{"Looper/FX"});
 		expect(f.output->getOutputRecordingFrom()).to_equal(source);
-		expect(f.output->mode).to_equal(AudioOutputMode::looper);
+		expect(f.output->playedMode()).to_equal(AudioOutputMode::looper);
 		expect(projected(*f.song, input, "outputRecordingFrom")).to_equal(std::to_string(*source->id()));
 	});
 
@@ -539,7 +539,7 @@ describe song_settings_edit("SetSetting", $ {
 		deluge::edits::laneArpSettingFor(*drum, "arpeggiator/arpMode", Value::make_text("arp"));
 		const SettingAddress arp{SettingGroupId::LANE_ARP, *deluge::bridge::laneAddressOf(*drum, *f.song)};
 		expect(recorded(*f.song, arp, "arpeggiator/arpMode")).to_equal(std::string{"arp"});
-		expect(drum->arpSettings.mode).to_equal(ArpMode::ARP);
+		expect(drum->recordedArp().mode).to_equal(ArpMode::ARP); // what the render plays from the take
 	});
 
 	it("holds a MIDI clip's arp rate, and refuses one on a synth clip, where the rate is a param", _ {
@@ -704,7 +704,7 @@ describe song_settings_edit("SetSetting", $ {
 		const auto lane = deluge::bridge::laneAddressOf(*drum, *f.song);
 		expect(lane.has_value()).to_be_true();
 		expect(static_cast<int>(drum->doc()->arp->num_octaves)).to_equal(4);
-		expect(static_cast<int>(drum->arpSettings.numOctaves)).to_equal(4);
+		expect(static_cast<int>(drum->recordedArp().numOctaves)).to_equal(4);
 	});
 
 	it("records a synth's polyphony and voice count in its state, and its MIDI output channel in its routing", _ {

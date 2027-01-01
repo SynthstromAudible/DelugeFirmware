@@ -27,6 +27,8 @@
 #include "model/instrument/midi_instrument.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "model/topology/drum_plays.h"
+#include "model/topology/output_plays.h"
 #include "processing/audio_output.h"
 #include "util/misc.h"
 
@@ -78,9 +80,9 @@ OutputPlays plays_from_engine(::Output& output) {
 	case OutputType::MIDI_OUT: {
 		auto& midi = static_cast<MIDIInstrument&>(output);
 		plays.channel = midi.getChannel();
-		plays.collapse_aftertouch = midi.collapseAftertouch;
-		plays.collapse_mpe = midi.collapseMPE;
-		plays.output_mpe_y = static_cast<uint8_t>(midi.outputMPEY);
+		plays.collapse_aftertouch = midi.collapsesAftertouch();
+		plays.collapse_mpe = midi.collapsesMpe();
+		plays.output_mpe_y = static_cast<uint8_t>(midi.mpeYCc());
 		break;
 	}
 	case OutputType::CV: {
@@ -91,8 +93,8 @@ OutputPlays plays_from_engine(::Output& output) {
 	}
 	case OutputType::AUDIO: {
 		auto& audio = static_cast<AudioOutput&>(output);
-		plays.input_channel = audio.inputChannel;
-		plays.audio_mode = static_cast<uint8_t>(util::to_underlying(audio.mode));
+		plays.input_channel = audio.playedInputChannel();
+		plays.audio_mode = static_cast<uint8_t>(util::to_underlying(audio.playedMode()));
 		plays.recording_from = audio.getOutputRecordingFrom();
 		break;
 	}

@@ -673,17 +673,17 @@ describe cable_edits("a patch cable set by its address", ${
 		expect(engine_cable(f, PatchSource::Aftertouch, params::LOCAL_LPF_FREQ)).to_be_null();
 		expect(listed(cables_of(f))).to_equal(own);
 	});
-	it("joins a cable made with steps off to the open step, whose undo takes back both", _ {
+	it("joins a cable made while no step may open to the open step, whose undo takes back both", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		make_cable(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST, 0x01000000);
 		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		deluge::edits::SetCablePolarity flip{cable(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST), Polarity::Unipolar};
 		expect(apply(f, flip)).to_equal(Error::NONE);
-		actionLogger.set_steps_allowed(false);
+		playbackHandler.recording = RecordingMode::ARRANGEMENT; // no step may open
 		deluge::edits::EditCable add = deluge::edits::EditCable::add(owner_of(f), kCutoff);
 		expect(apply(f, add)).to_equal(Error::NONE);
-		actionLogger.set_steps_allowed(true);
+		playbackHandler.recording = RecordingMode::OFF;
 		expect(listed(cables_of(f))).to_contain(depth_of(kCutoff.source, params::LOCAL_LPF_FREQ));
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		expect(listed(cables_of(f))).not_().to_contain(depth_of(kCutoff.source, params::LOCAL_LPF_FREQ));
@@ -910,14 +910,14 @@ describe cable_edits("a patch cable set by its address", ${
 		actionLogger.deleteAllLogs();
 		deluge::app::take_down_uis();
 	});
-	it("leaves an empty history empty for a cable made with steps off", _ {
+	it("leaves an empty history empty for a cable made while no step may open", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
-		actionLogger.set_steps_allowed(false);
+		playbackHandler.recording = RecordingMode::ARRANGEMENT; // no step may open
 		deluge::edits::EditCable add = deluge::edits::EditCable::add(owner_of(f), kCutoff);
 		expect(apply(f, add)).to_equal(Error::NONE);
-		actionLogger.set_steps_allowed(true);
+		playbackHandler.recording = RecordingMode::OFF;
 		expect(listed(cables_of(f))).to_contain(depth_of(kCutoff.source, params::LOCAL_LPF_FREQ));
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
 		expect(actionLogger.firstAction[AFTER]).to_be_null();

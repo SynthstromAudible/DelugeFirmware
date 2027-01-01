@@ -26,6 +26,7 @@
 #include "plugin/clap/ext/budget.h"
 #include "plugin/types/sync.h"
 #include "processing/engines/input_monitor.h"
+#include "processing/engines/sample_clock.h"
 #include "processing/engines/voice_budget.h"
 #include "runtime/app_loop.h"
 #include "util/audio_owned_list.h"
@@ -292,7 +293,8 @@ extern bool headphonesPluggedIn;
 extern bool micPluggedIn;
 extern bool lineInPluggedIn;
 extern bool renderInStereo;
-extern uint32_t audioSampleTimer;
+/// The render's sample clock: the output frames rendered since boot (SampleClock).
+extern SampleClock audioSampleTimer;
 /// The output stage's monitoring decision, and the warm-up that keeps the codec's power-on transient out of an audio
 /// track's monitoring (Looper/Sampler) until it has settled and faded in.
 extern deluge::audio::InputMonitor inputMonitor;

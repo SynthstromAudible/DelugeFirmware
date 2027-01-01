@@ -298,8 +298,18 @@ skips a store the change did not write.
       (`audit_plays`) checks the records against the engine after every scene and at the end of every otherwise
       passing golden_vt_render run, the corpus runners' included (`PLAYS-RECORD-AUDIT <scenario>`): a value they would
       play otherwise, or a listed track or row with no record, fails it. Two sampler or looper tracks on one source,
-      the claiming one letting go, differ (the engine's claim is the last claimant's): accepted until W6a-ii. The render still reads the engine; W6a-ii
-      moves it onto the records.
+      the claiming one letting go, differed (the engine's claim was the last claimant's) until W6a-ii, which plays the
+      records' rule.
+    - **The render plays the records (P5-5 plan W6a-ii).** The track table carries each track's and row's plays,
+      built from the records; the render copies them at the take, the swap's promote and the direct publish
+      (`apply_plays`), and reads only those copies. The setters write the record alone (the holder field while a load
+      has not adopted the object yet); off the render, the accessors read the record. What still follows a record on
+      the interaction tier is one function per value: `AudioOutput::followSource` (the source and its claim) and the
+      kit-row arp's silence in its setting applier. A write is heard from the block that takes its pass's batch, and a
+      kit row's arp restarts there when its preset, octave mode, note mode or chord type changes, an undo's included.
+      A kit row's arp is the render's working object: what it generated is saved from it (`Drum::arpAsSaved`), and a
+      record's generated values (a file's locked pattern) are taken when they change. The audit checks the records
+      against what the engine holds off the render.
     - **Takes are frames (P5-5 plan B-iii-a).** A live note-on and note-off, a take's extend, its early notes and its
       finish (the trim, the move-out into the next overdub, the held notes' lengthen) are frames whose pairs the take's
       pass's RECORD step holds; the take holds no inverse of its own. A frame's pair folds into the step's pair of the
@@ -322,12 +332,19 @@ skips a store the change did not write.
       change's colours and an audio take's name are the step's clip pairs.
     - **Kit rows.** `AddNoteRow` writes the clip's colour offset through `setColourOffset`, so its step's clip pair
       holds it.
-- **Still screen-gated:** every other step. `ActionLogger::getNewAction` refuses a step while a menu is the current UI,
-  except for the note editors, the pattern loader, the scale list, recording, and an Edit made from a menu
-  (`StepOpening::from_menu`: the clip-mode menu's, the setting writes and the learns). The rule protects against the
-  menu writes still applied with no step: a patch cable's target, a controller's mappings (`write_controls`, folded into the newest step), deleting
-  a param's automation, attaching a recorded sample, and velocity-to-level everywhere. It goes once every menu edit is
-  recorded.
+- **No screen gate (P5-5 L3-b).** A step opens whatever UI is up: a write made with a menu, a browser or a context
+  menu over the view records a step as any other write does, and a menu's own writes (a cable's strength and
+  polarity, deleting a param's automation, velocity-to-level everywhere) are steps of their own. A cable's are the
+  param change's (`model::cable_menu_step`), so the structure write that makes or takes out its route is the same
+  step, and, as a strength turn does, they join a knob's param-change step still open; the others are setting or
+  automation steps. A sound's knob page (`write_controls`) is selection, as a chain's page is: it folds into the
+  newest step. `ActionLogger::may_open_step(type)` keeps four rules:
+  - **No song:** no step opens.
+  - **A song load:** from the old song's release to the load's end (`ActionLogger::set_song_loading`), no step opens,
+    on either song, as main's empty UI stack refused one.
+  - **A preview:** while a browser's preview is open, only its type opens (what it lands) and a recording's; any other
+    write folds into the preview's step, so cancelling the preview puts it back too.
+  - **Arrangement recording:** no step opens; the write is made all the same.
 - **A take's step is its recording pass's, kept linear.**
   - `ActionLogger::step_for(type, StepOwner)` finds a step by its owner. A recording pass (`playback::RecordingPass`) is
     the only owner so far. The pass begins at record start, play start, record off and a launch's step end.

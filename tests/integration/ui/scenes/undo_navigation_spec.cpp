@@ -363,8 +363,8 @@ describe undo_navigation_ui("the UI's half: where each step was made, and the wa
 		session_rig::Rig r{session_rig::SongKind::EightClips};
 		clip_root(clip_at(0));
 		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_equal(true);
-		Action* const step = actionLogger.getNewAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE,
-		                                               ActionAddition::ALLOWED, /*from_menu=*/true);
+		Action* const step =
+		    actionLogger.getNewAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE, ActionAddition::ALLOWED);
 		expect(step).not_().to_be_null();
 		expect(made_under(*step)).to_equal(std::optional{deluge::ui::scenes::root_kind::kInstrumentClip});
 	});
