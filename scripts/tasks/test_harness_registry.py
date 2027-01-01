@@ -2711,6 +2711,27 @@ class ConfigureTreeTest(unittest.TestCase):
         self.assertFalse(self.marker.exists())
         self.assertEqual((self.root / "built").read_text(), "held")
 
+    def test_a_tree_missing_a_named_cache_entry_is_configured_again(self):
+        (self.tree / "CMakeCache.txt").write_text(
+            f"CMAKE_HOME_DIRECTORY:INTERNAL={self.source}\n"
+            f"CMAKE_CXX_COMPILER:FILEPATH={sys.executable}\n"
+        )
+        configure_tree = importlib.import_module("configure_tree")
+        result = configure_tree.main(
+            [
+                str(self.tree),
+                str(self.source),
+                "--cxx",
+                sys.executable,
+                "--entry",
+                "DELUGE_UNITY_BUILD=OFF",
+                "--",
+                *self.command(),
+            ]
+        )
+        self.assertEqual(result, 0)
+        self.assertEqual(self.marker.read_text(), "held")
+
     def test_a_failed_configure_builds_nothing(self):
         configure_tree = importlib.import_module("configure_tree")
         result = configure_tree.main(
@@ -2906,6 +2927,32 @@ class NeedsConfigureTest(unittest.TestCase):
 
     def test_an_unfinished_tree_is_configured(self):
         self.assertTrue(tb.needs_configure(self.tree, self.source, str(self.clang)))
+
+    def test_a_tree_without_a_cache_entry_its_product_needs_is_configured(self):
+        self.record(self.clang)
+        entries = {"DELUGE_UNITY_BUILD": "OFF"}
+        self.assertTrue(
+            tb.needs_configure(self.tree, self.source, str(self.clang), entries)
+        )
+        with (self.tree / "CMakeCache.txt").open("a") as cache:
+            cache.write("DELUGE_UNITY_BUILD:BOOL=ON\n")
+        self.assertTrue(
+            tb.needs_configure(self.tree, self.source, str(self.clang), entries)
+        )
+        (self.tree / "CMakeCache.txt").write_text(
+            f"CMAKE_HOME_DIRECTORY:INTERNAL={self.source}\nDELUGE_UNITY_BUILD:BOOL=OFF\n"
+        )
+        self.assertFalse(
+            tb.needs_configure(self.tree, self.source, str(self.clang), entries)
+        )
+
+    def test_the_coverage_tree_builds_each_source_by_itself(self):
+        # tests/reach.toml needs one source an object (reach.Objects.parse); a tree configured before that is
+        # configured again.
+        root = Path(tempfile.mkdtemp())
+        argv = tb.products(root)["host-app-cov"].steps(root)[0].argv
+        self.assertIn("-DDELUGE_UNITY_BUILD=OFF", argv[argv.index("--") :])
+        self.assertEqual(argv[argv.index("--entry") + 1], "DELUGE_UNITY_BUILD=OFF")
 
 
 class RenderCardCacheTest(unittest.TestCase):

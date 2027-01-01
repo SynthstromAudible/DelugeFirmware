@@ -519,6 +519,8 @@ link_flags = ["-r", "-nostdlib"]
 use = ["strict", "common_warnings"]
 flags = ["-fno-lto", "-finline-functions"]
 unity = 8
+# Each source by itself in the coverage build: tests/reach.toml needs one source an object (scripts/tasks/reach.py).
+when.app-cov.unity = 0
 when.debug.public.defines = ["IN_HARDWARE_DEBUG=1"]
 when.dev.public.defines = ["IN_HARDWARE_DEBUG=1"]
 when.spec.public.defines = ["IN_HARDWARE_DEBUG=1"]

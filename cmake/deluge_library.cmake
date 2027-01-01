@@ -2,9 +2,13 @@ include_guard(GLOBAL)
 
 include(${CMAKE_CURRENT_LIST_DIR}/library_warnings.cmake)
 
+# Off in the coverage tree (scripts/tasks/test_builds.py, HostAppCov): tests/reach.toml needs each object built from one
+# source, so a covered line names the one unit whose headers and imports a gate reaches.
+option(DELUGE_UNITY_BUILD "Compile each library's C++ sources in unity batches" ON)
+
 # deluge_library_target(<target> [ARM])
 #
-# The flags every library below the app builds with: a unity build and no LTO (so -finline-functions does the inlining,
+# The flags every library below the app builds with: a unity build (unless DELUGE_UNITY_BUILD is off) and no LTO (so -finline-functions does the inlining,
 # at the default threshold; the C++ batches are cmake/deluge_std_module.cmake's, since CMake leaves scanned sources out
 # of its own). The app keeps an inline threshold of 5, which keeps its image small; library code inlines
 # more, since DSP code needs it (the mod-matrix spike measured its evaluator 15 % slower with only always_inline
@@ -31,7 +35,7 @@ function(deluge_library_target target)
     CXX_STANDARD ${DELUGE_CXX_STANDARD}
     CXX_STANDARD_REQUIRED ON
     CXX_EXTENSIONS ON
-    UNITY_BUILD true
+    UNITY_BUILD ${DELUGE_UNITY_BUILD}
     DELUGE_LIBRARY TRUE
   )
   target_compile_definitions(${target} PUBLIC

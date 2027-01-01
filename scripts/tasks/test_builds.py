@@ -56,6 +56,9 @@ ASAN_TARGET_SUBDIR = Path("build") / "cargo-harness-asan"
 # they count.
 COV_FLAGS = "-fprofile-instr-generate -fprofile-continuous -fcoverage-mapping"
 COVERAGE_TREE = Path("build") / "coverage" / "host-app"
+# Each source its own object in the coverage tree: tests/reach.toml needs one source an object (reach.Objects.parse
+# refuses a unity batch).
+COV_UNITY = "OFF"
 COVERAGE_TARGET = Path("build") / "coverage" / "target"
 # The Rust target the ARM golden_vt_render is built for: 32-bit ARM Linux, hard float, run under qemu.
 ARM_TARGET = "armv7-unknown-linux-gnueabihf"
@@ -94,11 +97,17 @@ def same_compiler(a: str, b: str) -> bool:
     return Path(shutil.which(a) or a).resolve() == Path(shutil.which(b) or b).resolve()
 
 
-def needs_configure(tree: Path, source: Path, cxx: str | None = None) -> bool:
+def needs_configure(
+    tree: Path,
+    source: Path,
+    cxx: str | None = None,
+    entries: dict[str, str] | None = None,
+) -> bool:
     """Whether the CMake tree at `tree` must be configured from `source` (with the C++ compiler `cxx`, a path or a name
-    on PATH, if given): it has no finished configure, or one from another source directory (the source moved) or with
-    another compiler. CMake refuses the first and keeps the old compiler for the second, so such a tree must be cleared
-    first (configure_tree.py does, holding the tree's build lock)."""
+    on PATH, if given): it has no finished configure, or one from another source directory (the source moved), with
+    another compiler, or without one of the cache `entries` its product configures with. CMake refuses the first and
+    keeps the old compiler for the second, so such a tree must be cleared first (configure_tree.py does, holding the
+    tree's build lock)."""
     cache = tree / "CMakeCache.txt"
     if not cache.exists():
         return True
@@ -113,6 +122,7 @@ def needs_configure(tree: Path, source: Path, cxx: str | None = None) -> bool:
         same_source
         and configured is not None
         and (cxx is None or same_compiler(configured, cxx))
+        and all(cache_entry(tree, k) == v for k, v in (entries or {}).items())
     )
 
 
@@ -200,16 +210,20 @@ def tree_steps(
     cmake: list[str],
     build: list[str],
     cwd: Path,
+    entries: dict[str, str] | None = None,
 ) -> list["Step"]:
     """The step that configures `tree` from `source` with `cmake` (its `cmake -S … -B …` command) when it needs it, and
     builds it with `build`, in one hold of the tree's build lock (configure_tree.py): a reader let in between the
     configure and the build would find the tree configured but not built. Whether it needs configuring, and clearing
-    first, is decided under the lock, where no run beside this one can change the tree. `build` holds no lock of its
-    own (build_closure.py --held)."""
+    first, is decided under the lock, where no run beside this one can change the tree: `entries` are cache entries
+    `cmake` sets that a tree configured before it set them lacks. `build` holds no lock of its own (build_closure.py
+    --held)."""
     argv = [sys.executable, str(Path(__file__).with_name("configure_tree.py"))]
     argv += [str(tree), str(source)]
     if cxx is not None:
         argv += ["--cxx", cxx]
+    for name, value in (entries or {}).items():
+        argv += ["--entry", f"{name}={value}"]
     return [Step("configure and build", [*argv, "--", *cmake, "--then", *build], cwd)]
 
 
@@ -364,9 +378,11 @@ class HostAppCov(Product):
                 f"-DCMAKE_CXX_COMPILER={cc['CXX']}",
                 f"-DCMAKE_C_FLAGS={COV_FLAGS}",
                 f"-DCMAKE_CXX_FLAGS={COV_FLAGS}",
+                f"-DDELUGE_UNITY_BUILD={COV_UNITY}",
             ],
             ninja_build(tree),
             root,
+            {"DELUGE_UNITY_BUILD": COV_UNITY},
         )
 
 
