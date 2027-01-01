@@ -1,0 +1,30 @@
+---
+title: USB Drive
+---
+
+import { Aside } from "@astrojs/starlight/components"
+
+The Deluge can share its SD card with a computer as a USB drive, so you can copy songs and samples off it without
+taking the card out. The drive is read-only: the computer can't change anything on the card.
+
+## Using it
+
+1. Connect the Deluge's USB type-B port to the computer.
+2. Choose `SETTINGS > USB DRIVE`. The display says `ACCESSING SD CARD` (`CARD` on 7SEG), and the card appears on the
+   computer after a few seconds.
+3. When you've finished, eject the drive on the computer. The Deluge goes back to where you were.
+
+Unplugging the cable ends it too, after about 3 seconds. To end it from the Deluge, press `BACK` or `SELECT` twice.
+
+While the card's shared, the Deluge does nothing else: playback stops, and there's no sound, MIDI, or response to
+other buttons. The song you have loaded stays loaded, including any unsaved changes.
+
+<Aside type="note">
+  To the computer, the Deluge disconnects and reconnects when sharing starts and again when it ends. Music software
+  that was using its USB MIDI or USB audio might need the Deluge selecting again.
+</Aside>
+
+It can't be used while a USB device is connected with the Deluge as its host, or while recording audio.
+
+Reading from the card this way is limited by the Deluge's USB port, which runs at full speed (12 Mbit/s): at best around
+1 MB per second. For a lot of files, a card reader is much quicker.

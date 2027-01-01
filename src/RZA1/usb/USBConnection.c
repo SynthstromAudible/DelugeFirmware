@@ -32,9 +32,13 @@ Includes   <System Includes> , "Project Includes"
 ***********************************************************************************************************************/
 #include "RZA1/system/r_typedefs.h"
 #include "RZA1/usb/r_usb_basic/r_usb_basic_if.h"
+#include "RZA1/usb/r_usb_basic/src/driver/inc/r_usb_typedef.h"
+
+#include "RZA1/usb/r_usb_basic/src/driver/inc/r_usb_extern.h"
 
 #include "deluge/drivers/uart/uart.h"
 #include "deluge/drivers/usb/usb_audio.h"
+#include "deluge/drivers/usb/userdef/r_usb_paudio_config.h"
 
 #define WHICH_USB_MODULE USB_IP0
 
@@ -104,6 +108,17 @@ void openUSBPeripheral(void)
     usb_err_t ret_code        = R_USB_Open(&ctrl, &cfg); /* Initializes the USB module */
 
     usbCurrentlyInitialized = true;
+}
+
+// Changes what we are to the host (USB_PAUDIO_CONFIG_*). Only while detached from it, so it finds out when it
+// enumerates us again
+void setUSBPeripheralConfiguration(uint8_t which)
+{
+    usb_descriptor.p_config_f     = usbPeripheralConfigurationDescriptor(which);
+    g_usb_pstd_driver.p_configtbl = usb_descriptor.p_config_f;
+    g_usb_pstd_driver.p_pipetbl   = (which == USB_PAUDIO_CONFIG_DRIVE)       ? g_usb_pstd_eptbl_drive
+                                    : (which == USB_PAUDIO_CONFIG_MIDI_ONLY) ? g_usb_pstd_eptbl_midi_only
+                                                                             : g_usb_pstd_eptbl;
 }
 
 void closeUSBPeripheral(void) // You can't immediately close this after opening it - you'd better wait a little while.

@@ -50,6 +50,9 @@ extern "C" {
 uint8_t usbAudioStartPeripheral(void);
 /// Whether USB audio is on for the current peripheral session
 bool usbAudioActive(void);
+/// Call while detached from the host. Paused, we're not an audio device at all, until it's called again with false.
+/// Returns the configuration (USB_PAUDIO_CONFIG_*) the host should get if so - the session's usual one, if not paused
+uint8_t usbAudioSetPaused(bool paused);
 
 // Hooks for the Renesas USB peripheral driver. These may be called from the USB interrupt or the USB task.
 

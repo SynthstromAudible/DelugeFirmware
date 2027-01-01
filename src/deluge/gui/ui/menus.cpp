@@ -250,6 +250,7 @@
 #include "gui/menu_item/unpatched_param.h"
 #include "gui/menu_item/unpatched_param/pan.h"
 #include "gui/menu_item/usb/audio.h"
+#include "gui/menu_item/usb/drive.h"
 #include "gui/menu_item/voice/polyphony.h"
 #include "gui/menu_item/voice/portamento.h"
 #include "gui/menu_item/voice/priority.h"
@@ -1238,6 +1239,8 @@ Submenu usbAudioMenu{
     },
 };
 
+usb::Drive usbDriveMenu{STRING_FOR_USB_DRIVE};
+
 firmware::Version firmwareVersionMenu{STRING_FOR_FIRMWARE_VERSION, STRING_FOR_FIRMWARE_VER_MENU_TITLE};
 
 battery::Level batteryLevelMenu{STRING_FOR_BATTERY_LEVEL, STRING_FOR_BATTERY_LEVEL_MENU_TITLE};
@@ -2146,6 +2149,7 @@ Submenu settingsRootMenu{
         &triggerClockMenu,
         &midiMenu,
         &usbAudioMenu,
+        &usbDriveMenu,
         &defaultsSubmenu,
         &encoders_submenu,
         &padsSubmenu,
