@@ -186,6 +186,13 @@ void MasterChainRecord::restore(Song& song, const Key& /*key*/, Shared<Record> v
 	song.master_effects.restore(std::move(version), by);
 }
 
+Shared<TakeMark> TakeRecords::live(const Song& song, const Key& key) {
+	return song.takes.version(key);
+}
+void TakeRecords::restore(Song& song, const Key& key, Shared<Record> version, const Noted& by) {
+	song.takes.restore(key, std::move(version), by);
+}
+
 Shared<SessionMacros> SessionMacrosRecord::live(const Song& song, const Key& /*key*/) {
 	return song.session_macros.version();
 }

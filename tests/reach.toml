@@ -2160,6 +2160,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/project/step_retain.cppm" = "all"
 "src/project/structure_codec.cpp" = ["model-decode-diff", "ui-scenes-spec"]
 "src/project/structure_codec.h" = ["model-decode-diff", "ui-scenes-spec"]
+"src/project/takes.cppm" = "all"
 "src/project/timeline_limits.h" = "all"
 "src/project/topology/ids.h" = "all"
 "src/project/topology/topology.cpp" = { except = ["corpus-guard"] }

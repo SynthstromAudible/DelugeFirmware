@@ -225,6 +225,9 @@ template <class S>
 [[nodiscard]] std::size_t whole_bytes(const project::Shared<project::ClipPlace>& version) {
 	return version ? sizeof(project::ClipPlace) : 0;
 }
+[[nodiscard]] std::size_t whole_bytes(const project::Shared<project::TakeMark>& version) {
+	return version ? sizeof(project::TakeMark) : 0;
+}
 [[nodiscard]] std::size_t whole_bytes(const project::Shared<project::RowOrder>& version) {
 	return version ? sizeof(project::RowOrder) + version->heap_bytes() : 0;
 }
