@@ -45,9 +45,16 @@ struct ClipView {
 /// @return The view.
 [[nodiscard]] ClipView view_of(const Clip& clip);
 
-/// @brief [interaction] Gives the render @p clip's view as its records stand, where the render cannot reach the clip
+/// @brief [interaction] [render] Gives the render @p clip's view as its records stand, where the render cannot reach
+/// the clip
 ///        or is held off: at the clip's bind to its records (its making) and at its listing, under the list's hold. A
 ///        take replaces it from then on.
+///        On the render (a clip it made, or a spare it takes as it notes it made), it reads the clip's records as its
+///        own, probed, and leaves the interaction tier's newest view to the clip's listing.
 void give_view(Clip& clip);
+
+/// @return [interaction] The render's writes of any clip's view since boot (Clip::render_view_writes()): where they
+///         moved since the last batch, the batch carries again the views of the clips the render wrote.
+[[nodiscard]] uint32_t render_view_writes_total() noexcept;
 
 } // namespace deluge::model

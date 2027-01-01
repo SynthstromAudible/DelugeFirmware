@@ -499,6 +499,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		expect(deluge::edits::set_recorded_length(ctx, id_of(*f.clip), trimmed)).to_equal(Error::NONE);
 		expect(f.clip->loopLength()).to_equal(static_cast<int32_t>(trimmed));
 		expect(notes_at(f, 60)).to_equal(std::size_t{2});
+		f.song->live.rows.settle(*f.song); // the block's top: the render takes the trim's view
 		const uint32_t allocations = deluge::render_model_allocations();
 		deluge::memory::noteRenderBlock(true);
 		f.clip->finishLinearRecording(stack, nullptr, 0);
@@ -761,6 +762,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		deluge::channel::record_recording_changes(*f.song);
 		expect(f.clip->loopLength()).to_equal(length * 2);
 		expect(notes_at(f, 60)).to_equal(2UZ);
+		expect(render_length(*f.clip)).to_equal(length * 2); // the take of the landed length's view
 		expect(f.clip->playback_length()).to_equal(0);
 		fresh(*f.song);
 	});

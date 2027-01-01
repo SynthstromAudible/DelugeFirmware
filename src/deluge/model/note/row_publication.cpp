@@ -386,7 +386,9 @@ void RowPublishing::mark(project::ClipId clip, std::optional<project::NoteRowId>
 
 void RowPublishing::mark_view(project::ClipId clip) noexcept {
 	if (memory::onRenderTier()) {
-		return; // the render writes no clip's records but its own extend, which it plays without a view
+		// The render's own writes of a clip's view (W4 moves them off it) reach the next batch through
+		// model::render_view_writes_total(), not a mark
+		return;
 	}
 	if (all_views_ || std::ranges::contains(views_, clip)) {
 		return;
@@ -436,6 +438,15 @@ bool RowPublishing::publish(::Song& song) {
 			}
 		}
 		all_marked_ = false;
+	}
+	if (const uint32_t writes = render_view_writes_total(); writes != render_view_writes_seen_) {
+		// The render wrote views since: each clip it wrote rides again, built from the records its writes reached
+		for_each_clip(song, [&](Clip& clip) {
+			if (clip.render_view_writes() != clip.staged_render_view_writes()) {
+				mark_view(project::ClipId{clip.id()});
+			}
+		});
+		render_view_writes_seen_ = writes;
 	}
 	if (all_views_) {
 		views_.clear();
@@ -501,7 +512,9 @@ bool RowPublishing::publish(::Song& song) {
 		batch->views.reserve(views_.size());
 		for (const project::ClipId id : views_) {
 			if (Clip* clip = song.clipForId(std::to_underlying(id))) {
-				batch->views.push_back({.clip = clip, .view = view_of(*clip)});
+				// The render's writes first: one it makes after the view is built is newer, and its take keeps it
+				const uint32_t render_writes = clip->render_view_writes();
+				batch->views.push_back({.clip = clip, .view = view_of(*clip), .render_writes = render_writes});
 			} // else gone, or kept unlisted for an undo: its listing gives it its view (ClipArray::insertClipAt)
 		}
 		batch->seal();
@@ -535,6 +548,7 @@ bool RowPublishing::publish(::Song& song) {
 	}
 	for (const RowBatch::View& view : batch->views) {
 		view.clip->set_newest_view(view.view);
+		view.clip->set_staged_render_view_writes(view.render_writes);
 	}
 	expects_.clear();
 	// The parts first: the render takes them only with the batch that names them
@@ -670,7 +684,9 @@ int32_t RowPublishing::stale_views(::Song& song) const {
 	}
 	int32_t stale = 0;
 	for_each_clip(song, [&](Clip& clip) {
-		if (!std::ranges::contains(views_, project::ClipId{clip.id()}) && clip.newest_view() != view_of(clip)) {
+		// A clip the render wrote since its view was staged rides again at the next pass: its own, not stale
+		if (!std::ranges::contains(views_, project::ClipId{clip.id()})
+		    && clip.render_view_writes() == clip.staged_render_view_writes() && clip.newest_view() != view_of(clip)) {
 			++stale;
 		}
 	});

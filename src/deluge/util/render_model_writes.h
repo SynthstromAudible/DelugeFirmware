@@ -193,7 +193,8 @@ uint32_t render_clip_field_read_faults() noexcept;
 
 /// @brief [task] Has @p hook run at each render read of a clip's fields or record outside a RenderReadProbe (the
 ///        scene audit notes its site); null for none.
-void set_clip_field_read_hook(void (*hook)()) noexcept;
+/// @return The hook it replaces, for a spec of the fault itself to put back.
+void (*set_clip_field_read_hook(void (*hook)()) noexcept)();
 
 /// @brief [task] Takes @p faults off render_clip_field_read_faults(): faults a spec of the fault itself made on
 ///        purpose, which no audit then judges.

@@ -116,7 +116,11 @@ Clip::Clip(ClipType newType, Song& song, uint32_t loadedId) : type(newType) {
 		own.values = {};
 	});
 	fillEventAtTickCount = 0;
-	deluge::model::give_view(*this); // bound and unlisted: the render cannot reach the clip yet
+	if (type != ClipType::AUDIO) {
+		// Bound and unlisted: the render cannot reach the clip yet. An audio clip's ctor gives it once its record is
+		// made
+		deluge::model::give_view(*this);
+	}
 
 	// initialize automation clip view variables
 	onAutomationClipView = false;
@@ -244,12 +248,16 @@ void Clip::make_render_take(int32_t length) {
 		deluge::note_model_write(deluge::ModelWriteSite::CLIP_FIELDS);
 		fields.section = 255;
 	}
+	played_view_.section = 255; // the render's own write: it plays what it wrote
+	note_render_view_write(RenderViewWrite::Section);
 	deluge::note_model_write(deluge::ModelWriteSite::CLIP_LENGTH);
 	if (length != fields.loop_length) {
 		timedMainKeysStale_ = true; // main's lanes were timed against the old length: forgotten at the next save
 		deluge::note_model_write(deluge::ModelWriteSite::CLIP_FIELDS);
 		fields.loop_length = length;
 	}
+	played_view_.loop_length = length;
+	note_render_view_write(RenderViewWrite::LoopLength);
 	play_record_length();
 }
 
@@ -258,11 +266,83 @@ void Clip::land_extend(int32_t length) {
 		timedMainKeysStale_ = true; // main's lanes were timed against the old length: forgotten at the next save
 		write_fields().loop_length = length;
 	}
-	// The render may have reached a further loop end since: it plays on to that, which a later drain writes
+	// The render may have reached a further loop end since: it plays on to that, which a later drain writes. Else
+	// it plays on to the extend until it takes the view holding it
 	const AudioExcludedSection section;
 	if (playback_length() == length) {
 		play_record_length();
 	}
+}
+
+void Clip::play_record_length() {
+	if (deluge::memory::onRenderTier()) {
+		std::atomic_ref{playback_length_}.store(0, std::memory_order_relaxed);
+		std::atomic_ref{edited_length_}.store(kNoEditedLength, std::memory_order_relaxed);
+		return;
+	}
+	if (playback_length() == 0) {
+		return;
+	}
+	std::atomic_ref{edited_length_}.store(fields().loop_length, std::memory_order_relaxed);
+	if (model_ != nullptr) {
+		model_->clip_changed(deluge::project::ClipId{id_}); // a view holding the length reaches the render
+	}
+}
+
+void Clip::take_view(const deluge::model::ClipView& view, uint32_t render_writes) noexcept {
+	const deluge::model::ClipView played = played_view_;
+	played_view_ = view;
+	if (const uint32_t now = render_view_writes(); now != render_writes) {
+		// A value the render wrote since the view was built is newer than the view's: it keeps its own
+		const auto wrote = [&](RenderViewWrite value) {
+			const uint32_t shift = 8U * std::to_underlying(value);
+			return ((now >> shift) & 0xFFU) != ((render_writes >> shift) & 0xFFU);
+		};
+		if (wrote(RenderViewWrite::Given)) {
+			played_view_ = played; // given off the render after the view was built: the given view is newer
+		}
+		if (wrote(RenderViewWrite::LoopLength)) {
+			played_view_.loop_length = played.loop_length;
+		}
+		if (wrote(RenderViewWrite::Section)) {
+			played_view_.section = played.section;
+		}
+		if (wrote(RenderViewWrite::LaunchStyle)) {
+			played_view_.launch_style = played.launch_style;
+		}
+	}
+	const int32_t playing = playback_length();
+	if (playing == 0) {
+		return;
+	}
+	const int32_t edited = std::atomic_ref{edited_length_}.load(std::memory_order_relaxed);
+	if ((edited != kNoEditedLength && played_view_.loop_length == edited) || played_view_.loop_length >= playing) {
+		std::atomic_ref{playback_length_}.store(0, std::memory_order_relaxed); // the record's length, taken
+		std::atomic_ref{edited_length_}.store(kNoEditedLength, std::memory_order_relaxed);
+	}
+}
+
+namespace {
+/// [render] -> [interaction] The render's writes of any clip's view since boot (model::render_view_writes_total()).
+std::atomic<uint32_t> g_render_view_writes{0};
+} // namespace
+
+void Clip::count_view_write(RenderViewWrite value) noexcept {
+	const uint32_t shift = 8U * std::to_underlying(value);
+	const std::atomic_ref writes{render_view_writes_};
+	uint32_t seen = writes.load(std::memory_order_relaxed);
+	while (!writes.compare_exchange_weak(seen, (seen & ~(0xFFU << shift)) | ((((seen >> shift) + 1U) & 0xFFU) << shift),
+	                                     std::memory_order_release, std::memory_order_relaxed)) {}
+}
+
+void Clip::note_render_view_write(RenderViewWrite value) noexcept {
+	count_view_write(value);
+	g_render_view_writes.fetch_add(1, std::memory_order_release);
+}
+
+void Clip::set_given_view(const deluge::model::ClipView& view) noexcept {
+	played_view_ = view;
+	count_view_write(RenderViewWrite::Given);
 }
 
 void Clip::forgetTimedMainKeys() {
@@ -288,10 +368,8 @@ void Clip::copyMainKeysFrom(const Clip& other) {
 
 void Clip::copyBasicsFrom(Clip const* otherClip) {
 	deluge::note_model_write(deluge::ModelWriteSite::CLIP_BASICS);
-	if (deluge::memory::onRenderTier()) {
-		// A pending overdub made on the tick (Session::doLaunch): the render plays it from its source's view at once
-		played_view_ = otherClip->played_view_;
-	}
+	// On the tick (Session::doLaunch's pending overdub) the setters write the render's view too: it plays the copy at
+	// once
 	setLoopLength(otherClip->loopLength());
 	setColourOffset(otherClip->colourOffset());
 	// modKnobMode = otherClip->modKnobMode;
@@ -427,9 +505,20 @@ ClipView view_of(const Clip& clip) {
 }
 
 void give_view(Clip& clip) {
+	if (memory::onRenderTier()) {
+		// A clip the render made or took as it begins playing it: its records are its own
+		const RenderReadProbe probe;
+		clip.set_played_view(view_of(clip));
+		return; // the interaction tier's newest view comes with the clip's listing
+	}
 	const ClipView view = view_of(clip);
-	clip.take_view(view);
+	clip.set_given_view(view);
 	clip.set_newest_view(view);
+	clip.set_staged_render_view_writes(clip.render_view_writes());
+}
+
+uint32_t render_view_writes_total() noexcept {
+	return g_render_view_writes.load(std::memory_order_acquire);
 }
 
 } // namespace deluge::model
@@ -466,7 +555,7 @@ void Clip::processCurrentPos(ModelStackWithTimelineCounter* modelStack, uint32_t
 			// effectively no proper pingpong! if (sequenceDirectionMode == SequenceDirection::PINGPONG) goto
 			// doPingpongReversed;
 
-			lastProcessedPos += loopLength();
+			lastProcessedPos += played_loop_length();
 			// repeatCount++;
 		}
 	}
@@ -474,7 +563,7 @@ void Clip::processCurrentPos(ModelStackWithTimelineCounter* modelStack, uint32_t
 	// If we've reached the end, need to call posReachedEnd() - but that just deals with stuff like extending and
 	// appending Clips. It doesn't deal with the wrapping and pingponging stuff that this function is mostly concerned
 	// with.
-	int32_t endPos = currentlyPlayingReversed ? 0 : loopLength();
+	int32_t endPos = currentlyPlayingReversed ? 0 : played_loop_length();
 	if (lastProcessedPos == endPos && repeatCount >= 0) {
 		posReachedEnd(modelStack); // This may alter length, changing what happens in the below if statements, which is
 		                           // why we can't combine this.
@@ -503,19 +592,19 @@ void Clip::processCurrentPos(ModelStackWithTimelineCounter* modelStack, uint32_t
 
 		ticksTilEnd = lastProcessedPos;
 		if (!ticksTilEnd) {
-			ticksTilEnd = loopLength();
+			ticksTilEnd = played_loop_length();
 		}
 	}
 
 	else {
 playingForwardNow:
-		ticksTilEnd = loopLength() - lastProcessedPos;
+		ticksTilEnd = played_loop_length() - lastProcessedPos;
 		if (ticksTilEnd
 		    <= 0) { // Yes, note it might not always arrive directly at the end. When (Audio) Clip length is shortened,
 			// the lastProcessedPos is altered, but it could be that many swung ticks have actually passed since we last
 			// processed, so there might be a big jump forward and we end up past the loop point.
 
-			lastProcessedPos -= loopLength();
+			lastProcessedPos -= played_loop_length();
 			repeatCount++;
 
 			if (sequenceDirectionMode == SequenceDirection::PINGPONG) {
@@ -523,13 +612,13 @@ playingForwardNow:
 				// But just in case we went further, and need to wrap back to somewhere nearish the right-hand edge of
 				// the Clip...
 				if (lastProcessedPos > 0) {
-					lastProcessedPos = loopLength() - lastProcessedPos;
+					lastProcessedPos = played_loop_length() - lastProcessedPos;
 				}
 				currentlyPlayingReversed = !currentlyPlayingReversed;
 				pingpongOccurred(modelStack);
 				didPingpong = true;
 			}
-			ticksTilEnd += loopLength(); // Yes, we might not be right at the loop point - see comment above.
+			ticksTilEnd += played_loop_length(); // Yes, we might not be right at the loop point - see comment above.
 		}
 	}
 

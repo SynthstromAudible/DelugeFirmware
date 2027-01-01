@@ -114,13 +114,15 @@ describe render_reads("the render's reads of clip fields, clip lists and outputs
 	it("faults a clip's fields read on the render, and an audio clip's record", _ {
 		ReadsSong s;
 		const uint32_t before = deluge::render_clip_field_read_faults();
+		auto* const hook = deluge::set_clip_field_read_hook(nullptr); // made on purpose: the audit notes no site
 		{
 			const deluge::memory::RenderBlock on_render;
 			(void)s.f.clip->fields();
 			(void)s.audio->doc();
 		}
+		static_cast<void>(deluge::set_clip_field_read_hook(hook));
 		const uint32_t faults = deluge::render_clip_field_read_faults() - before;
-		deluge::excuse_clip_field_read_faults(faults); // made on purpose: the file's audit judges none
+		deluge::excuse_clip_field_read_faults(faults); // nor judges the faults
 		expect(faults).to_equal(2u);
 	});
 

@@ -82,6 +82,8 @@ public:
 	struct View {
 		Clip* clip;
 		ClipView view;
+		/// The clip's Clip::render_view_writes() as the view was built.
+		uint32_t render_writes{0};
 	};
 	const ::Song* song{nullptr};
 	/// The views of the clips whose fields or audio record changed since the last batch, of any clip type.
@@ -237,6 +239,8 @@ private:
 	uint32_t held_back_{0};
 	uint32_t stale_seen_{0};
 	uint32_t views_stale_seen_{0};
+	/// model::render_view_writes_total() as the last publish found it.
+	uint32_t render_view_writes_seen_{0};
 	uint32_t retired_while_played_{0};
 	/// The clips whose view the next batch carries (mark_view()).
 	std::vector<project::ClipId> views_;
