@@ -116,7 +116,8 @@ specs have a source or a flag in only one of them:
 
 - A new source file needs nothing where the `robin.toml` has a pattern such as `*.cpp`, and a line where it lists files.
   All of `src/deluge` is a pattern, but for `bench`.
-- A library that imports a module of another has to list it in `deps`. Robin says so where it does not.
+- A library that imports a module of another has to list it in `deps`. `robin check` finds where one does not, in all
+  builds and without compiling, and `robin check --fix` adds what is missing. CI runs it for some of the builds.
 - `src/deluge/sdram_sources.txt` is the one list of what runs from SDRAM, for both.
 - The compilers, builds, options and fetched libraries are in the root `robin.toml`; `robin/` has the scripts and the
   rule `specs`, which makes a program and its tests from a folder of specs.

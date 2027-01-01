@@ -375,6 +375,7 @@ options = { sink = "host", log_floor = "trace", stacktrace = "on", renderer = "o
 # The specs on a Mac with an ARM processor.
 [build.specs-mac]
 platform = "mac"
+hosts = ["macos"]
 profile = "spec"
 options = { sink = "host", log_floor = "trace", renderer = "on", neon = "native" }
 
