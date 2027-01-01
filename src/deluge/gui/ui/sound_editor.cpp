@@ -1561,7 +1561,7 @@ void SoundEditor::shortcutPadHeld(int32_t x, int32_t y) {
 	}
 	namedShortcutX = x;
 	namedShortcutY = y;
-	uiTimerManager.setTimerSamples(TimerName::SHORTCUT_PAD_NAME, kShortPressTime);
+	uiTimerManager.setTimerSamples(TimerName::SHORTCUT_PAD_NAME, FlashStorage::holdTime);
 }
 
 void SoundEditor::showShortcutPadName() {
