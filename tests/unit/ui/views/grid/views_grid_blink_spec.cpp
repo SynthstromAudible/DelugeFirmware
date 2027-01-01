@@ -1,4 +1,3 @@
-#include "ui/views/grid/blink.h"
 #include "unit/ui/views/grid/support/flashes.h"
 #include "unit/ui/widgets/support/frames.h"
 
@@ -8,6 +7,7 @@
 #include "support/spec_main.h"
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.shortcut_blink;
+import deluge.ui.views.grid.blink;
 
 using namespace deluge::ui::views::grid;
 using deluge::ui::widgets::grid::exclusive_blink;

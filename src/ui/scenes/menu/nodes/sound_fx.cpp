@@ -34,13 +34,13 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/sound_sidechain.h"
-#include "ui/views/oled/menu.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.oled.icons;
 import deluge.ui.widgets.oled.columns;
+import deluge.ui.views.oled.menu;
 
 namespace deluge::ui::scenes::menu::nodes {
 

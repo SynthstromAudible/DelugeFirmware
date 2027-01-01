@@ -12,8 +12,6 @@
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/views/grid/keyboard.h"
-#include "ui/views/oled/browser.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
@@ -27,6 +25,8 @@ import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.keyboard;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.text_edit;
+import deluge.ui.views.grid.keyboard;
+import deluge.ui.views.oled.browser;
 
 namespace deluge::ui::scenes::save {
 

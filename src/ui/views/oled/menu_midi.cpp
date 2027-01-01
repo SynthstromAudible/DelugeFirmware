@@ -1,7 +1,5 @@
-#include "ui/views/oled/menu_midi.h"
-
+module deluge.ui.views.oled.menu_midi;
 import std.compat;
-
 import deluge.ui.gfx.oled.geometry;
 import deluge.base.text.number_format;
 import deluge.ui.widgets.core.metrics;

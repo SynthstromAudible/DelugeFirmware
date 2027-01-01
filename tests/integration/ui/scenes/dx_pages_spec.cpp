@@ -42,8 +42,6 @@
 #include "support/printers/shortcut_blink_printer.h"
 #include "support/printers/sound_record_printer.h"
 #include "support/song_fixture.h"
-#include "ui/views/oled/menu.h"
-#include "ui/views/oled/menu_dx.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include <algorithm>
@@ -60,6 +58,8 @@
 
 import deluge.ui.gfx.color;
 import deluge.dsp.fixed.dx7;
+import deluge.ui.views.oled.menu;
+import deluge.ui.views.oled.menu_dx;
 
 using deluge::ui::gfx::Color;
 

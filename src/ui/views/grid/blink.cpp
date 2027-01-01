@@ -1,4 +1,4 @@
-#include "ui/views/grid/blink.h"
+module deluge.ui.views.grid.blink;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.shortcut_blink;
 

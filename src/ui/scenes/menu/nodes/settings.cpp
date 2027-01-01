@@ -40,7 +40,6 @@
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/registry.h" // menu_scene()
 #include "ui/shell/scene.h"     // UiEvent/UiContext/Result -- CustomItem::handle's signature
-#include "ui/views/oled/menu_readout.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
@@ -51,6 +50,7 @@ import deluge.base.text.number_format;
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.values;
+import deluge.ui.views.oled.menu_readout;
 
 namespace deluge::ui::scenes::menu::nodes {
 

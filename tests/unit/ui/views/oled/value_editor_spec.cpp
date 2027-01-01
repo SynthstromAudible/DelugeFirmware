@@ -12,7 +12,6 @@
 /// `PopupStyle::Permanent` is checked against it byte for byte in `tests/unit/ui/widgets/popup_spec.cpp`; the screen is
 /// checked against that port here.
 
-#include "ui/views/oled/value_editor.h"
 #include "unit/ui/views/oled/support/fixtures.h"
 
 #include "unit/ui/widgets/support/frames.h"
@@ -27,6 +26,7 @@
 
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.widgets.oled.popup;
+import deluge.ui.views.oled.value_editor;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

@@ -1,4 +1,4 @@
-#include "ui/views/grid/scroll_slide.h"
+module deluge.ui.views.grid.scroll_slide;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.scroll_transition;
 

@@ -2,7 +2,6 @@
 /// @brief The performance view's main pads (`views::grid::performance_pads`): each pad the colour the present step
 ///        chose, the sidebar left alone.
 
-#include "ui/views/grid/performance.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "support/printers/color_printer.h"
@@ -13,6 +12,7 @@
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
 import deluge.ui.widgets.grid.frame;
+import deluge.ui.views.grid.performance;
 
 using deluge::ui::gfx::Color;
 

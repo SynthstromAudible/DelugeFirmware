@@ -83,7 +83,6 @@
 #include "support/song_fixture.h"
 
 #include "support/printers/color_printer.h"
-#include "ui/views/grid/note_keyboard.h"
 #include "util/sound_menu_open.h"
 
 #include "ui/scenes/session/session_scene.h"
@@ -106,6 +105,7 @@ import deluge.ui.gfx.color;
 import deluge.ui.l10n.id;
 import deluge.instruments.classic.patch;
 import deluge.serialization.value;
+import deluge.ui.views.grid.note_keyboard;
 
 using deluge::ui::gfx::Color;
 

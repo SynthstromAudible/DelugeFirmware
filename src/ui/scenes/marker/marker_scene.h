@@ -25,8 +25,8 @@
 ///
 /// The read and the navigation are not widgets: the read goes through the context's waveforms port
 /// (`ui/scenes/bind/ports/waveforms.h`), which answers each column as a peak, pending or past the end, and the
-/// navigation is `views::waveform::WaveformView` (`ui/views/waveform/view.h`). The scene keeps no columns: a frame with
-/// pending ones asks for another (`services::PeakRetry`).
+/// navigation is `views::waveform::WaveformView` (`ui/views/waveform/view.cppm`). The scene keeps no columns: a frame
+/// with pending ones asks for another (`services::PeakRetry`).
 ///
 /// @par Where the markers come from
 ///
@@ -92,11 +92,6 @@
 #include "ui/scenes/services/waveform_paint.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/views/grid/marker.h"
-#include "ui/views/grid/playhead.h"
-#include "ui/views/oled/marker.h"
-#include "ui/views/waveform/peaks.h"
-#include "ui/views/waveform/view.h"
 
 #include "project/device_settings.h"
 
@@ -111,6 +106,11 @@ import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.waveform;
 import deluge.ui.widgets.grid.zoom_transition;
 import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.grid.marker;
+import deluge.ui.views.grid.playhead;
+import deluge.ui.views.waveform.peaks;
+import deluge.ui.views.waveform.view;
+import deluge.ui.views.oled.marker;
 
 namespace deluge::instruments::classic {
 struct SoundState;

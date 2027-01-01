@@ -1,4 +1,4 @@
-#include "ui/views/grid/zoom_slide.h"
+module deluge.ui.views.grid.zoom_slide;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.zoom_transition;
 

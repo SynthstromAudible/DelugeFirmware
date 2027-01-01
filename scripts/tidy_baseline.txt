@@ -309,12 +309,12 @@ src/ui/shell/scene.h	modernize-avoid-c-arrays	1
 src/ui/shell/shell.cpp	modernize-avoid-c-arrays	3
 src/ui/shell/shell.h	modernize-avoid-c-arrays	1
 src/ui/shell/surfaces.h	modernize-avoid-c-arrays	8
-src/ui/views/grid/pad_image.h	modernize-avoid-c-arrays	1
+src/ui/views/grid/pad_image.cppm	modernize-avoid-c-arrays	1
 src/ui/views/grid/slicer.cpp	modernize-avoid-c-arrays	1
 src/ui/views/oled/session.cpp	modernize-avoid-c-arrays	1
 src/ui/views/oled/session_main.cpp	modernize-avoid-c-arrays	1
-src/ui/views/waveform/peaks.h	house-enumerator-case	2
-src/ui/views/waveform/peaks.h	readability-identifier-naming	1
+src/ui/views/waveform/peaks.cppm	house-enumerator-case	2
+src/ui/views/waveform/peaks.cppm	readability-identifier-naming	1
 src/ui/widgets/core/input.cppm	modernize-avoid-c-arrays	2
 src/ui/widgets/core/led_frame.cppm	modernize-avoid-c-arrays	5
 src/ui/widgets/core/text_wrap.cppm	modernize-avoid-c-arrays	2

@@ -23,13 +23,13 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/shell/scene.h"
-#include "ui/views/oled/menu.h"
 
 #include "ui/scenes/rename/rename_scene.h"
 
 #include "ui/shell/profile.h"
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.oled.menu;
 
 namespace deluge::ui::scenes::menu::nodes {
 

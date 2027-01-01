@@ -3,9 +3,9 @@
 
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
-#include "ui/views/oled/clip_name.h"
 import std.compat;
 import deluge.ui.widgets.oled.scroll_text;
+import deluge.ui.views.oled.clip_name;
 
 namespace deluge::ui::scenes::instrument_clip {
 

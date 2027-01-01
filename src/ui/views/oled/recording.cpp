@@ -1,14 +1,11 @@
-#include "ui/views/oled/recording.h"
-
-#include "ui/views/oled/detail/layout.h"
-
+module deluge.ui.views.oled.recording;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
 import deluge.ui.widgets.oled.counters;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.popup;
 import deluge.ui.widgets.oled.text;
+import deluge.ui.views.oled.detail.layout;
 
 namespace deluge::ui::views::oled {
 

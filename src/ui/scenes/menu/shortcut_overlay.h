@@ -10,12 +10,12 @@
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/shortcuts.h"
-#include "ui/views/grid/pad_image.h"
 
 import std.compat;
 
 import deluge.ui.gfx.color;
 import deluge.ui.widgets.core.input;
+import deluge.ui.views.grid.pad_image;
 
 namespace deluge::ui::scenes::menu {
 

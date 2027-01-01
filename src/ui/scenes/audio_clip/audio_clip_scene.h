@@ -54,11 +54,6 @@
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/services/waveform_paint.h"
-#include "ui/views/grid/audio_clip.h"
-#include "ui/views/grid/clip_sidebar.h"
-#include "ui/views/grid/pad_image.h"
-#include "ui/views/grid/playhead.h"
-#include "ui/views/oled/clip_name.h"
 
 import std.compat;
 
@@ -72,6 +67,11 @@ import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.slides;
 import deluge.ui.widgets.grid.waveform;
 import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.grid.audio_clip;
+import deluge.ui.views.grid.clip_sidebar;
+import deluge.ui.views.grid.pad_image;
+import deluge.ui.views.grid.playhead;
+import deluge.ui.views.oled.clip_name;
 
 namespace deluge::project {
 struct DocClip;

@@ -29,7 +29,6 @@
 #include "project/setting_group.h"
 #include "storage/multi_range/multi_range.h"
 #include "ui/shell/profile.h"
-#include "ui/views/oled/menu.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "support/printers/doc_clip_printer.h"
@@ -50,6 +49,7 @@
 
 import deluge.serialization.value;
 import deluge.ui.widgets.oled.value_steps;
+import deluge.ui.views.oled.menu;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

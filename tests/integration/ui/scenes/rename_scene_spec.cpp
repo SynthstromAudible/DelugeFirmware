@@ -34,8 +34,6 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
-#include "ui/views/grid/keyboard.h"
-#include "ui/views/oled/rename.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "base/notify/notice_queue.h"
@@ -89,6 +87,8 @@ import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.metrics;
 import deluge.ui.widgets.core.style;
 import deluge.ui.widgets.grid.keyboard;
+import deluge.ui.views.grid.keyboard;
+import deluge.ui.views.oled.rename;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::l10n::TextId;

@@ -1,4 +1,3 @@
-#include "ui/views/grid/waveform.h"
 #include "unit/ui/views/oled/support/fixtures.h"
 #include "unit/ui/widgets/support/frames.h"
 
@@ -13,6 +12,7 @@
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
 import deluge.ui.widgets.grid.waveform;
+import deluge.ui.views.grid.waveform;
 
 using namespace deluge::ui::views::grid;
 using deluge::ui::views::oled::test::break_peaks;

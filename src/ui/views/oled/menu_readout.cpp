@@ -1,5 +1,4 @@
-#include "ui/views/oled/menu_readout.h"
-
+module deluge.ui.views.oled.menu_readout;
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.widgets.core.metrics;
 import deluge.ui.widgets.core.response;

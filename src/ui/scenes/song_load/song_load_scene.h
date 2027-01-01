@@ -20,8 +20,6 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 
-#include "ui/views/grid/keyboard.h"
-
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
@@ -34,6 +32,7 @@ import deluge.ui.widgets.grid.keyboard;
 import deluge.ui.widgets.grid.scroll_transition;
 import deluge.ui.widgets.grid.vertical_transition;
 import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.grid.keyboard;
 
 namespace deluge::ui::scenes::song_load {
 

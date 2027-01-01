@@ -22,7 +22,6 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/views/oled/context_menu.h"
 
 import deluge.ui.l10n.id;
 
@@ -34,6 +33,7 @@ import deluge.ui.widgets.core.state;
 import deluge.ui.widgets.grid.effects;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.popup;
+import deluge.ui.views.oled.context_menu;
 
 namespace deluge::ui::scenes::context_menu {
 

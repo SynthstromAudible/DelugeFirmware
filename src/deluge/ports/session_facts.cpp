@@ -34,7 +34,6 @@
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/shell/gesture.h"
-#include "ui/views/waveform/peaks.h"
 
 import std.compat;
 #include <etl/string.h>
@@ -46,6 +45,7 @@ import std.compat;
 #include "ui/scenes/bind/ports/clip_facts.h"
 
 import deluge.ui.gfx.color;
+import deluge.ui.views.waveform.peaks;
 
 using deluge::ui::gfx::Color;
 

@@ -86,8 +86,6 @@
 #include "plugin/types/param_mapping.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/shell/profile.h"
-#include "ui/views/oled/menu.h"
-#include "ui/views/oled/menu_cables.h"
 
 import std.compat;
 import deluge.instruments.classic.params;
@@ -97,6 +95,8 @@ import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.oled.list;
 import deluge.ui.widgets.oled.values;
+import deluge.ui.views.oled.menu;
+import deluge.ui.views.oled.menu_cables;
 
 namespace deluge::ui::scenes::menu::nodes {
 

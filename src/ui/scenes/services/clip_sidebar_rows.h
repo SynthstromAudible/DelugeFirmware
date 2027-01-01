@@ -6,12 +6,12 @@
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/pad_colour.h"
 #include "ui/scenes/services/note_edit_session.h"
-#include "ui/views/grid/clip_sidebar.h"
 
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.widgets.grid.sidebar;
+import deluge.ui.views.grid.clip_sidebar;
 
 namespace deluge::ui::scenes::services {
 

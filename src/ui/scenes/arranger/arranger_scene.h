@@ -28,9 +28,6 @@
 #include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/views/grid/arrangement.h"
-#include "ui/views/grid/track_sidebar.h"
-#include "ui/views/oled/session_main.h"
 
 import std.compat;
 
@@ -44,6 +41,9 @@ import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.instance_row;
 import deluge.ui.widgets.grid.slides;
 import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.grid.arrangement;
+import deluge.ui.views.grid.track_sidebar;
+import deluge.ui.views.oled.session_main;
 
 namespace deluge::project {
 class Song;

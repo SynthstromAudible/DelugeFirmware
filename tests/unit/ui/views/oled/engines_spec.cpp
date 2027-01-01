@@ -1,4 +1,3 @@
-#include "ui/views/oled/engines.h"
 #include "unit/ui/views/oled/support/engine_data.h"
 #include "unit/ui/views/oled/support/fixtures.h"
 
@@ -17,6 +16,7 @@ import deluge.ui.widgets.oled.fields;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.graphs;
 import deluge.ui.widgets.oled.objects;
+import deluge.ui.views.oled.engines;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

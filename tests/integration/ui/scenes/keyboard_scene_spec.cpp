@@ -22,7 +22,6 @@
 #include "ui/scenes/profile.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/views/grid/playhead.h"
 
 #include <array>
 #include <cstddef>
@@ -39,6 +38,7 @@ import deluge.music.core;
 #include "cppspec.hpp"
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.grid.columns;
+import deluge.ui.views.grid.playhead;
 
 namespace {
 

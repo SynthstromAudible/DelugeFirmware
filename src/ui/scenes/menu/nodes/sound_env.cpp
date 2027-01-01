@@ -26,12 +26,12 @@
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
-#include "ui/views/oled/menu.h"
 
 import std.compat;
 import deluge.ui.l10n;
 import deluge.instruments.classic.state;
 import deluge.ui.widgets.oled.column_drawings;
+import deluge.ui.views.oled.menu;
 
 namespace deluge::ui::scenes::menu::nodes {
 

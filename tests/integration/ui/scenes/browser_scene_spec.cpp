@@ -63,9 +63,6 @@
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-#include "ui/views/oled/browser.h"
-#include "ui/views/waveform/peaks.h"
-#include "ui/views/waveform/view.h"
 
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -125,7 +122,6 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/view_actions.h"
 #include "ui/scenes/bind/ports/waveforms.h"
-#include "ui/views/waveform/peaks.h"
 #include <expected>
 #include <span>
 #include <utility>
@@ -146,6 +142,9 @@ import deluge.ui.widgets.core.style;
 import deluge.ui.widgets.grid.favourites;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.keyboard;
+import deluge.ui.views.waveform.peaks;
+import deluge.ui.views.waveform.view;
+import deluge.ui.views.oled.browser;
 
 using deluge::ui::gfx::Color;
 

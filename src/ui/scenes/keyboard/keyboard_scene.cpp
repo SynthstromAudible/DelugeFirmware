@@ -26,9 +26,6 @@
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/views/grid/note_keyboard.h"
-#include "ui/views/grid/playhead.h"
-#include "ui/views/oled/clip_name.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
@@ -40,6 +37,9 @@ import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.grid.columns;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.grid.note_keyboard;
+import deluge.ui.views.grid.playhead;
+import deluge.ui.views.oled.clip_name;
 
 namespace deluge::ui::scenes::keyboard {
 

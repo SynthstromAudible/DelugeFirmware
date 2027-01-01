@@ -1,7 +1,5 @@
-#include "ui/views/grid/note_grid.h"
-
+module deluge.ui.views.grid.note_grid;
 import std.compat;
-
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
 import deluge.ui.widgets.grid.accidental_rows;

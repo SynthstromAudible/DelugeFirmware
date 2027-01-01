@@ -81,6 +81,9 @@ deps = [
     "synth_voice",
     "instruments_classic_public",
     "note_devices_arp",
+    "views_grid",
+    "views_oled",
+    "views_waveform",
 ]
 private_deps = ["test_paths"]
 

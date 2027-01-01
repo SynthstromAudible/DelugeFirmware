@@ -2,8 +2,6 @@
 /// @brief The audio track's record-source page (`views::oled::menu_output_source`): the track's type and name at
 ///        legacy's rows, or the empty line, from a literal struct; a press reported as `entered`.
 
-#include "ui/views/oled/menu_output_source.h"
-
 #include "unit/ui/widgets/support/frames.h"
 
 #include <array>
@@ -14,6 +12,7 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 import deluge.ui.widgets.core.response;
+import deluge.ui.views.oled.menu_output_source;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

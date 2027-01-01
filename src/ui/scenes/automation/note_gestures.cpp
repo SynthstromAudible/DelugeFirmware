@@ -42,10 +42,10 @@
 #include "ui/scenes/services/row_edit_notices.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/views/grid/automation.h"
 
 import std.compat;
 import deluge.ui.widgets.grid.columns;
+import deluge.ui.views.grid.automation;
 
 namespace deluge::ui::scenes::automation {
 

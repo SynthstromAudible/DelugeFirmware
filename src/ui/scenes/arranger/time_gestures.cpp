@@ -23,9 +23,6 @@
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/views/grid/arrangement.h"
-#include "ui/views/grid/playhead.h"
-#include "ui/views/grid/track_sidebar.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
@@ -39,6 +36,9 @@ import deluge.base.text.number_format;
 import deluge.ui.widgets.core.metrics;
 import deluge.ui.widgets.grid.columns;
 import deluge.ui.widgets.grid.frame;
+import deluge.ui.views.grid.arrangement;
+import deluge.ui.views.grid.playhead;
+import deluge.ui.views.grid.track_sidebar;
 
 namespace deluge::ui::scenes::arranger {
 

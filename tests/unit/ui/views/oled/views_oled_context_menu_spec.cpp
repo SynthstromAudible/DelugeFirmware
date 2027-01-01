@@ -1,4 +1,3 @@
-#include "ui/views/oled/context_menu.h"
 #include "unit/ui/views/oled/support/fixtures.h" // IWYU pragma: keep — declares namespace deluge::ui::views::oled::test, which a using-directive names
 
 #include <array>
@@ -11,6 +10,7 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 import deluge.ui.widgets.core.state;
+import deluge.ui.views.oled.context_menu;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

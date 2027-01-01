@@ -7,9 +7,6 @@
 ///        `origin/main:src/deluge/gui/views/automation/editor_layout/note/velocity.cpp` `renderNoteSquare`), written
 ///        out pad by pad with main's colour tables, then pinned as goldens.
 
-#include "ui/views/grid/automation.h"
-#include "ui/views/grid/clip_sidebar.h"
-#include "ui/views/grid/track_sidebar.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "support/printers/color_printer.h"
@@ -27,6 +24,9 @@ import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
 import deluge.ui.widgets.grid.columns;
 import deluge.ui.widgets.grid.param_shortcut_overview;
+import deluge.ui.views.grid.automation;
+import deluge.ui.views.grid.clip_sidebar;
+import deluge.ui.views.grid.track_sidebar;
 
 using deluge::ui::gfx::Color;
 

@@ -20,7 +20,6 @@
 #include "project/device_settings.h" // RangeSpec::upper_path
 #include "project/param_address.h"
 #include "ui/scenes/bind/target.h"
-#include "ui/views/oled/menu.h"
 
 import std.compat;
 
@@ -39,6 +38,7 @@ import deluge.ui.widgets.oled.columns;
 import deluge.ui.widgets.oled.meters;
 import deluge.ui.widgets.oled.value_steps;
 import deluge.ui.widgets.oled.values;
+import deluge.ui.views.oled.menu;
 
 namespace deluge::ui::shell {
 struct UiEvent;

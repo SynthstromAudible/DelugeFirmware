@@ -1,5 +1,3 @@
-#include "ui/views/oled/detail/layout.h"
-#include "ui/views/oled/editing.h"
 #include "unit/ui/views/oled/support/fixtures.h"
 
 #include "unit/ui/widgets/support/frames.h"
@@ -15,6 +13,8 @@ import deluge.ui.widgets.core.peaks;
 import deluge.ui.widgets.oled.columns;
 import deluge.ui.widgets.oled.list;
 import deluge.ui.widgets.oled.meters;
+import deluge.ui.views.oled.detail.layout;
+import deluge.ui.views.oled.editing;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

@@ -3,8 +3,6 @@
 /// submenu column reported by `columns` and one on a value
 ///        column reported as `value_press`.
 
-#include "ui/views/oled/menu.h"
-
 #include "unit/ui/widgets/support/frames.h"
 
 #include <array>
@@ -14,6 +12,7 @@
 #include "unit/ui/gfx/support/golden.h"
 import deluge.ui.widgets.core.state;
 import deluge.ui.widgets.oled.columns;
+import deluge.ui.views.oled.menu;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

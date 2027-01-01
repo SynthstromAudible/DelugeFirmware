@@ -1,10 +1,8 @@
 /// @file
-/// @brief The menu's DX7 parameter page. See `views/oled/menu_dx.h`.
+/// @brief The menu's DX7 parameter page. See `views/oled/menu_dx.cppm`.
 
-#include "ui/views/oled/menu_dx.h"
-
+module deluge.ui.views.oled.menu_dx;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
 import deluge.base.text.number_format;

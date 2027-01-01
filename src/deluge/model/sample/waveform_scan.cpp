@@ -25,9 +25,9 @@
 #include "model/sample/sample_reader_bridge.h"
 #include "model/sample/sample_recorder.h"
 #include "processing/engines/audio_engine.h"
-#include "ui/views/waveform/peaks.h"
 import std.compat;
 import deluge.base.numeric.int_limits;
+import deluge.ui.views.waveform.peaks;
 
 namespace deluge::sample {
 

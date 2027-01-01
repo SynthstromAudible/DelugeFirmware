@@ -1,7 +1,5 @@
-#include "ui/views/oled/clip_name.h"
-
+module deluge.ui.views.oled.clip_name;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
 import deluge.ui.widgets.core.metrics;
 import deluge.ui.widgets.core.state;

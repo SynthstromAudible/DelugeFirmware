@@ -32,10 +32,6 @@
 #include "ui/scenes/menu/nodes/settings.h"
 #include "ui/scenes/services/waveform_paint.h"
 #include "ui/shell/profile.h"
-#include "ui/views/grid/waveform.h"
-
-#include "ui/views/waveform/peaks.h"
-#include "ui/views/waveform/view.h"
 
 #include "instruments/classic/cables.h"
 #include "io/midi/midi_device_manager.h"
@@ -117,7 +113,6 @@
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/bind/ports/ui_facts.h"
 #include "ui/scenes/bind/ports/waveforms.h"
-#include "ui/views/waveform/peaks.h"
 #include <cstdint>
 #include <span>
 
@@ -134,6 +129,9 @@ import deluge.dsp.core;
 import deluge.serialization.version;
 import deluge.serialization.version;
 import deluge.ui.widgets.grid.waveform;
+import deluge.ui.views.grid.waveform;
+import deluge.ui.views.waveform.peaks;
+import deluge.ui.views.waveform.view;
 
 using deluge::ui::gfx::Color;
 

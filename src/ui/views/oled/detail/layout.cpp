@@ -1,7 +1,5 @@
-#include "ui/views/oled/detail/layout.h"
-
+module deluge.ui.views.oled.detail.layout;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
 import deluge.ui.widgets.core.state;
 import deluge.ui.widgets.oled.frame;

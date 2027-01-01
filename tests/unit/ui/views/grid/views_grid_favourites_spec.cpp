@@ -1,4 +1,3 @@
-#include "ui/views/grid/favourites.h"
 #include "unit/ui/views/grid/support/flashes.h"
 #include "unit/ui/widgets/support/frames.h"
 
@@ -17,6 +16,7 @@ import deluge.ui.gfx.color;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.grid.favourites;
 import deluge.ui.widgets.grid.frame;
+import deluge.ui.views.grid.favourites;
 
 using deluge::ui::gfx::Color;
 

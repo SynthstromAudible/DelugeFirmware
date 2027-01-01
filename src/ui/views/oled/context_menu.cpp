@@ -1,5 +1,4 @@
-#include "ui/views/oled/context_menu.h"
-
+module deluge.ui.views.oled.context_menu;
 import deluge.ui.widgets.core.state;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.popup;

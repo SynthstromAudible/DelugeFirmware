@@ -11,8 +11,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 #include "ui/shell/surfaces.h"
-#include "ui/views/grid/note_keyboard.h"
-#include "ui/views/waveform/peaks.h"
 
 import std.compat;
 
@@ -22,6 +20,8 @@ import deluge.ui.gfx.grid.pad_grid;
 import deluge.base.numeric.divide;
 import deluge.ui.widgets.grid.row_colour;
 import deluge.ui.widgets.grid.waveform_collapse;
+import deluge.ui.views.grid.note_keyboard;
+import deluge.ui.views.waveform.peaks;
 
 namespace deluge::ui::scenes::services {
 

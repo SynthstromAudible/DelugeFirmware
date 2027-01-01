@@ -81,14 +81,13 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/shell/profile.h"
 
-#include "ui/views/oled/menu_output_source.h"
-
 import std.compat;
 
 import deluge.ui.gfx.oled.canvas;
 import deluge.serialization.value;
 import deluge.ui.widgets.core.frame_context;
 import deluge.ui.widgets.core.response;
+import deluge.ui.views.oled.menu_output_source;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

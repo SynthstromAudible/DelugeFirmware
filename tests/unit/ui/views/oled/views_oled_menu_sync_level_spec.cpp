@@ -2,14 +2,13 @@
 /// @brief The menu's sync level screen (`views::oled::menu_sync_level`): the value's name centred in the Big face,
 ///        and a press reported as `entered`.
 
-#include "ui/views/oled/menu.h"
-
 #include "unit/ui/widgets/support/frames.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 import deluge.ui.widgets.core.response;
+import deluge.ui.views.oled.menu;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

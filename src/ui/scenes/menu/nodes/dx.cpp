@@ -23,8 +23,6 @@
 
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/views/oled/menu.h"
-#include "ui/views/oled/menu_dx.h"
 
 #include "instruments/classic/state_access.h"
 
@@ -34,6 +32,8 @@ import deluge.ui.widgets.core.frame_context;
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.list;
+import deluge.ui.views.oled.menu;
+import deluge.ui.views.oled.menu_dx;
 
 namespace deluge::ui::scenes::menu::nodes {
 

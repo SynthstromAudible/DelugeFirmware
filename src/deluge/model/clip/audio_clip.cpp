@@ -69,7 +69,6 @@
 #include "storage/audio/sample_load_walk.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
-#include "ui/views/waveform/peaks.h"
 #include "util/misc.h"
 #include "util/notify.h"
 import std.compat;
@@ -80,6 +79,7 @@ import deluge.dsp.core;
 import deluge.base.contract;
 import deluge.dsp.fixed.sample_format;
 import deluge.dsp.fixed.sample_read;
+import deluge.ui.views.waveform.peaks;
 
 using deluge::dsp::fixed::sample_read::LoopType;
 

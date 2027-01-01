@@ -25,7 +25,6 @@
 #include "ui/scenes/services/playback_edges.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/views/oled/session_main.h"
 
 import std.compat;
 import deluge.ui.widgets.core.input;
@@ -33,6 +32,7 @@ import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.core.metrics;
 import deluge.ui.widgets.grid.effects;
 import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.oled.session_main;
 
 namespace deluge::ui::scenes::arranger {
 

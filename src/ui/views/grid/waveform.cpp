@@ -1,7 +1,5 @@
-#include "ui/views/grid/waveform.h"
-
+module deluge.ui.views.grid.waveform;
 import std.compat;
-
 import deluge.ui.gfx.color;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.waveform;

@@ -2,8 +2,6 @@
 /// @brief The menu's readout page (`views::oled::menu_readout`): a title and one big centred line, from a literal
 ///        struct, and a press reported as `entered`.
 
-#include "ui/views/oled/menu_readout.h"
-
 #include "unit/ui/widgets/support/frames.h"
 
 #include <array>
@@ -14,6 +12,7 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 import deluge.ui.widgets.core.response;
+import deluge.ui.views.oled.menu_readout;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

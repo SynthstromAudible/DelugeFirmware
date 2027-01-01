@@ -1,7 +1,5 @@
-#include "ui/views/oled/menu_output_source.h"
-
+module deluge.ui.views.oled.menu_output_source;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.widgets.core.response;

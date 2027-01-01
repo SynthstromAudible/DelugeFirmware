@@ -37,11 +37,11 @@
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/param_shows.h"
 #include "ui/scenes/menu/nodes/patch_cables.h" // with_patch_chain -- every PATCHED param chains
-#include "ui/views/oled/menu.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
 import deluge.instruments.classic.params;
+import deluge.ui.views.oled.menu;
 
 namespace deluge::ui::scenes::menu::nodes {
 

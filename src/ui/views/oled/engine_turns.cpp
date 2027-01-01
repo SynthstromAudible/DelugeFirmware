@@ -1,7 +1,5 @@
-#include "ui/views/oled/engine_turns.h"
-
+module deluge.ui.views.oled.engine_turns;
 import std.compat;
-
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.widgets.oled.cycles;
 import deluge.ui.widgets.oled.fields;

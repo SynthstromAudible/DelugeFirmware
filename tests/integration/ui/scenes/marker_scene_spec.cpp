@@ -62,11 +62,6 @@
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-#include "ui/views/grid/marker.h"
-#include "ui/views/grid/playhead.h"
-#include "ui/views/oled/marker.h"
-#include "ui/views/waveform/peaks.h"
-#include "ui/views/waveform/view.h"
 
 #include "model/clip/audio_clip.h"
 #include "model/edits/setting_edit.h"
@@ -137,6 +132,11 @@ import deluge.ui.widgets.core.style;
 import deluge.ui.widgets.grid.columns;
 import deluge.ui.widgets.oled.sample_position;
 import deluge.ui.widgets.oled.text;
+import deluge.ui.views.grid.marker;
+import deluge.ui.views.grid.playhead;
+import deluge.ui.views.waveform.peaks;
+import deluge.ui.views.waveform.view;
+import deluge.ui.views.oled.marker;
 
 using deluge::ui::gfx::Color;
 

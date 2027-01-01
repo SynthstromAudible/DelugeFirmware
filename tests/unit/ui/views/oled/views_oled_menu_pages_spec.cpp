@@ -4,7 +4,6 @@
 ///        exactly what `envelope_graph` and `eq_graph` draw for the same values (their goldens), and `Kind::None` draws
 ///        nothing.
 
-#include "ui/views/oled/menu.h"
 #include "unit/ui/views/oled/support/fixtures.h"
 
 #include "unit/ui/widgets/support/frames.h"
@@ -13,6 +12,7 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 import deluge.ui.widgets.oled.column_drawings;
+import deluge.ui.views.oled.menu;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

@@ -27,9 +27,6 @@
 #include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/views/grid/clip_sidebar.h"
-#include "ui/views/grid/note_grid.h"
-#include "ui/views/oled/clip_name.h"
 
 import std.compat;
 
@@ -40,6 +37,9 @@ import deluge.ui.widgets.grid.columns;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.row_collapse;
 import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.grid.clip_sidebar;
+import deluge.ui.views.grid.note_grid;
+import deluge.ui.views.oled.clip_name;
 
 namespace deluge::ui::scenes::instrument_clip {
 

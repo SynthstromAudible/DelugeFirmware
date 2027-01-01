@@ -16,9 +16,9 @@
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/views/grid/automation.h"
 
 import std.compat;
+import deluge.ui.views.grid.automation;
 
 namespace deluge::ui::scenes::automation {
 

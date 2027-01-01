@@ -8,11 +8,6 @@
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/scenes/marker/pins.h"
 #include "ui/scenes/services/waveform_paint.h"
-#include "ui/views/grid/marker.h"
-#include "ui/views/grid/playhead.h"
-#include "ui/views/oled/marker.h"
-#include "ui/views/waveform/peaks.h"
-#include "ui/views/waveform/view.h"
 
 import std.compat;
 
@@ -22,6 +17,11 @@ import deluge.base.numeric.divide;
 import deluge.ui.widgets.grid.columns;
 import deluge.ui.widgets.grid.markers;
 import deluge.ui.widgets.grid.waveform;
+import deluge.ui.views.grid.marker;
+import deluge.ui.views.grid.playhead;
+import deluge.ui.views.waveform.peaks;
+import deluge.ui.views.waveform.view;
+import deluge.ui.views.oled.marker;
 
 namespace deluge::ui::scenes::marker {
 

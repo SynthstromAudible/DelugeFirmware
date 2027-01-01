@@ -42,7 +42,6 @@
 #include "support/song_fixture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/views/oled/menu.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "support/menu_context.h"
@@ -67,6 +66,7 @@
 
 import deluge.ui.gfx.color;
 import deluge.ui.l10n;
+import deluge.ui.views.oled.menu;
 
 using deluge::ui::gfx::Color;
 

@@ -1,6 +1,3 @@
-#include "ui/views/grid/audio_clip.h"
-#include "ui/views/grid/clip_sidebar.h"
-#include "ui/views/grid/scroll_slide.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "support/printers/color_printer.h"
@@ -18,6 +15,9 @@ import deluge.ui.widgets.grid.columns;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.scroll_transition;
 import deluge.ui.widgets.grid.sidebar;
+import deluge.ui.views.grid.audio_clip;
+import deluge.ui.views.grid.clip_sidebar;
+import deluge.ui.views.grid.scroll_slide;
 
 using deluge::ui::gfx::Color;
 

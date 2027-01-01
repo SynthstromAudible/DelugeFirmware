@@ -7,10 +7,6 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/services/waveform_paint.h"
 #include "ui/scenes/slicing/slicer_scene.h"
-#include "ui/views/grid/playhead.h"
-#include "ui/views/grid/slicer.h"
-#include "ui/views/oled/slicer_count.h"
-#include "ui/views/waveform/peaks.h"
 
 import std.compat;
 
@@ -20,6 +16,10 @@ import deluge.base.numeric.divide;
 import deluge.base.text.number_format;
 import deluge.ui.widgets.grid.columns;
 import deluge.ui.widgets.grid.waveform;
+import deluge.ui.views.grid.playhead;
+import deluge.ui.views.grid.slicer;
+import deluge.ui.views.waveform.peaks;
+import deluge.ui.views.oled.slicer_count;
 
 namespace deluge::ui::scenes::slicing {
 

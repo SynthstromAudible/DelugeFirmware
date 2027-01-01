@@ -47,11 +47,6 @@
 #include "ui/scenes/slicing/slicer_scene.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/views/grid/blink.h"
-#include "ui/views/grid/keyboard.h"
-#include "ui/views/grid/pad_image.h"
-#include "ui/views/grid/waveform.h"
-#include "ui/views/oled/browser.h"
 
 import std.compat;
 import deluge.base.text.ascii;
@@ -71,6 +66,11 @@ import deluge.ui.widgets.grid.shortcut_blink;
 import deluge.ui.widgets.grid.waveform;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.text_edit;
+import deluge.ui.views.grid.blink;
+import deluge.ui.views.grid.keyboard;
+import deluge.ui.views.grid.pad_image;
+import deluge.ui.views.grid.waveform;
+import deluge.ui.views.oled.browser;
 
 namespace deluge::ui::scenes::browser {
 

@@ -64,12 +64,12 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/shell/profile.h"
-#include "ui/views/oled/menu.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
 import deluge.ui.widgets.core.frame_context;
 import deluge.ui.widgets.core.response;
+import deluge.ui.views.oled.menu;
 
 namespace deluge::ui::scenes::menu::nodes {
 

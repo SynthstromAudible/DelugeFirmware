@@ -118,14 +118,9 @@
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/views/waveform/peaks.h"
 
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/services/waveform_paint.h"
-#include "ui/views/grid/playhead.h"
-#include "ui/views/grid/slicer.h"
-#include "ui/views/oled/slicer_count.h"
-#include "ui/views/waveform/view.h"
 
 import std.compat;
 
@@ -133,6 +128,11 @@ import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.waveform;
 import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.grid.playhead;
+import deluge.ui.views.grid.slicer;
+import deluge.ui.views.waveform.peaks;
+import deluge.ui.views.waveform.view;
+import deluge.ui.views.oled.slicer_count;
 
 namespace deluge::ui::scenes::slicing {
 

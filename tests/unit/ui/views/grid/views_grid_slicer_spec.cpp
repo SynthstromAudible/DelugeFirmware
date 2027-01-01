@@ -1,5 +1,3 @@
-#include "ui/views/grid/slicer.h"
-#include "ui/views/grid/waveform.h"
 #include "unit/ui/views/oled/support/fixtures.h"
 #include "unit/ui/widgets/support/frames.h"
 
@@ -14,6 +12,8 @@ import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.waveform;
+import deluge.ui.views.grid.slicer;
+import deluge.ui.views.grid.waveform;
 
 using deluge::ui::gfx::Color;
 

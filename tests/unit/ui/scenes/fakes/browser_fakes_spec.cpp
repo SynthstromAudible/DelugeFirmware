@@ -21,11 +21,6 @@
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-#include "ui/views/grid/blink.h"
-#include "ui/views/grid/favourites.h"
-#include "ui/views/grid/keyboard.h"
-#include "ui/views/oled/browser.h"
-#include "ui/views/waveform/peaks.h"
 
 #include "fakes.h"
 #include "support/mocks/fake_surfaces.h"
@@ -47,6 +42,11 @@ import deluge.ui.widgets.core.style;
 import deluge.ui.widgets.grid.favourites;
 import deluge.ui.widgets.grid.keyboard;
 import deluge.ui.widgets.grid.shortcut_blink;
+import deluge.ui.views.grid.blink;
+import deluge.ui.views.grid.favourites;
+import deluge.ui.views.grid.keyboard;
+import deluge.ui.views.waveform.peaks;
+import deluge.ui.views.oled.browser;
 
 using deluge::ui::scenes::browser::browser_scene;
 using deluge::ui::scenes::browser::BrowserId;

@@ -60,7 +60,6 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/flash_storage.h"
-#include "ui/views/waveform/view.h"
 
 #include "support/popup_capture.h"
 #include "support/printers/knob_focus_printer.h"
@@ -82,6 +81,7 @@
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+import deluge.ui.views.waveform.view;
 
 using deluge::project::ShortcutsVersion;
 namespace menu = deluge::ui::scenes::menu;

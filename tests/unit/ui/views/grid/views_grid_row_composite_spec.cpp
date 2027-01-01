@@ -1,4 +1,3 @@
-#include "ui/views/grid/row_composite.h"
 
 #include "support/printers/color_printer.h"
 #include <array>
@@ -13,6 +12,7 @@
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
 import deluge.ui.widgets.grid.rows;
+import deluge.ui.views.grid.row_composite;
 
 using deluge::ui::gfx::Color;
 

@@ -1,7 +1,5 @@
-#include "ui/views/grid/pad_image.h"
-
+module deluge.ui.views.grid.pad_image;
 import std.compat;
-
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.widgets.grid.frame;
 

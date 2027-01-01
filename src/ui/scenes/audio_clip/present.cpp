@@ -13,12 +13,6 @@
 #include "ui/scenes/services/macro_cell.h"
 #include "ui/scenes/services/waveform_paint.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "ui/views/grid/audio_clip.h"
-#include "ui/views/grid/clip_sidebar.h"
-#include "ui/views/grid/pad_image.h"
-#include "ui/views/grid/playhead.h"
-#include "ui/views/oled/clip_name.h"
-#include "ui/views/waveform/peaks.h"
 
 import std.compat;
 import deluge.base.text.number_format;
@@ -28,6 +22,12 @@ import deluge.ui.gfx.palette;
 import deluge.ui.widgets.grid.columns;
 import deluge.ui.widgets.grid.row_colour;
 import deluge.ui.widgets.grid.waveform;
+import deluge.ui.views.grid.audio_clip;
+import deluge.ui.views.grid.clip_sidebar;
+import deluge.ui.views.grid.pad_image;
+import deluge.ui.views.grid.playhead;
+import deluge.ui.views.waveform.peaks;
+import deluge.ui.views.oled.clip_name;
 
 namespace deluge::ui::scenes::audio_clip {
 

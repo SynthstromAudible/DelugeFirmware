@@ -1,4 +1,4 @@
-#include "ui/views/grid/playhead.h"
+module deluge.ui.views.grid.playhead;
 import std.compat;
 import deluge.ui.widgets.grid.columns;
 import deluge.ui.widgets.grid.frame;

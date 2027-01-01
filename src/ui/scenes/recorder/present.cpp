@@ -7,12 +7,12 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/take_actions.h"
 #include "ui/scenes/recorder/recorder_scene.h"
-#include "ui/views/grid/blink.h"
-#include "ui/views/oled/recorder.h"
 
 import std.compat;
 import deluge.ui.widgets.grid.shortcut_blink;
 import deluge.ui.widgets.oled.threshold_meter;
+import deluge.ui.views.grid.blink;
+import deluge.ui.views.oled.recorder;
 
 namespace deluge::ui::scenes::recorder {
 

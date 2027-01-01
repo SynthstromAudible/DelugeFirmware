@@ -11,12 +11,12 @@
 #include "project/device_settings.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 #include "ui/scenes/bind/ports/favourites.h"
-#include "ui/views/grid/favourites.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.grid.frame;
+import deluge.ui.views.grid.favourites;
 
 namespace deluge::ui::scenes::browser {
 

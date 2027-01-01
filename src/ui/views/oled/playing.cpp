@@ -1,13 +1,11 @@
-#include "ui/views/oled/playing.h"
-
-#include "ui/views/oled/detail/layout.h"
-
+module deluge.ui.views.oled.playing;
 import std.compat;
 import deluge.ui.widgets.oled.counters;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.popup;
 import deluge.ui.widgets.oled.text;
 import deluge.ui.widgets.oled.waveform;
+import deluge.ui.views.oled.detail.layout;
 
 namespace deluge::ui::views::oled {
 

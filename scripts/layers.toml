@@ -601,8 +601,8 @@ may_include = [
     "serialization/",
     "midi/device_id.cppm",
     "music/",
-    # a waveform's columns and peaks, the Waveforms port's vocabulary (header-only)
-    "ui/views/waveform/peaks.h",
+    # a waveform's columns and peaks, the Waveforms port's vocabulary (a module)
+    "ui/views/waveform/peaks.cppm",
     "base/contract/",
     # the moved-notes list `bind/ports/note_writes.h` answers with
     "base/containers/",

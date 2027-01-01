@@ -19,12 +19,12 @@
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/views/grid/automation.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.color;
+import deluge.ui.views.grid.automation;
 
 namespace deluge::ui::scenes::automation {
 

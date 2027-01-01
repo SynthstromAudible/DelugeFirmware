@@ -570,6 +570,8 @@ deps = [
     "music",
     "storage_files",
     "views_waveform",
+    "views_grid",
+    "views_oled",
     "gfx_oled",
     "gfx_grid",
     "widgets_core",

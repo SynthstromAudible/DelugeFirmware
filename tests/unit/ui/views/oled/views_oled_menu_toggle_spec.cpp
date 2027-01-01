@@ -2,8 +2,6 @@
 /// @brief The menu's toggle page (`views::oled::menu_toggle`): the two rows with the struct's value highlighted, and a
 ///        press reported as `entered`.
 
-#include "ui/views/oled/menu.h"
-
 #include "unit/ui/widgets/support/frames.h"
 
 #include "cppspec.hpp"
@@ -11,6 +9,7 @@
 #include "unit/ui/gfx/support/golden.h"
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.core.state;
+import deluge.ui.views.oled.menu;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

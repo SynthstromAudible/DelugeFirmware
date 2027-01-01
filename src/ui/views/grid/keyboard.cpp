@@ -1,7 +1,5 @@
-#include "ui/views/grid/keyboard.h"
-
+module deluge.ui.views.grid.keyboard;
 import std.compat;
-
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
 import deluge.ui.widgets.core.response;

@@ -1,7 +1,5 @@
-#include "ui/views/grid/session_grid.h"
-
+module deluge.ui.views.grid.session_grid;
 import std.compat;
-
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
 import deluge.ui.widgets.grid.frame;

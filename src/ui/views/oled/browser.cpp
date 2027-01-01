@@ -1,7 +1,5 @@
-#include "ui/views/oled/browser.h"
-
+module deluge.ui.views.oled.browser;
 import std.compat;
-
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.icons;

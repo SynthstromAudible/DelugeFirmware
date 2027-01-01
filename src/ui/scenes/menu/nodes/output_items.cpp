@@ -32,8 +32,6 @@
 
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/views/oled/menu.h"
-#include "ui/views/oled/menu_output_source.h"
 
 // `deluge.ui.gfx.oled.font` carries `string_width_px` -- `stringLengthPixels <= OLED_MAIN_WIDTH_PIXELS`
 
@@ -48,6 +46,8 @@ import deluge.serialization.value;
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.list;
+import deluge.ui.views.oled.menu;
+import deluge.ui.views.oled.menu_output_source;
 
 namespace deluge::ui::scenes::menu::nodes {
 

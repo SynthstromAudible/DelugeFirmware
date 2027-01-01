@@ -70,13 +70,6 @@
 #include "ui/scenes/services/waveform_paint.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/views/grid/blink.h"
-#include "ui/views/grid/favourites.h"
-#include "ui/views/grid/keyboard.h"
-#include "ui/views/grid/pad_image.h"
-#include "ui/views/oled/browser.h"
-#include "ui/views/waveform/peaks.h"
-#include "ui/views/waveform/view.h"
 
 import std.compat;
 
@@ -94,6 +87,13 @@ import deluge.ui.widgets.grid.slides;
 import deluge.ui.widgets.grid.waveform;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.text_edit;
+import deluge.ui.views.grid.blink;
+import deluge.ui.views.grid.favourites;
+import deluge.ui.views.grid.keyboard;
+import deluge.ui.views.grid.pad_image;
+import deluge.ui.views.waveform.peaks;
+import deluge.ui.views.waveform.view;
+import deluge.ui.views.oled.browser;
 
 namespace deluge::ui::scenes::browser {
 

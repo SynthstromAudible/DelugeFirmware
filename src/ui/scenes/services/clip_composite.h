@@ -7,10 +7,10 @@
 #include "project/clip_address.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "ui/views/grid/row_composite.h"
 
 import std;
 import deluge.ui.widgets.grid.rows;
+import deluge.ui.views.grid.row_composite;
 
 namespace deluge::ui::scenes::services {
 

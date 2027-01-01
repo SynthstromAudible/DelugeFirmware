@@ -2,8 +2,6 @@
 /// @brief The menu's integer screen (`views::oled::menu_int`): the value as the struct gives it, never its turn, and a
 ///        press reported as `entered`.
 
-#include "ui/views/oled/menu.h"
-
 #include "unit/ui/widgets/support/frames.h"
 
 #include "cppspec.hpp"
@@ -11,6 +9,7 @@
 #include "unit/ui/gfx/support/golden.h"
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.core.state;
+import deluge.ui.views.oled.menu;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

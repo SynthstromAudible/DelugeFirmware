@@ -1,9 +1,5 @@
-#include "ui/views/oled/engines.h"
-
-#include "ui/views/oled/detail/layout.h"
-
+module deluge.ui.views.oled.engines;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.widgets.oled.cycles;
@@ -14,6 +10,7 @@ import deluge.ui.widgets.oled.marks;
 import deluge.ui.widgets.oled.objects;
 import deluge.ui.widgets.oled.text;
 import deluge.ui.widgets.oled.waveform;
+import deluge.ui.views.oled.detail.layout;
 
 namespace deluge::ui::views::oled {
 

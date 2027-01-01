@@ -40,8 +40,6 @@
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
-#include "ui/views/oled/menu.h"
-#include "ui/views/oled/menu_cables.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "support/menu_context.h"
@@ -62,6 +60,8 @@ import deluge.instruments.classic.patch;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.oled.list;
 import deluge.ui.widgets.oled.values;
+import deluge.ui.views.oled.menu;
+import deluge.ui.views.oled.menu_cables;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

@@ -24,7 +24,6 @@
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/shell/scene.h"
-#include "ui/views/oled/menu_midi.h"
 
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/profile.h"
@@ -46,6 +45,7 @@ import deluge.ui.l10n.id;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.oled.menu_midi;
 
 namespace deluge::ui::scenes::menu::nodes {
 

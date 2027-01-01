@@ -1,4 +1,4 @@
-#include "ui/views/grid/favourites.h"
+module deluge.ui.views.grid.favourites;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.rows;
 

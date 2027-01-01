@@ -20,7 +20,6 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
-#include "ui/views/grid/playhead.h"
 
 #include "fakes.h"
 
@@ -43,6 +42,7 @@ import deluge.ui.widgets.core.repaint_gate;
 import deluge.ui.widgets.grid.columns;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.waveform;
+import deluge.ui.views.grid.playhead;
 
 using deluge::project::ClipAddress;
 using deluge::project::TrackKind;

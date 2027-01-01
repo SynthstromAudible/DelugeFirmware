@@ -1,7 +1,5 @@
-#include "ui/views/oled/value_editor.h"
-
+module deluge.ui.views.oled.value_editor;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
 import deluge.ui.widgets.core.metrics;
 import deluge.ui.widgets.oled.frame;

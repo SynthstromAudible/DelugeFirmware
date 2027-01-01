@@ -1,4 +1,3 @@
-#include "ui/views/grid/arrangement.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "support/printers/color_printer.h"
@@ -13,6 +12,7 @@ import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
 import deluge.ui.widgets.grid.instance_row;
 import deluge.ui.widgets.grid.sidebar;
+import deluge.ui.views.grid.arrangement;
 
 using deluge::ui::gfx::Color;
 

@@ -42,7 +42,6 @@
 #include "ui/scenes/services/row_edit_notices.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/views/grid/note_grid.h"
 
 import std.compat;
 
@@ -50,6 +49,7 @@ import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.grid.frame;
+import deluge.ui.views.grid.note_grid;
 
 namespace deluge::ui::scenes::instrument_clip {
 

@@ -18,13 +18,13 @@
 /// list again; only a folder change waits.
 
 #include "ui/scenes/bind/ports/lister.h"
-#include "ui/views/oled/browser.h"
 
 import std.compat;
 
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.widgets.core.style;
 import deluge.ui.widgets.oled.text_edit;
+import deluge.ui.views.oled.browser;
 
 namespace deluge::ui::scenes::browser {
 

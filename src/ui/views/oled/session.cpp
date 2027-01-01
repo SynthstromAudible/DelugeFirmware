@@ -1,14 +1,12 @@
-#include "ui/views/oled/session.h"
-
-#include "ui/views/oled/detail/layout.h"
-
+module deluge.ui.views.oled.session;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
 import deluge.ui.widgets.oled.counters;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.text;
 import deluge.ui.widgets.oled.timeline_strips;
+import deluge.ui.views.oled.detail.layout;
+import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::ui::views::oled {
 

@@ -1,5 +1,3 @@
-#include "ui/views/oled/detail/layout.h"
-#include "ui/views/oled/playing.h"
 #include "unit/ui/views/oled/support/fixtures.h"
 
 #include "unit/ui/widgets/support/frames.h"
@@ -12,6 +10,8 @@
 #include "unit/ui/gfx/support/golden.h"
 import deluge.ui.widgets.core.peaks;
 import deluge.ui.widgets.oled.list;
+import deluge.ui.views.oled.detail.layout;
+import deluge.ui.views.oled.playing;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

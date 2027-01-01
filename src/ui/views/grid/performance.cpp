@@ -1,4 +1,4 @@
-#include "ui/views/grid/performance.h"
+module deluge.ui.views.grid.performance;
 import std.compat;
 import deluge.ui.widgets.grid.frame;
 

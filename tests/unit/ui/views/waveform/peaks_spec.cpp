@@ -1,6 +1,5 @@
 // peaks.h: a column's read and peak, its bar and its single-row brightness. Each Qn example pins the correct value on
 // an input where main's renderer (`origin/main:src/deluge/gui/waveform/waveform_renderer.cpp`) went wrong.
-#include "ui/views/waveform/peaks.h"
 
 #include <array>
 #include <cstdint>
@@ -10,6 +9,7 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.views.waveform.peaks;
 
 using namespace deluge::ui::views::waveform;
 

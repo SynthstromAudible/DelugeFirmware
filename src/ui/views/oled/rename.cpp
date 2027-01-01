@@ -1,7 +1,5 @@
-#include "ui/views/oled/rename.h"
-
+module deluge.ui.views.oled.rename;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.widgets.oled.frame;

@@ -45,12 +45,6 @@
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/views/grid/audio_clip.h"
-#include "ui/views/grid/clip_sidebar.h"
-#include "ui/views/grid/pad_image.h"
-#include "ui/views/grid/playhead.h"
-#include "ui/views/oled/clip_name.h"
-#include "ui/views/waveform/peaks.h"
 
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/waveforms.h"
@@ -62,7 +56,6 @@
 #include "project/song.h"
 #include "project/track_kind.h"
 #include "ui/scenes/services/waveform_paint.h"
-#include "ui/views/grid/waveform.h"
 
 import std.compat;
 import deluge.base.text.number_format;
@@ -79,6 +72,13 @@ import deluge.ui.widgets.grid.effects;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.waveform;
 import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.grid.audio_clip;
+import deluge.ui.views.grid.clip_sidebar;
+import deluge.ui.views.grid.pad_image;
+import deluge.ui.views.grid.playhead;
+import deluge.ui.views.grid.waveform;
+import deluge.ui.views.waveform.peaks;
+import deluge.ui.views.oled.clip_name;
 
 namespace deluge::ui::scenes::audio_clip {
 

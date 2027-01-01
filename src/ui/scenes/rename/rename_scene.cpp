@@ -28,8 +28,6 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/views/grid/keyboard.h"
-#include "ui/views/oled/rename.h"
 
 #include "project/device_settings.h"
 #include "project/midi_command.h"
@@ -47,6 +45,8 @@ import deluge.ui.widgets.core.metrics;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.keyboard;
 import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.grid.keyboard;
+import deluge.ui.views.oled.rename;
 
 namespace deluge::ui::scenes::rename {
 

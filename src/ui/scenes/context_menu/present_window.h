@@ -6,9 +6,9 @@
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/shell/profile.h"
-#include "ui/views/oled/context_menu.h"
 
 import std.compat;
+import deluge.ui.views.oled.context_menu;
 
 namespace deluge::ui::scenes::context_menu {
 

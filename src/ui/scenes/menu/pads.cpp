@@ -42,12 +42,12 @@
 #include "ui/scenes/menu/shortcut_blink.h"
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/shell/scene.h"
-#include "ui/views/grid/blink.h"
 import std.compat;
 import deluge.base.numeric.int_limits;
 import deluge.ui.l10n.id;
 import deluge.ui.widgets.grid.effects;
 import deluge.ui.widgets.grid.frame;
+import deluge.ui.views.grid.blink;
 
 namespace deluge::ui::scenes::menu {
 

@@ -1,5 +1,4 @@
-#include "ui/views/oled/recorder.h"
-
+module deluge.ui.views.oled.recorder;
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.widgets.oled.frame;

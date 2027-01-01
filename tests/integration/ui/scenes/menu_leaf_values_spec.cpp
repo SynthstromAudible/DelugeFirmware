@@ -57,8 +57,6 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
-#include "ui/views/grid/blink.h"
-#include "ui/views/oled/menu.h"
 
 #include "base/notify/dirty_set.h"
 #include "ui/shell/profiles/deluge.h"
@@ -100,6 +98,8 @@ import deluge.ui.widgets.oled.columns;
 import deluge.ui.widgets.oled.list;
 import deluge.ui.widgets.oled.value_steps;
 import deluge.ui.widgets.oled.values;
+import deluge.ui.views.grid.blink;
+import deluge.ui.views.oled.menu;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::l10n::TextId;

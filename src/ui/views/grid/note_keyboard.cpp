@@ -1,4 +1,4 @@
-#include "ui/views/grid/note_keyboard.h"
+module deluge.ui.views.grid.note_keyboard;
 import std.compat;
 import deluge.ui.widgets.grid.frame;
 

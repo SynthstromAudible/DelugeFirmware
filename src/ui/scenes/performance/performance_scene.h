@@ -9,14 +9,14 @@
 #include "ui/scenes/root_scene.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/views/grid/performance.h"
-#include "ui/views/oled/performance.h"
 
 import std.compat;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.grid.effects;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.grid.performance;
+import deluge.ui.views.oled.performance;
 
 /// @file
 /// @brief `PerformanceScene`: the performance view, a root scene. Sixteen FX columns, one song param each; a pad sets

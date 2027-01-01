@@ -1,7 +1,5 @@
-#include "ui/views/grid/clip_sidebar.h"
-
+module deluge.ui.views.grid.clip_sidebar;
 import std.compat;
-
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.widgets.grid.columns;
 import deluge.ui.widgets.grid.frame;

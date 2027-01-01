@@ -13,11 +13,6 @@
 
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/views/grid/playhead.h"
-#include "ui/views/grid/slicer.h"
-#include "ui/views/grid/waveform.h"
-#include "ui/views/oled/slicer_count.h"
-#include "ui/views/waveform/view.h"
 
 #include "base/notify/notice_queue.h"
 
@@ -30,6 +25,11 @@ import deluge.ui.widgets.grid.columns;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.waveform;
 import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.grid.playhead;
+import deluge.ui.views.grid.slicer;
+import deluge.ui.views.grid.waveform;
+import deluge.ui.views.waveform.view;
+import deluge.ui.views.oled.slicer_count;
 
 namespace deluge::ui::scenes::slicing {
 

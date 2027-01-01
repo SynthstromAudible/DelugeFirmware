@@ -1,9 +1,9 @@
 #include "ui/scenes/services/waveform_paint.h"
 #include "ui/scenes/bind/ports/waveforms.h"
-#include "ui/views/waveform/peaks.h"
 
 import std.compat;
 import deluge.ui.widgets.grid.waveform;
+import deluge.ui.views.waveform.peaks;
 
 namespace deluge::ui::scenes::services {
 

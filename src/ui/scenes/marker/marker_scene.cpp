@@ -22,13 +22,6 @@
 #include "ui/scenes/services/waveform_paint.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/views/grid/marker.h"
-#include "ui/views/grid/playhead.h"
-#include "ui/views/grid/waveform.h"
-#include "ui/views/grid/zoom_slide.h"
-#include "ui/views/oled/marker.h"
-#include "ui/views/waveform/peaks.h"
-#include "ui/views/waveform/view.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
@@ -44,6 +37,13 @@ import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.waveform;
 import deluge.ui.widgets.grid.zoom_transition;
 import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.grid.marker;
+import deluge.ui.views.grid.playhead;
+import deluge.ui.views.grid.waveform;
+import deluge.ui.views.grid.zoom_slide;
+import deluge.ui.views.waveform.peaks;
+import deluge.ui.views.waveform.view;
+import deluge.ui.views.oled.marker;
 
 namespace deluge::ui::scenes::marker {
 

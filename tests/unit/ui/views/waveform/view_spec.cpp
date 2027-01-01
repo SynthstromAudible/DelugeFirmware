@@ -1,8 +1,6 @@
 // view.h's opens, clamps, scrolls and zooms on the inputs where main's navigator
 // (`origin/main:src/deluge/gui/waveform/waveform_basic_navigator.cpp`) went wrong, each Qn example pinning the correct
 // value.
-#include "ui/views/waveform/peaks.h"
-#include "ui/views/waveform/view.h"
 
 #include <array>
 #include <cstddef>
@@ -13,6 +11,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.views.waveform.peaks;
+import deluge.ui.views.waveform.view;
 
 using namespace deluge::ui::views::waveform;
 

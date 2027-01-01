@@ -85,8 +85,6 @@
 #include "ui/scenes/menu/walk.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/views/grid/pad_image.h"
-#include "ui/views/oled/menu.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
@@ -100,6 +98,8 @@ import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.value_steps;
 import deluge.ui.widgets.oled.values;
+import deluge.ui.views.grid.pad_image;
+import deluge.ui.views.oled.menu;
 
 namespace deluge::ui::scenes::menu {
 

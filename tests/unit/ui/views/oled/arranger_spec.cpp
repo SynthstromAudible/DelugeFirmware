@@ -1,5 +1,3 @@
-#include "ui/views/oled/arranger.h"
-#include "ui/views/oled/detail/layout.h"
 #include "unit/ui/views/oled/support/fixtures.h"
 
 #include "unit/ui/widgets/support/frames.h"
@@ -10,6 +8,8 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+import deluge.ui.views.oled.detail.layout;
+import deluge.ui.views.oled.arranger;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

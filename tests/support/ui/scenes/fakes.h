@@ -59,7 +59,6 @@
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
-#include "ui/views/waveform/peaks.h"
 
 #include <array>
 #include <bitset>
@@ -83,6 +82,7 @@ import deluge.music.core;
 import deluge.instruments.classic.state;
 import deluge.serialization.value;
 import deluge.ui.widgets.core.input;
+import deluge.ui.views.waveform.peaks;
 
 namespace deluge::ui::scenes::bind::test {
 

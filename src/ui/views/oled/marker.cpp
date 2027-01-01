@@ -1,5 +1,4 @@
-#include "ui/views/oled/marker.h"
-
+module deluge.ui.views.oled.marker;
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.gfx.oled.icons;
 import deluge.ui.widgets.oled.frame;
