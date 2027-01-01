@@ -98,6 +98,16 @@ SampleRecorder::~SampleRecorder() {
 	}
 }
 
+void SampleRecorder::letGoOfTake() {
+	if (sample != nullptr) {
+		detachSample();
+		sample = nullptr;
+	}
+	if (outputRecordingFrom != nullptr) {
+		outputRecordingFrom->removeRecorder();
+	}
+}
+
 // This can be called when this SampleRecorder is destructed routinely - or earlier if we've aborted and the sample file
 // is being deleted IMPORTANT!!!! You have to set sample to NULL after calling this, if not destructing
 void SampleRecorder::detachSample() {
@@ -226,56 +236,19 @@ gotError:
 	mode = newMode;
 	currentRecordClusterIndex.store(0, std::memory_order_relaxed);
 
-	numSamplesToRunBeforeBeginningCapturing = numSamplesExtraToCaptureAtEndSyncingWise =
+	numSamplesExtraToCaptureAtEndSyncingWise =
 	    (mode < AUDIO_INPUT_CHANNEL_FIRST_INTERNAL_OPTION) ? kAudioRecordLagCompensation : 0;
-
-	// Apart from the MIX option, all other audio sources are fed to us during the "outputting" routine. Occasionally,
-	// there'll be some more of that going to happen for the previous render, so we have to compensate for that
-	if (mode != AudioInputChannel::MIX) {
-		numSamplesToRunBeforeBeginningCapturing += AudioEngine::getNumSamplesLeftToOutputFromPreviousRender();
-	}
-
-	// External sources
-	if (mode < AUDIO_INPUT_CHANNEL_FIRST_INTERNAL_OPTION) {
-
-		sourcePos = AudioEngine::getInputReadPos(mode);
-
-		numSamplesToRunBeforeBeginningCapturing -=
-		    buttonPressLatency; // Compensate for button press latency. We only do this for external sources
-
-		// If doing extra margins...
-		if (recordingExtraMargins) {
-
-			// Everything will be fine, so long as the button press latency we compensated for isn't, like, as big as
-			// the RX buffer
-			sample->fileLoopStartSamples =
-			    SSI_RX_BUFFER_NUM_SAMPLES - (SSI_TX_BUFFER_NUM_SAMPLES << 1) + numSamplesToRunBeforeBeginningCapturing;
-			numSamplesToRunBeforeBeginningCapturing = 0;
-
-			sourcePos += (SSI_TX_BUFFER_NUM_SAMPLES
-			              << (NUM_MONO_INPUT_CHANNELS_MAGNITUDE + 1)); // I think the +1 was just because it needs to
-			                                                           // move two tx buffers' length for some reason...
-			if (sourcePos >= AudioEngine::getInputBufferEnd(mode)) {
-				sourcePos -= SSI_RX_BUFFER_NUM_SAMPLES << NUM_MONO_INPUT_CHANNELS_MAGNITUDE;
-			}
-		}
-
-		// Or if not doing extra margins...
-		else {
-
-			// If the button press latency we're compensating for is more than the audio latency, we have to adjust
-			// stuff, to grab some audio from just back in time
-			if (numSamplesToRunBeforeBeginningCapturing < 0) {
-
-				sourcePos +=
-				    numSamplesToRunBeforeBeginningCapturing * NUM_MONO_INPUT_CHANNELS; // This might be negative!
-				if (sourcePos < AudioEngine::getInputBufferStart(mode)) {
-					sourcePos += SSI_RX_BUFFER_NUM_SAMPLES * NUM_MONO_INPUT_CHANNELS;
-				}
-
-				numSamplesToRunBeforeBeginningCapturing = 0;
-			}
-		}
+	// The take's start reads the render's cursor, so the render works it out as it attaches the recorder (startAt()).
+	// Only what reads none of the render's state is set up here: an input source's lag, less the button press's
+	// latency, which is compensated for external sources only.
+	numSamplesToRunBeforeBeginningCapturing = 0;
+	startLead_ =
+	    (mode < AUDIO_INPUT_CHANNEL_FIRST_INTERNAL_OPTION) ? kAudioRecordLagCompensation - buttonPressLatency : 0;
+	if (mode < AUDIO_INPUT_CHANNEL_FIRST_INTERNAL_OPTION && recordingExtraMargins) {
+		// The file starts a ring's length back, less two output buffers, and its loop where a take without margins
+		// starts. Everything will be fine, so long as the button press latency compensated for isn't, like, as big as
+		// the RX buffer
+		sample->fileLoopStartSamples = SSI_RX_BUFFER_NUM_SAMPLES - (SSI_TX_BUFFER_NUM_SAMPLES << 1) + startLead_;
 	}
 
 	// Set some other stuff up
@@ -1874,6 +1847,32 @@ void SampleRecorder::finishCapturing() {
 	}
 }
 
+void SampleRecorder::startAt(RecorderStartCursor cursor) {
+	// Apart from the MIX option, every source is fed to us as the render outputs. The frames the render has rendered
+	// and not yet output were rendered before this take reached it, so it skips them.
+	const int32_t backlog = (mode != AudioInputChannel::MIX) ? cursor.backlogFrames : 0;
+	if (mode >= AUDIO_INPUT_CHANNEL_FIRST_INTERNAL_OPTION) {
+		numSamplesToRunBeforeBeginningCapturing = backlog;
+		return;
+	}
+
+	// An input source: read it from where the render pairs it with the next frame output, moved on by the frames
+	// to skip, or back by them when the button press's latency is more than the input's lag.
+	int32_t move = startLead_ + backlog;
+	if (recordingExtraMargins) {
+		// The file starts two output buffers on, round the ring: the audio that has been in the ring longest.
+		// setup() put its loop start where the take starts.
+		move = (SSI_TX_BUFFER_NUM_SAMPLES << 1) + backlog;
+	}
+	else if (move >= 0) {
+		numSamplesToRunBeforeBeginningCapturing = move;
+		move = 0;
+	}
+	constexpr int32_t kRing = SSI_RX_BUFFER_NUM_SAMPLES;
+	const int32_t frame = ((static_cast<int32_t>(cursor.inputOffsetFrames) + move) % kRing + kRing) % kRing;
+	sourcePos = AudioEngine::getInputBufferStart(mode) + frame * NUM_MONO_INPUT_CHANNELS;
+}
+
 // Only call this after checking that status < RecorderStatus::FINISHED_CAPTURING_BUT_STILL_WRITING
 // Watch out - this could be called during SD writing - including during cardRoutine() for this class!
 void SampleRecorder::feedAudio(std::span<StereoSample> input, bool applyGain, uint8_t gainToApply) {
@@ -1885,6 +1884,8 @@ void SampleRecorder::feedAudio(std::span<StereoSample> input, bool applyGain, ui
 		if (numSamplesBeenRunning < (uint32_t)numSamplesToRunBeforeBeginningCapturing) {
 			int32_t numSamplesTilBeginRecording = numSamplesToRunBeforeBeginningCapturing - numSamplesBeenRunning;
 			numSamplesThisCycle = std::min(numSamplesThisCycle, numSamplesTilBeginRecording);
+			// The frames run past are not the take's: its capture starts after them
+			input = input.subspan(numSamplesThisCycle);
 		}
 
 		// Or, if properly recording...
