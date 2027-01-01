@@ -118,6 +118,8 @@ public:
 		// The distance can overflow. The wrap is part of the sound, so it is kept, but done unsigned to be well defined
 		auto targetSpeed = static_cast<int32_t>(static_cast<uint32_t>(target) - static_cast<uint32_t>(holdValue));
 		speed = speed + numSamples * (multiply_32x32_rshift32(targetSpeed, phaseIncrement >> 8));
+		// bug: does not multiply by num samples so shape varies with load
+		// that's definitely not ideal but the simple fix sounds worse 
 		holdValue = add_saturate(holdValue, speed);
 	}
 
