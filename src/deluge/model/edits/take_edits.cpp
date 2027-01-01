@@ -1,0 +1,88 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#include "model/edits/take_edits.h"
+
+#include "base/error.h"
+#include "model/action/action_logger.h"
+#include "model/action/history.h"
+#include "model/edits/edit.h"
+#include "model/edits/recording.h"
+#include "model/edits/reversible_edit.h"
+#include "model/edits/write_recorder.h"
+#include "model/song/song.h"
+#include "modulation/action/action_type.h"
+#include "playback/recording_pass.h"
+#include "project/capture_stores.h"
+#include "project/lane_write_scope.h"
+
+import std.compat;
+import deluge.base.contract;
+import deluge.commands.history;
+import deluge.project.takes;
+import deluge.project.transaction;
+
+using namespace deluge::site::literals;
+
+namespace deluge::edits {
+
+std::expected<Inverse, Error> MarkTake::apply(Context& ctx) {
+	project::TakeStore& takes = ctx.model.takes;
+	if (!mark_) {
+		if (takes.contains(key_)) {
+			takes.erase(key_, sink<project::TakeRecords>(ctx.model));
+		}
+		return Inverse{};
+	}
+	if (const project::TakeMark* now = takes.find(key_); now == nullptr || *now != *mark_) {
+		*takes.write(key_, sink<project::TakeRecords>(ctx.model)) = *mark_;
+	}
+	return Inverse{};
+}
+
+Error apply_in_pass(Context& ctx, ReversibleEdit& edit, playback::RecordingPass pass) {
+	contract::check(edit.versioned(), "TkVs a pass's write whose undo is not its versions"_f);
+	if (!edit.versioned()) {
+		return Error::BUG;
+	}
+	if (!actionLogger.may_open_step(ActionType::RECORD)) {
+		return apply(ctx, edit, static_cast<Action*>(nullptr)); // no step may hold it: unrecorded
+	}
+	project::Transaction transaction{ctx.model};
+	std::expected<Inverse, Error> inverse = [&] {
+		const RecordInto recording = RecordInto::nested(transaction);
+		const project::LaneWriteScope scope{project::LaneWrite::Edit};
+		const InTransaction in{ctx, &transaction};
+		return edit.apply(ctx);
+	}();
+	if (!inverse) {
+		(void)transaction.take(); // the edit failed with nothing changed
+		return inverse.error();
+	}
+	contract::check(*inverse == nullptr, "TkIv a pass's write with an inverse of its own"_f);
+	const std::expected<commands::StepId, Error> step =
+	    model::history().commit(std::move(transaction), &model::pass_run(pass));
+	if (!step) {
+		return step.error();
+	}
+	if (*step != commands::kNoStep) {
+		model::label_step(*step, ActionType::RECORD);
+	}
+	return Error::NONE;
+}
+
+} // namespace deluge::edits

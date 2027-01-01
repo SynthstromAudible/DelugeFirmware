@@ -20,6 +20,7 @@
 #include "model/action/action_logger.h"
 #include "model/action/logger_steps.h"
 #include "modulation/action/action_type.h"
+#include "playback/recording_pass.h"
 
 import std.compat;
 import deluge.commands.history;
@@ -36,6 +37,42 @@ commands::History& history() {
 
 void label_step(commands::StepId step, ActionType type) noexcept {
 	actionLogger.label_step(step, type);
+}
+
+namespace {
+
+/// @brief A pass's open run.
+struct PassRun {
+	playback::RecordingPass pass;
+	commands::Run run;
+};
+
+/// @return The passes' open runs, oldest first: made after the history, so gone before it at exit.
+std::vector<PassRun>& pass_runs() {
+	(void)history();
+	static std::vector<PassRun> held;
+	return held;
+}
+
+} // namespace
+
+commands::Run& pass_run(playback::RecordingPass pass) {
+	std::vector<PassRun>& runs = pass_runs();
+	const auto at = std::ranges::find(runs, pass, &PassRun::pass);
+	if (at != runs.end()) {
+		return at->run;
+	}
+	return runs.emplace_back(PassRun{.pass = pass, .run = history().begin_run_behind(std::to_underlying(pass))}).run;
+}
+
+void end_pass_runs_before(playback::RecordingPass pass) {
+	std::erase_if(pass_runs(), [&](const PassRun& open) {
+		return std::to_underlying(open.pass) < std::to_underlying(pass); // dropping the handle ends the run
+	});
+}
+
+std::size_t pass_runs_open() noexcept {
+	return pass_runs().size();
 }
 
 } // namespace deluge::model

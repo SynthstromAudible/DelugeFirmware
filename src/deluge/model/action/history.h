@@ -18,6 +18,7 @@
 #pragma once
 
 #include "modulation/action/action_type.h"
+#include "playback/recording_pass.h"
 
 import std.compat;
 import deluge.commands.history;
@@ -29,5 +30,16 @@ namespace deluge::model {
 
 /// @brief The frontend's name for step @p step, given once it is committed: its kind, which commands does not hold.
 void label_step(commands::StepId step, ActionType type) noexcept;
+
+/// @brief [interaction] The records-behind run recording pass @p pass's writes commit into, made on its first use: they
+///        go into the pass's step wherever newer steps have put it. It ends where the pass closes
+///        (end_pass_runs_before()). Valid until the next call. Never on the render tier, which makes no run.
+[[nodiscard]] commands::Run& pass_run(playback::RecordingPass pass);
+
+/// @brief [interaction] Ends the runs of the passes before @p pass: their steps take nothing more.
+void end_pass_runs_before(playback::RecordingPass pass);
+
+/// @return How many passes' runs are open, for the specs.
+[[nodiscard]] std::size_t pass_runs_open() noexcept;
 
 } // namespace deluge::model

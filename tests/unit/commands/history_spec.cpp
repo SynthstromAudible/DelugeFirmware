@@ -186,6 +186,14 @@ describe history("the history's API over a step store", ${
 		expect(run.records_behind()).to_be_true();
 	});
 
+	it("begins a records-behind run for the owner it names", _ {
+		FakeSteps steps;
+		History history{steps};
+		Run run = history.begin_run_behind(7);
+		expect(run.records_behind()).to_be_true();
+		expect(run.state_for(steps)->owner).to_equal(7U);
+	});
+
 	it("records a visit's pairs into its own step", _ {
 		deluge::project::Song song = song_with_output();
 		FakeSteps steps;

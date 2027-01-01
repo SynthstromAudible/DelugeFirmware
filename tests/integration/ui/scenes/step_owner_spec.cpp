@@ -2,13 +2,17 @@
 // pass's RECORD step; past another gesture's step, once undone, or once wiped, it opens a new step at the front.
 
 #include "app/hosts.h"
+#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/action/history.h"
 #include "model/action/step_owner.h"
 #include "model/channel/recording_changes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
+#include "model/edits/edit.h"
+#include "model/edits/take_edits.h"
 #include "model/edits/take_facts.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
@@ -54,6 +58,20 @@ void fill(Action* step, const Clip& clip) {
 	if (step != nullptr) {
 		(void)step->add_fact(deluge::edits::TakeBegan{deluge::project::ClipId{clip.id()}});
 	}
+}
+
+/// @return Whether @p song's take record of @p clip's take is there.
+bool take_marked(const Song& song, const Clip& clip) {
+	return song.project.takes.contains(
+	    deluge::project::TakeKey{.kind = deluge::project::TakeKind::Take, .clip = deluge::project::ClipId{clip.id()}});
+}
+
+/// Marks @p clip's take as @p pass's, in @p pass's step.
+deluge::Error mark_take(Song& song, const Clip& clip, RecordingPass pass) {
+	deluge::edits::Context ctx{song, song.project};
+	deluge::edits::MarkTake mark{{.kind = deluge::project::TakeKind::Take, .clip = deluge::project::ClipId{clip.id()}},
+	                             deluge::project::TakeMark{.serial = std::to_underlying(pass)}};
+	return deluge::edits::apply_in_pass(ctx, mark, pass);
 }
 
 /// The step @p pass records into.
@@ -211,6 +229,35 @@ describe step_owner("an undo step found by its owner", ${
 		take_step->openForAdditions = false;
 		actionLogger.enforce_budget();
 		expect(undo_steps()).to_equal(std::size_t{1});
+		fresh();
+	});
+
+	it("commits an older pass's write into its own step behind a newer one", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		const RecordingPass first = deluge::playback::current_pass();
+		Action* const first_step = step_of(first);
+		fill(first_step, *f.clip);
+		deluge::playback::begin_pass();
+		fill(step_of(deluge::playback::current_pass()), *f.clip);
+		expect(mark_take(*f.song, *f.clip, first)).to_equal(deluge::Error::NONE);
+		expect(undo_steps()).to_equal(std::size_t{2});
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true(); // the later pass's step: the mark stays
+		expect(take_marked(*f.song, *f.clip)).to_be_true();
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true(); // the first pass's: the mark goes with it
+		expect(take_marked(*f.song, *f.clip)).to_be_false();
+		fresh();
+	});
+
+	it("ends a pass's run where its pass closes", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		const RecordingPass first = deluge::playback::current_pass();
+		expect(mark_take(*f.song, *f.clip, first)).to_equal(deluge::Error::NONE);
+		expect(deluge::model::pass_runs_open()).to_equal(std::size_t{1});
+		deluge::playback::begin_pass();
+		deluge::channel::record_take(*f.song);
+		expect(deluge::model::pass_runs_open()).to_equal(std::size_t{0});
 		fresh();
 	});
 
