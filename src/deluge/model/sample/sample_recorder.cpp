@@ -1885,6 +1885,8 @@ void SampleRecorder::feedAudio(std::span<StereoSample> input, bool applyGain, ui
 		if (numSamplesBeenRunning < (uint32_t)numSamplesToRunBeforeBeginningCapturing) {
 			int32_t numSamplesTilBeginRecording = numSamplesToRunBeforeBeginningCapturing - numSamplesBeenRunning;
 			numSamplesThisCycle = std::min(numSamplesThisCycle, numSamplesTilBeginRecording);
+			// The frames run past are not the take's: its capture starts after them
+			input = input.subspan(numSamplesThisCycle);
 		}
 
 		// Or, if properly recording...
