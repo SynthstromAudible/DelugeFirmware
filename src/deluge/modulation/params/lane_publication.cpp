@@ -75,6 +75,18 @@ uint32_t renderMadeCollections = 0;
 #endif
 
 namespace {
+#ifdef DELUGE_HOST
+/// [interaction] laneRenderHolds()
+uint32_t g_laneRenderHolds = 0;
+#endif
+
+/// Counts one hold of the render lane publication takes.
+void noteLaneRenderHold() {
+#ifdef DELUGE_HOST
+	g_laneRenderHolds++;
+#endif
+}
+
 /// Whether a collection was marked or made since the last walk of the song (written by either tier).
 std::atomic<bool> g_anyPending{false};
 /// [interaction] Operations in progress: none may publish until the outermost ends.
@@ -254,6 +266,12 @@ void applyLaneRequests() {
 	}
 }
 
+#ifdef DELUGE_HOST
+uint32_t laneRenderHolds() noexcept {
+	return g_laneRenderHolds;
+}
+#endif
+
 void noteRenderUnpublishedRead() {
 #if ALPHA_OR_BETA_VERSION
 	if (deluge::memory::onRenderTier()) {
@@ -364,6 +382,7 @@ bool LanePublication::settleStaged(ParamCollection& collection) {
 	}
 	// With the render held off, so it cannot take the staged snapshot in between: the published one is then stable
 	AudioExcludedSection masked;
+	noteLaneRenderHold();
 	collection.lanes_.retire_displaced();
 	collection.lanes_.discard_staged();
 	return true;
@@ -576,6 +595,7 @@ bool LanePublication::publish(ParamCollection& collection, ParamManagerForTimeli
 		// The tick re-reads the collection's lanes at its next block, from the new snapshot. Not a MoveSection: its end
 		// would publish again from inside this publish.
 		AudioExcludedSection masked;
+		noteLaneRenderHold();
 		deluge::memory::NoAllocationScope noAllocation;
 		deluge::playback::MaskedSpan span{"publishLanes"};
 		collection.lanes_.publish(ParamCollection::LaneSlot::Owned{next}); // retires the old one, into the room made

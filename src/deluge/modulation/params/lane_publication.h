@@ -60,6 +60,13 @@ extern uint32_t laneRequestOverflows;
 extern uint32_t renderMadeCollections;
 #endif
 
+#ifdef DELUGE_HOST
+/// @return Host builds: how many times lane publication held the render off (a publish, a staged repeat settled):
+///         must stay 0 once lanes ride the song batch. A collection's going unbinds its player under the bind's own
+///         hold, which is not counted here.
+[[nodiscard]] uint32_t laneRenderHolds() noexcept;
+#endif
+
 /// @brief [render] or [interaction] Count a read the render made with no published snapshot, if on the render.
 void noteRenderUnpublishedRead();
 /// @brief [render] Count a read the render made of a lane or param store in the model: a fault. An
