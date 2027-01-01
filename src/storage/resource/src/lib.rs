@@ -1373,6 +1373,8 @@ mod tests {
             s,
             "orphaned, not freed, while the read is in flight"
         );
+        unsafe { resource_release(mgr, p) }; // the requester's late release
+        assert_eq!(leases(s), 1, "a late release leaves the fill its lease");
         assert!(
             unsafe { resource_loader_release_owned(mgr, s) },
             "the fill ends"

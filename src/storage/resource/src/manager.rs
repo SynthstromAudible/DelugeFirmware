@@ -964,14 +964,14 @@ impl Manager {
 
     /// Drops a hard lease on the chunk at `slot` if its generation is still `gen`; the checked
     /// counterpart of `release`. Saturating, so a double release cannot underflow. Returns whether
-    /// the slot matched.
+    /// the slot matched. An orphan matches no token: its lease is the queue's (see `release`).
     pub(crate) fn release_by_slot_gen(&self, slot: u32, gen: u32) -> bool {
         let i = slot as usize;
         if i >= self.chunks.len() {
             return false;
         }
         self.rmw_by_ptr_slot(i, |s| {
-            if s.backing.is_null() || s.generation != gen {
+            if s.backing.is_null() || s.generation != gen || s.orphan != Orphan::No {
                 return false;
             }
             s.leases = s.leases.saturating_sub(1);
@@ -1033,15 +1033,21 @@ impl Manager {
 
     /// Puts a popped chunk whose read failed back on the queue at `priority`, keeping the queue's
     /// lease: the drain's own re-queue, the one way a chunk in flight is queued again. No-op unless
-    /// `slot` is in flight and not an orphan (an orphan's read is the last one it gets).
+    /// `slot` is in flight. An orphan's read is the last one it gets, so an orphan's requeue ends its
+    /// fill instead, as `loader_release_owned` does, and the orphan goes.
     pub(crate) fn loader_requeue_owned(&self, slot: u32, priority: u32) {
         let i = slot as usize;
         if i >= self.chunks.len() {
             return;
         }
-        let _m = Masked::enter();
+        let m = Masked::enter();
         let mut s = self.chunks[i].get();
-        if s.backing.is_null() || !s.in_flight || s.orphan != Orphan::No {
+        if s.backing.is_null() || !s.in_flight {
+            return;
+        }
+        if s.orphan != Orphan::No {
+            drop(m);
+            self.loader_release_owned(slot);
             return;
         }
         s.in_flight = false;
@@ -1094,7 +1100,7 @@ impl Manager {
     /// i.e. whether the chunk was queue-owned rather than enqueued with plain `loader_enqueue`.
     ///
     /// Idempotent, and does not de-queue: the drain calls it on chunks `loader_next` has already
-    /// popped.
+    /// popped. It ends the fill: the chunk is no longer `ChunkSlot::in_flight`.
     pub(crate) fn loader_release_owned(&self, slot: u32) -> bool {
         let i = slot as usize;
         if i >= self.chunks.len() {
@@ -1265,7 +1271,7 @@ impl Manager {
 
     /// Returns whether `loader_next` would return a chunk, without popping anything. Backs
     /// `deluge_streaming_queue_drained`. A ready entry does not count: `loader_next` drops it.
-    fn loader_has_any(&self) -> bool {
+    pub(crate) fn loader_has_any(&self) -> bool {
         let mut found = false;
         self.for_each_queued(|_, s| {
             found = s.leases > 0 && !s.ready;
@@ -1966,7 +1972,8 @@ impl Manager {
     }
 
     /// Frees the resident chunk backing `p` without calling `on_evict`, for an owner discarding a
-    /// chunk itself (e.g. a sample cache truncating its tail). No-op if `p` is not resident.
+    /// chunk itself (e.g. a sample cache truncating its tail). No-op if `p` is not resident, or if
+    /// the loader is reading into it (`ChunkSlot::in_flight`): its backing stays under the read.
     fn evict_chunk(&self, p: *mut u8) {
         let Some(c) = self.find_by_ptr(p) else {
             return;
@@ -1980,6 +1987,9 @@ impl Manager {
             if s.orphan != Orphan::No {
                 return; // its owner is gone, and the loader frees it when its read is over
             }
+            if s.in_flight {
+                return; // the loader is reading into it
+            }
             self.clear_slot(c);
             s
         };
@@ -1988,9 +1998,12 @@ impl Manager {
 
     /// Drops one hard lease on the chunk backing `p`; it stays cached until evicted. Safe from any
     /// context, including an ISR.
+    ///
+    /// An orphan's one lease is the queue's, and its owner's went with the owner, so a late release
+    /// of an orphan is a no-op rather than the lease that keeps it under the loader's read.
     pub(crate) fn release(&self, p: *mut u8) {
         self.rmw_by_ptr(p, |s| {
-            if s.leases > 0 {
+            if s.leases > 0 && s.orphan == Orphan::No {
                 s.leases -= 1;
             }
         });
@@ -3155,6 +3168,20 @@ mod tests {
     /// heap picks the chunk the table scan picks. Returns how many picks overflowed the frontier.
     fn check_against_scan(m: &Manager, assets: &[u32]) -> u32 {
         m.assert_evict_heap_consistent();
+        for (i, c) in m.chunks.iter().enumerate() {
+            let s = c.get();
+            if s.in_flight {
+                assert!(
+                    s.queue_leased,
+                    "slot {i}: a chunk in flight holds the queue's lease"
+                );
+                assert!(!s.queued, "slot {i}: a chunk in flight is not queued");
+                assert!(s.leases >= 1, "slot {i}: a chunk in flight is leased");
+            }
+            if s.orphan != Orphan::No {
+                assert!(s.in_flight, "slot {i}: an orphan is a chunk in flight");
+            }
+        }
         let mut overflows = 0;
         for &protect in core::iter::once(&NONE).chain(assets) {
             let (indexed, overflowed) = m.evict_candidate_indexed(protect);

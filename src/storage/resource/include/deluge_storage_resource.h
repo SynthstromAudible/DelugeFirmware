@@ -190,9 +190,9 @@ void deluge_resource_loader_enqueue(DelugeResource* mgr, uint32_t slot, uint32_t
 /// @brief Enqueue the chunk at `slot` AND take a queue-owned hard lease. [task]
 ///
 /// deluge_resource_loader_next serves only leased chunks (filling an evictable one could write into a
-/// recycled slot) and silently discards the rest, so a caller that cannot hold its own lease until the
-/// load lands — a fire-and-forget "fill this eventually" — must enqueue through this instead, letting
-/// the queue hold the lease the guard requires. Idempotent in the lease: re-enqueueing raises the
+/// recycled slot) and skips the rest, leaving them queued, so a caller that cannot hold its own lease
+/// until the load lands — a fire-and-forget "fill this eventually" — must enqueue through this
+/// instead, letting the queue hold the lease the guard requires. Idempotent in the lease: re-enqueueing raises the
 /// priority as deluge_resource_loader_enqueue does, without taking a second one. Like it, a no-op
 /// (no lease taken) for a chunk that is ready or popped and not yet released.
 ///
