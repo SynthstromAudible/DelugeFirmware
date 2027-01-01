@@ -76,12 +76,6 @@
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/registry.h"
 
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
-
 #include "app/guest.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/instrument/sound_target.h"
@@ -138,6 +132,11 @@ import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.l10n;
 import deluge.ui.widgets.grid.keyboard;
 import deluge.ui.widgets.oled.columns;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using deluge::ui::gfx::Color;
 

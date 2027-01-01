@@ -1,18 +1,17 @@
-#include "ui/shell/board_surfaces.h"
-
+module;
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/display.h"
 #include "libdeluge/signals.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/surfaces.h"
-
 #include <cstddef>
-import std.compat;
 
+module deluge.ui.shell.board_surfaces;
+import std.compat;
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.grid.frame;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.surfaces;
 
 namespace deluge::ui::shell {
 

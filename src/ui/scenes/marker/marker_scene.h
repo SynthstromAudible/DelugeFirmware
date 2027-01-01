@@ -78,7 +78,7 @@
 /// the port's render depend on *why* it was called, which the shell does not tell it.
 ///
 /// @warning **This scene must not raise `Action::Kind::LockInput`**, and does not. See the warning on `Action` in
-///          `ui/shell/scene.h`: it is one bare global bool, it *drops* events rather than deferring them, and
+///          `ui/shell/scene.cppm`: it is one bare global bool, it *drops* events rather than deferring them, and
 ///          `on_exit()` cannot give it back. Legacy's own gate here is `sdRoutineLock` ->
 ///          `REMIND_ME_OUTSIDE_CARD_ROUTINE`
 ///          (`SampleMarkerEditor::padAction`, `SampleMarkerEditor::horizontalEncoderAction`), which defers and retries;
@@ -90,8 +90,6 @@
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/services/view_state.h"
 #include "ui/scenes/services/waveform_paint.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 #include "project/device_settings.h"
 
@@ -111,6 +109,8 @@ import deluge.ui.views.grid.playhead;
 import deluge.ui.views.waveform.peaks;
 import deluge.ui.views.waveform.view;
 import deluge.ui.views.oled.marker;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::instruments::classic {
 struct SoundState;

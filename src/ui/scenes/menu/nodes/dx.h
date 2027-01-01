@@ -28,7 +28,6 @@
 #include "ui/scenes/menu/nodes/detail.h"
 
 #include "ui/scenes/bind/ports/sound_facts.h"
-#include "ui/shell/profile.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
@@ -37,6 +36,7 @@ import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.oled.list;
 import deluge.ui.views.oled.menu;
 import deluge.ui.views.oled.menu_dx;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::menu::nodes {
 

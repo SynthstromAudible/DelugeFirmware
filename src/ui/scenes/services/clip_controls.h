@@ -13,11 +13,11 @@
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 import deluge.ui.widgets.core.led_frame;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::services {
 

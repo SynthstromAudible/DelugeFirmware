@@ -1,8 +1,10 @@
-#pragma once
+module;
 #include "libdeluge/board.h"
-#include "ui/shell/profile.h"
 
-namespace deluge::ui::shell {
+export module deluge.ui.shell.profiles.test_board;
+export import deluge.ui.shell.profile;
+
+export namespace deluge::ui::shell {
 
 /// Test board with 3 OLEDs (128×64): a descriptor for a board whose BSP does not exist yet.
 extern const DelugeBoard kTestBoard;

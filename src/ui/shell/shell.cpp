@@ -1,21 +1,11 @@
-#include "ui/shell/shell.h"
-
+module;
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
 #include "libdeluge/control_surface.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/leds.h"
-#include "ui/shell/notices.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/service.h"
-#include "ui/shell/surfaces.h"
 
+module deluge.ui.shell.shell;
 import std.compat;
-
 import deluge.ui.gfx.grid.tween;
 import deluge.base.text.number_format;
 import deluge.ui.widgets.core.frame_context;
@@ -25,6 +15,15 @@ import deluge.ui.widgets.core.style;
 import deluge.ui.widgets.grid.effects;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.oled.frame;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.leds;
+import deluge.ui.shell.notices;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.service;
+import deluge.ui.shell.surfaces;
 
 namespace deluge::ui::shell {
 
@@ -693,7 +692,7 @@ void Shell::tick(uint32_t now_ms) {
 	// requests those decisions consumed are cleared *here* rather than at the bottom of the tick.
 	// Steps 7 and 8 below both run `router_.apply()`, and a `Repaint`/`RepaintAll` either of them
 	// produces must survive to be acted on -- clearing after them set and wiped it inside one tick
-	// with no reader in between. See the "Repaint requests" invariant on `Shell` (`shell.h`).
+	// with no reader in between. See the "Repaint requests" invariant on `Shell` (`shell.cppm`).
 	router_.clear_repaint_requests();
 	audit_ownership();
 	// 7. Navigation derived from what this tick's render observed.
@@ -718,7 +717,7 @@ void Shell::tick(uint32_t now_ms) {
 		}
 	}
 	// And the grid, for the identical reason. Not folded into the loop above because the grid has
-	// no `SurfaceRole` to look up (`SurfaceRole` in `ui/shell/profile.h`) -- `RepaintAll` is the only action that
+	// no `SurfaceRole` to look up (`SurfaceRole` in `ui/shell/profile.cppm`) -- `RepaintAll` is the only action that
 	// reaches it, through `grid_repaint_requested()`. Without this line the flag is read by the
 	// next tick's step 6 but nothing makes that tick happen any sooner: today `RepaintAll` always
 	// sets the OLED flags as well, so the loop above arms a wake and the grid comes along with it,
@@ -893,7 +892,8 @@ UiContext Shell::make_context(uint32_t now_ms) const {
 	    .sticky = lowering_.sticky(),
 	    .now_ms = now_ms,
 	    .profile = profile_,
-	    .lowering = &lowering_,
+	    .presses = lowering_.presses(),
+	    .hold_time_ms = lowering_.hold_time_ms(),
 	    .acceleration_clock_ms = lowering_.acceleration_clock_ms(),
 	    .reads_board = reads_board_,
 	};
@@ -1078,7 +1078,7 @@ size_t Shell::grid_base() const {
 }
 
 bool Shell::render_oled(OledSurface& s) {
-	// A surface with no style cannot be drawn (`surfaces.h`: "such a surface must not be
+	// A surface with no style cannot be drawn (`surfaces.cppm`: "such a surface must not be
 	// rendered"), and a board profile that leaves one null is a profile bug, not a frame to guess
 	// the metrics for.
 	if (s.style == nullptr) {

@@ -1,8 +1,7 @@
-#pragma once
-
+export module deluge.ui.shell.gesture;
 import std.compat;
 
-namespace deluge::ui::shell {
+export namespace deluge::ui::shell {
 
 /// @brief Something a scene or service is in the middle of, which other parts of the UI and the engine's decisions
 ///        ask about: an audition held, a stutter running, a button held for its chord.

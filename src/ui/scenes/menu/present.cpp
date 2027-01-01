@@ -26,8 +26,6 @@
 
 #include "base/notify/notice_queue.h"
 
-#include "ui/shell/profile.h"
-
 #include "plugin/types/display_mapping.h"
 #include "project/song.h"
 #include "ui/scenes/menu/bindings.h"
@@ -41,6 +39,7 @@ import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
 import deluge.ui.widgets.oled.column_drawings;
 import deluge.ui.widgets.oled.columns;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::menu {
 
@@ -369,7 +368,7 @@ void notify_column(const MenuContext& ctx, const Node& column) {
 	// across the top of the panel, in the display's single popup slot, typed `PopupType::Notification`
 	// (`OLED::displayNotification` in `origin/main:src/deluge/hid/display/oled.cpp`). `notify::notice_notification`
 	// carries exactly that (title, value) pair, and `shell::Notices::drain` draws it as `shell::NotificationScene`, the
-	// slot's port, which is transparent over the menu and takes no input (`ui/shell/notices.h`). It copies into the
+	// slot's port, which is transparent over the menu and takes no input (`ui/shell/notices.cppm`). It copies into the
 	// queue's own slot, so the stack buffers below are enough.
 	//
 	// `displayNotification` refuses first when the item's `showNotification()` is false

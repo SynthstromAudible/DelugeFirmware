@@ -88,11 +88,6 @@
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/scenes/services/note_edit_session.h"
 
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
-
 #include "app/guest.h"
 #include "model/project_bridge/row_stack.h"
 #include "ports/automation_facts.h"
@@ -132,7 +127,6 @@
 #include "storage/multi_range/multisample_range.h"
 #include "support/spec_device.h"
 #include "ui/scenes/keyboard/keyboard_scene.h" // IWYU pragma: keep — defines KeyboardScene, whose members the spec reaches through the root scene
-#include "ui/shell/profile.h"
 
 #include "support/card_access.h"
 #include "support/feature_setting.h"
@@ -175,6 +169,10 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 import deluge.ui.widgets.core.input;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 namespace menu = deluge::ui::scenes::menu;
 namespace nodes = deluge::ui::scenes::menu::nodes;

@@ -34,5 +34,6 @@ deps = [
     "views_grid",
     "views_oled",
     "views_waveform",
+    "shell",
 ]
 link_whole = ["scenes"]

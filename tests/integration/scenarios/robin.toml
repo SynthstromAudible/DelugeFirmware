@@ -41,6 +41,7 @@ deps = [
     "views_grid",
     "views_oled",
     "views_waveform",
+    "shell",
 ]
 
 # What Cargo links the simulator with.

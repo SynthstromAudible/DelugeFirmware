@@ -45,11 +45,6 @@
 #include "ui/scenes/registry.h"
 
 #include "base/notify/notice_queue.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
@@ -87,6 +82,11 @@
 
 import deluge.ui.gfx.oled.icons;
 import deluge.ui.widgets.core.led_frame;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::outputitems;

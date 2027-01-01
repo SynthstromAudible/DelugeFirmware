@@ -112,7 +112,6 @@
 #include "storage/storage_manager.h"
 #include "storage/wave_table/wave_table.h"
 #include "ui/scenes/menu/nodes/sound_osc.h"
-#include "ui/shell/profile.h"
 #include "unit/dsp/wavetable_band_crc.h"
 
 #include "base/notify/message.h"
@@ -156,6 +155,7 @@ import deluge.instruments.classic.audio.voicing;
 import deluge.instruments.classic.patch;
 
 import deluge.serialization.value;
+import deluge.ui.shell.profile;
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases printf to an implementation this
 // harness has no `putchar_` for -- every line below would become an undefined symbol at link time.
 #ifdef printf

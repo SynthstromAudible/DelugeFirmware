@@ -1,13 +1,12 @@
-#pragma once
-
+module;
 /// @file
 /// @brief What a host still decides around the shell's routing while the shell reads the board.
 
-#include "ui/shell/scene.h"
-
+export module deluge.ui.shell.host_forwards;
 import std.compat;
+export import deluge.ui.shell.scene;
 
-namespace deluge::ui::shell {
+export namespace deluge::ui::shell {
 
 /// @brief A host's own arms for the input a scene over the root takes, asked before the scene: what its legacy UI
 ///        ran around feeding the shell, until each is the scenes' and services' own.
@@ -38,7 +37,7 @@ public:
 
 	/// @brief After a pad arriving under a scene stacked over the root went to the root, or a shortcut it pressed was
 	///        taken: either can move the root between its views (the automation view's editor and overview, a kit row).
-	virtual void root_may_have_moved() {}
+	constexpr virtual void root_may_have_moved() {}
 };
 
 } // namespace deluge::ui::shell

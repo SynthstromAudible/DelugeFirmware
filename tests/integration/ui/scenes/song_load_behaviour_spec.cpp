@@ -14,8 +14,6 @@
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/song_load/song_load_scene.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 #include "fakes.h"
 
@@ -27,6 +25,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace {
 

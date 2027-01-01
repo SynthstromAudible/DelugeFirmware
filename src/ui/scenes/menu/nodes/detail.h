@@ -12,7 +12,6 @@
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node.h"
-#include "ui/shell/profile.h"
 
 #include "project/device_settings.h"
 #include "project/setting_group.h"
@@ -21,6 +20,7 @@ import std.compat;
 import deluge.ui.l10n.id;
 import deluge.ui.widgets.oled.value_steps;
 import deluge.ui.widgets.oled.values;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::menu::nodes {
 

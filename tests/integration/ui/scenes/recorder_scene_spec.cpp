@@ -62,15 +62,8 @@
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/root_kinds.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
 #include "util/menu_entry.h"
 #include "util/notify.h"
-
-#include "ui/shell/leds.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/shell.h"
 
 #include "base/notify/dirty_set.h"
 #include "integration/scenarios/slot_coherence.h"
@@ -142,6 +135,12 @@ import deluge.ui.widgets.grid.shortcut_blink;
 import deluge.ui.widgets.oled.threshold_meter;
 import deluge.ui.views.grid.blink;
 import deluge.ui.views.oled.recorder;
+import deluge.ui.shell.leds;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

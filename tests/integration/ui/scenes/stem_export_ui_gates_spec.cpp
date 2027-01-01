@@ -33,13 +33,13 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/bind/ports/root_steps.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
 
 #include <cstdint>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
 
 namespace ne = deluge::ui::test::note_edit;
 namespace cn = deluge::ui::test::clip_note;

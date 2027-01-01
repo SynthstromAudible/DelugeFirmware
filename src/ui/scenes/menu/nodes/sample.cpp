@@ -21,7 +21,6 @@
 #include "ui/scenes/menu/nodes/sample.h"
 #include "ui/scenes/bind/ports/view_actions.h"
 #include "ui/scenes/browser/browser_kind.h"
-#include "ui/shell/scene.h"
 
 #include "ui/scenes/browser/browser_scene.h" // FileBrowserItem::on_focus opens this
 #include "ui/scenes/marker/marker_scene.h"   // MarkerItem::on_focus opens this
@@ -32,11 +31,12 @@
 
 #include "project/sample_marker.h"
 
-#include "ui/shell/profile.h"
 import std.compat;
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.views.oled.menu;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::menu::nodes {
 

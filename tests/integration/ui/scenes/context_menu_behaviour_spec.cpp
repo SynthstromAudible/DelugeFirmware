@@ -8,8 +8,6 @@
 #include "ui/scenes/bind/ports/song_actions.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 #include <cstdint>
 #include <expected>
@@ -18,6 +16,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace {
 

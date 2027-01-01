@@ -29,12 +29,12 @@
 #include "ui/scenes/menu/present.h"
 #include "ui/scenes/menu/value_session.h"
 #include "ui/scenes/menu/walk.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.oled.columns;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::menu {
 

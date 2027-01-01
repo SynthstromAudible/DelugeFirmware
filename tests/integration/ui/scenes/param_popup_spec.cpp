@@ -38,11 +38,6 @@
 #include "ui/scenes/services/param_names.h"
 
 #include "base/notify/notice_queue.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
@@ -69,6 +64,11 @@
 
 import deluge.ui.l10n;
 import deluge.ui.widgets.core.style;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::overlay::kParamPopupSceneKind;
@@ -399,7 +399,7 @@ describe param_popup_spec_body("scenes::overlay::ParamPopupScene", $ {
 
 		// The deadline itself: `remaining_ms()` reaches zero and `after_render()` fires exactly
 		// once, with `Remove` -- never `Pop`, which would also take down anything legitimately
-		// stacked above a passive overlay like this one (`ui/shell/scene.h`'s warning on `Action`).
+		// stacked above a passive overlay like this one (`ui/shell/scene.cppm`'s warning on `Action`).
 		scene.tick(1000);
 		expect(scene.remaining_ms()).to_equal(0u);
 		Result r = scene.after_render();

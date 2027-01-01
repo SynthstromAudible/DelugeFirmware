@@ -4,12 +4,6 @@
 #include "base/notify/notice_queue.h"
 #include "libdeluge/control_surface.h"
 #include "support/mocks/fake_surfaces.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
-
-#include "ui/shell/surfaces.h"
 
 #include <array>
 #include <cstddef>
@@ -32,6 +26,11 @@ import deluge.ui.widgets.core.style;
 import deluge.ui.widgets.grid.effects;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.oled.frame;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
+import deluge.ui.shell.surfaces;
 
 using deluge::ui::gfx::Color;
 using namespace deluge::ui::shell;

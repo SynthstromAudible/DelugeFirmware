@@ -59,8 +59,6 @@
 
 #include "ui/scenes/menu/node.h"
 
-#include "ui/shell/profile.h"
-
 import std.compat;
 
 import deluge.music.core;
@@ -68,6 +66,7 @@ import deluge.ui.widgets.core.frame_context;
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.oled.list;
 import deluge.ui.views.oled.menu;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::menu::nodes {
 

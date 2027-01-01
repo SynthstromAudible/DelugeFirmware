@@ -10,8 +10,6 @@
 #include "ui/scenes/performance/performance_state.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/scenes/session/session_scene.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 
@@ -27,6 +25,8 @@ import deluge.ui.widgets.oled.frame;
 import deluge.ui.views.grid.performance;
 import deluge.ui.views.oled.performance;
 import deluge.ui.views.oled.session_main;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::performance {
 

@@ -20,7 +20,6 @@
 #include "project/param_address.h"
 #include "ui/scenes/menu/nodes/sound_filters.h"
 #include "ui/scenes/registry.h"
-#include "ui/shell/scene.h"
 
 #include "support/fake_menu_shell.h"
 
@@ -36,6 +35,7 @@
 
 import deluge.midi.device_id;
 import deluge.ui.widgets.core.input;
+import deluge.ui.shell.scene;
 
 using namespace deluge::ui::scenes;
 using deluge::project::GlobalCommand;

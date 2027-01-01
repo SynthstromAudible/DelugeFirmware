@@ -1,8 +1,5 @@
 #include "base/notify/dirty_set.h"
 #include "libdeluge/board.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
 
 #include <array>
 #include <cstddef>
@@ -31,6 +28,9 @@ import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.text;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
 
 using deluge::ui::gfx::Color;
 using namespace deluge::ui::shell;

@@ -45,8 +45,6 @@
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/services/waveform_paint.h"
 #include "ui/scenes/slicing/slicer_scene.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 import deluge.base.text.ascii;
@@ -71,6 +69,8 @@ import deluge.ui.views.grid.keyboard;
 import deluge.ui.views.grid.pad_image;
 import deluge.ui.views.grid.waveform;
 import deluge.ui.views.oled.browser;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::browser {
 
@@ -808,7 +808,7 @@ Result BrowserScene::back() {
 Result BrowserScene::close() {
 	// `Remove` naming this scene's own kind, not `Pop`: a notice overlay -- and this scene raises
 	// one on every listing -- can legitimately be pushed above it between the tick that decided to
-	// close and the router applying it, and `Pop` would take that down too (`ui/shell/scene.h`'s note
+	// close and the router applying it, and `Pop` would take that down too (`ui/shell/scene.cppm`'s note
 	// on `Action::Kind::Pop`).
 	// A folder menu over this browser goes with it: in `main` the closing browser takes the UIs above it.
 	Result r;
@@ -1266,7 +1266,7 @@ Result BrowserScene::handle(const UiEvent& event, const UiContext& ctx) {
 	// the event either, and the listing is about to redraw everything underneath the press.
 	//
 	// This scene deliberately does **not** take `Action::Kind::LockInput` -- see the warning on
-	// `Action` (`ui/shell/scene.h`). Three reasons, in order of severity: a scene cannot release that
+	// `Action` (`ui/shell/scene.cppm`). Three reasons, in order of severity: a scene cannot release that
 	// lock from `on_exit()` (which returns `void`), so an external `Pop` mid-listing would deafen
 	// the whole device; the lock *drops* events rather than deferring them, which is the
 	// stem-export/song-load bracket rather than legacy's `waitingForSDRoutineToEnd` (that one is
@@ -1422,7 +1422,7 @@ Result BrowserScene::handle(const UiEvent& event, const UiContext& ctx) {
 		}
 		break;
 
-	// The MIDI kinds (the transport in `ui/shell/scene.h`) are declined here for the reason
+	// The MIDI kinds (the transport in `ui/shell/scene.cppm`) are declined here for the reason
 	// every scene declines them: claiming one means answering `learnable_at(pad)`,
 	// which is the timeline scenes' work. Declining lets `Router::run_chain` carry the
 	// message on to `services::MidiLearn`, which is where legacy's `view.` fallback puts it.

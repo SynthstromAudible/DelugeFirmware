@@ -12,8 +12,6 @@
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 import deluge.base.numeric.int_limits;
@@ -26,6 +24,8 @@ import deluge.ui.widgets.grid.shortcut_blink;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.views.grid.blink;
 import deluge.ui.views.oled.recorder;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::recorder {
 
@@ -338,7 +338,7 @@ Result RecorderScene::after_render() {
 		// `close()`. `Remove` and not `Pop`: a `Working` or `Popup` overlay can legally be
 		// on top of this scene by the time the router applies the action -- the `Working` this very
 		// scene raised on the way to stopping, in fact -- and a blind `Pop` would take that instead.
-		// See the note on `Action::Kind::Pop` in `ui/shell/scene.h`.
+		// See the note on `Action::Kind::Pop` in `ui/shell/scene.cppm`.
 		r.handled = true;
 		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kRecorderSceneKind});
 		return r;
@@ -433,7 +433,7 @@ void RecorderScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
 
 void RecorderScene::leds(deluge::ui::widgets::core::LedFrame& f) {
 	// `opened()`'s LED tail, all seven of it. `LedId` values are `ButtonId` values by
-	// the contract in `ui/shell/profiles/deluge.h`, and legacy's own `IndicatorLED` values are the
+	// the contract in `ui/shell/profiles/deluge.cppm`, and legacy's own `IndicatorLED` values are the
 	// same button matrix coordinates (`origin/main:src/deluge/hid/led/indicator_leds.h`), so each of these is the
 	// same lamp.
 	//
@@ -441,7 +441,7 @@ void RecorderScene::leds(deluge::ui::widgets::core::LedFrame& f) {
 	// `SoundEditor::setLedStates` turns **both** off (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) and this UI
 	// then lights exactly one of them, by `soundEditor.editingKit()` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`,
 	// which is `getCurrentOutputType() == OutputType::KIT` -- the context's own `is_kit`). `LedCompose::compose` runs
-	// the stack bottom to top and the last writer wins (`ui/shell/leds.h`), so declaring them here is what makes the
+	// the stack bottom to top and the last writer wins (`ui/shell/leds.cppm`), so declaring them here is what makes the
 	// recorder's answer the one that shows.
 	constexpr deluge::ui::widgets::core::LedState kOff{deluge::ui::widgets::core::LedState::Kind::Off, 0, 0};
 	constexpr deluge::ui::widgets::core::LedState kOn{deluge::ui::widgets::core::LedState::Kind::On, 0, 0};

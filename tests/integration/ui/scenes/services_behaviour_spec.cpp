@@ -21,8 +21,6 @@
 #include "ui/scenes/services/macro_cell.h"
 #include "ui/scenes/services/record_arming.h"
 #include "ui/scenes/services/track_notices.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 #include <cstdint>
 #include <expected>
@@ -35,6 +33,8 @@
 #include "support/spec_main.h"
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.grid.columns;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace {
 

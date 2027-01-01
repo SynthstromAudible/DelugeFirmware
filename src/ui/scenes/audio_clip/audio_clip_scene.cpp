@@ -43,8 +43,6 @@
 #include "project/timeline_limits.h"
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/waveforms.h"
@@ -79,6 +77,8 @@ import deluge.ui.views.grid.playhead;
 import deluge.ui.views.grid.waveform;
 import deluge.ui.views.waveform.peaks;
 import deluge.ui.views.oled.clip_name;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::audio_clip {
 
@@ -482,7 +482,7 @@ Result AudioClipScene::dispatch(const UiEvent& event, const UiContext& ctx) {
 			return Result::unhandled();
 		}
 
-	// The MIDI kinds (the transport in `ui/shell/scene.h`) are declined here for the reason
+	// The MIDI kinds (the transport in `ui/shell/scene.cppm`) are declined here for the reason
 	// every scene declines them: claiming one means answering `learnable_at(pad)`,
 	// which is the timeline scenes' work. Declining lets `Router::run_chain` carry the
 	// message on to `services::MidiLearn`, which is where legacy's `view.` fallback puts it.
@@ -552,7 +552,7 @@ bool AudioClipScene::deactivate_marker_if_necessary() {
 uint16_t AudioClipScene::clear_clip() {
 	// `buttonAction`'s `BACK` arm's body (`origin/main:src/deluge/gui/views/audio_clip_view.cpp`), minus `main`'s
 	// card-routine defer, which the shell answers with `InputLowering::set_sd_busy` rather than
-	// by asking the scene (`ui/shell/scene.h`'s `Action` warning).
+	// by asking the scene (`ui/shell/scene.cppm`'s `Action` warning).
 	deluge::ui::scenes::bind::ClipWrites* edits = clip_writes();
 	if (!clip_ || edits == nullptr) {
 		return 0;
@@ -590,7 +590,7 @@ Result AudioClipScene::button_action(const UiEvent& event, const UiContext& ctx)
 				// The `setLedState(IndicatorLED::SESSION_VIEW, true)`
 				// (`origin/main:src/deluge/hid/led/indicator_leds.h`) here is `leds()`', which lights SESSION while the
 				// mode holds it. The `uiNeedsRendering(this, 0, 0xFFFFFFFF)` after it is the SIDEBAR only; `RepaintAll`
-				// is the only `Action` that reaches the grid at all (`ui/shell/scene.h`'s table).
+				// is the only `Action` that reaches the grid at all (`ui/shell/scene.cppm`'s table).
 				(void)r.actions.try_push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
 			}
 			return r;
@@ -766,7 +766,7 @@ Result AudioClipScene::pad_action(const UiEvent& event, const UiContext& ctx) {
 
 	// `main`'s `sdRoutineLock` defer in `AudioClipView::padAction`'s main-pad arm, after the TEMPO_ENC grab, has no
 	// counterpart: the shell's SD gate is `InputLowering::set_sd_busy`, which defers and retries rather than asking a
-	// scene (`ui/shell/scene.h`'s `Action` warning names that split).
+	// scene (`ui/shell/scene.cppm`'s `Action` warning names that split).
 	//
 	// `menuShortcutPadAction(x, y, on)`, press and release alike (its first statement writes a latch on either): the
 	// host decides from the shortcut settings and the menu's tables whether the pad is a shortcut. A pad the menu
@@ -1290,8 +1290,8 @@ int32_t AudioClipScene::compute_tick_square() {
 		    // (`origin/main:src/deluge/gui/ui/ui.h`; `ClipView::getTickSquare` in
 		    // `origin/main:src/deluge/gui/views/clip_view.cpp`). The port carries no UI modes on this scene, so the
 		    // first half is true; the second has no counterpart -- a `Scene` cannot ask whether it is the stack's input
-		    // top (`Scene::on_resume` fires on the edge, and `ui/shell/scene.h` records that there is deliberately no
-		    // `on_pause` dual to close the bracket). So this reads true where legacy would read false with something
+		    // top (`Scene::on_resume` fires on the edge, and `ui/shell/scene.cppm` records that there is deliberately
+		    // no `on_pause` dual to close the bracket). So this reads true where legacy would read false with something
 		    // open over the clip view, and the difference is confined to the auto-extending-linear-recording follow.
 		    .ui_idle = true,
 		    .clip_unarmed = fact().value_or(deluge::ui::scenes::bind::AudioClipFact{}).unarmed,

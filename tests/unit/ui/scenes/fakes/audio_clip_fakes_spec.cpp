@@ -18,9 +18,6 @@
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/services/waveform_paint.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/scene.h"
 
 #include "fakes.h"
 #include "support/printers/color_printer.h"
@@ -50,6 +47,9 @@ import deluge.ui.views.grid.pad_image;
 import deluge.ui.views.grid.playhead;
 import deluge.ui.views.waveform.peaks;
 import deluge.ui.views.oled.clip_name;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.scene;
 
 using deluge::ui::gfx::Color;
 

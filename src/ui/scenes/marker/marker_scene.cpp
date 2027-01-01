@@ -20,8 +20,6 @@
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/services/view_state.h"
 #include "ui/scenes/services/waveform_paint.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
@@ -44,6 +42,8 @@ import deluge.ui.views.grid.zoom_slide;
 import deluge.ui.views.waveform.peaks;
 import deluge.ui.views.waveform.view;
 import deluge.ui.views.oled.marker;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::marker {
 
@@ -957,7 +957,7 @@ Result MarkerScene::handle(const UiEvent& event, const UiContext& ctx) {
 		return r;
 	}
 
-	// The MIDI kinds (the transport in `ui/shell/scene.h`) are declined here for the reason
+	// The MIDI kinds (the transport in `ui/shell/scene.cppm`) are declined here for the reason
 	// every scene declines them: claiming one means answering `learnable_at(pad)`,
 	// which is the timeline scenes' work. Declining lets `Router::run_chain` carry the
 	// message on to `services::MidiLearn`, which is where legacy's `view.` fallback puts it.

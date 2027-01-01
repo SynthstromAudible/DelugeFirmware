@@ -20,8 +20,6 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/profile.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 #include <array>
 #include <cstddef>
@@ -39,6 +37,8 @@ import deluge.music.core;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.grid.columns;
 import deluge.ui.views.grid.playhead;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace {
 

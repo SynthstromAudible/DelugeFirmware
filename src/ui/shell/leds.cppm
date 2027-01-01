@@ -1,12 +1,11 @@
-#pragma once
-#include "ui/shell/scene.h"
-#include "ui/shell/service.h"
-#include "ui/shell/surfaces.h"
-
+export module deluge.ui.shell.leds;
 import std.compat;
 import deluge.ui.widgets.core.led_frame;
+export import deluge.ui.shell.scene;
+export import deluge.ui.shell.service;
+export import deluge.ui.shell.surfaces;
 
-namespace deluge::ui::shell {
+export namespace deluge::ui::shell {
 
 /// @brief Is a declared LED lit at \p now_ms?
 ///

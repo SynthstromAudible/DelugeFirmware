@@ -48,9 +48,6 @@
 #include "ui/scenes/menu/voice_usage.h"
 #include "ui/scenes/menu/walk.h"
 #include "ui/scenes/services/menu_entry.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 import deluge.ui.widgets.core.encoder_acceleration;
@@ -60,6 +57,9 @@ import deluge.ui.widgets.grid.effects;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.oled.columns;
 import deluge.ui.widgets.oled.values;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::instrument_clip {
 class InstrumentClipScene;

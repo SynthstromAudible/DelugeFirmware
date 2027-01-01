@@ -1,10 +1,10 @@
 #include "ports/board.h"
 
 #include "board_config.h"
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/profile.h"
 
 import std.compat;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.profile;
 
 namespace deluge::ports::board {
 namespace {

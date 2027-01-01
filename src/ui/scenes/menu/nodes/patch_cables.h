@@ -85,7 +85,6 @@
 #include "instruments/classic/cables.h"
 #include "plugin/types/param_mapping.h"
 #include "ui/scenes/bind/ports/write_sink.h"
-#include "ui/shell/profile.h"
 
 import std.compat;
 import deluge.instruments.classic.params;
@@ -97,6 +96,7 @@ import deluge.ui.widgets.oled.list;
 import deluge.ui.widgets.oled.values;
 import deluge.ui.views.oled.menu;
 import deluge.ui.views.oled.menu_cables;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::menu::nodes {
 

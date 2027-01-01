@@ -36,14 +36,14 @@
 #include "base/notify/notice_queue.h"
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
 import deluge.instruments.classic.patch;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::menu {
 

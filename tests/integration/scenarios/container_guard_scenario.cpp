@@ -131,7 +131,6 @@
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
 #include "support/lane_values.h"
-#include "ui/shell/gesture.h"
 #include "util/functions.h"
 #include "util/structural_edit_probe.h"
 #include "util/synth_noise.h"
@@ -156,6 +155,7 @@
 import deluge.dsp.core;
 import deluge.instruments.classic.patch;
 import deluge.serialization.value;
+import deluge.ui.shell.gesture;
 
 extern void setUIForLoadedSong(Song* song);
 

@@ -30,10 +30,6 @@
 #include "ports/knob_focus.h"
 
 #include "ui/scenes/services/mod_target.h"
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/scene_stack.h"
 
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -63,6 +59,10 @@
 #include "support/spec_main.h"
 
 import deluge.ui.l10n;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.scene_stack;
 
 using namespace deluge::ui::scenes;
 using deluge::modulation::params::Kind;

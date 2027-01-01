@@ -10,9 +10,9 @@
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/midi_learn.h"
-#include "ui/shell/scene.h"
 import std.compat;
 import deluge.ui.widgets.grid.mode_column;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::session {
 

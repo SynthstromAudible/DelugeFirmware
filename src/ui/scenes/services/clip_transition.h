@@ -8,8 +8,6 @@
 #include "project/clip_address.h"
 #include "project/song.h"
 #include "ui/scenes/bind/ports/ports.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/surfaces.h"
 
 import std.compat;
 
@@ -18,10 +16,9 @@ import deluge.ui.gfx.grid.clip_transition;
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.widgets.grid.waveform_collapse;
 import deluge.ui.views.grid.note_keyboard;
-
-namespace deluge::ui::shell {
-class Shell;
-}
+import deluge.ui.shell.scene;
+import deluge.ui.shell.surfaces;
+import deluge.ui.shell.shell;
 
 namespace deluge::ui::scenes::services {
 

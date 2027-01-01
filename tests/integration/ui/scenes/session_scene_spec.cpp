@@ -17,9 +17,6 @@
 #include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/session/session_scene.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/scene.h"
 
 #include "fakes.h"
 
@@ -43,6 +40,9 @@ import deluge.ui.widgets.grid.columns;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.waveform;
 import deluge.ui.views.grid.playhead;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.scene;
 
 using deluge::project::ClipAddress;
 using deluge::project::TrackKind;

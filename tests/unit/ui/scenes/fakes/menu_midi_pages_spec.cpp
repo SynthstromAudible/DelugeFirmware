@@ -13,7 +13,6 @@
 #include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/settings.h"
 #include "ui/scenes/profile.h"
-#include "ui/shell/profile.h"
 
 #include "fakes.h"
 #include "unit/ui/widgets/support/frames.h"
@@ -31,6 +30,7 @@ import deluge.midi.device_id;
 import deluge.ui.l10n.id;
 import deluge.ui.widgets.core.response;
 import deluge.ui.views.oled.menu;
+import deluge.ui.shell.profile;
 
 using deluge::ui::scenes::bind::test::FakeHost;
 using deluge::ui::scenes::menu::MenuContext;

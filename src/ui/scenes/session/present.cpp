@@ -10,7 +10,6 @@
 #include "ui/scenes/bind/ports/session_macros.h"
 #include "ui/scenes/bind/ports/vu_meter.h"
 #include "ui/scenes/session/session_scene.h"
-#include "ui/shell/profile.h"
 
 #include "project/device_settings.h"
 #include "project/track_kind.h"
@@ -46,6 +45,7 @@ import deluge.ui.views.grid.track_sidebar;
 import deluge.ui.views.oled.clip_name;
 import deluge.ui.views.oled.context_menu;
 import deluge.ui.views.oled.session_main;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::session {
 

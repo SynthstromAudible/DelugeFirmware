@@ -21,9 +21,9 @@
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/scenes/session/session_scene.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 import deluge.ui.widgets.core.input;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 namespace deluge::app {
 

@@ -23,10 +23,10 @@
 #include "board_config.h"
 #include "storage/save/view_record.h"
 #include "ui/scenes/save/save_scene.h"
-#include "ui/shell/surfaces.h"
 
 import std.compat;
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.shell.surfaces;
 
 namespace deluge::gui::ui {
 

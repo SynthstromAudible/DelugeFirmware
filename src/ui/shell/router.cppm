@@ -1,13 +1,12 @@
-#pragma once
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/scene_stack.h"
-#include "ui/shell/service.h"
-
+export module deluge.ui.shell.router;
 import std.compat;
+export import deluge.ui.shell.input_lowering;
+export import deluge.ui.shell.profile;
+export import deluge.ui.shell.scene;
+export import deluge.ui.shell.scene_stack;
+export import deluge.ui.shell.service;
 
-namespace deluge::ui::shell {
+export namespace deluge::ui::shell {
 
 /// @brief The services the `Router` consults alongside the scene stack.
 ///
@@ -51,7 +50,7 @@ public:
 	/// @param services The mod-knob/global-controls/MIDI-learn services; unfilled slots default to
 	///                 `null_service()`.
 	/// @param lowering The lowering `LockInput` actions take effect on.
-	Router(SceneStack& stack, Services services, InputLowering& lowering)
+	constexpr Router(SceneStack& stack, Services services, InputLowering& lowering)
 	    : stack_(stack), services_(services), lowering_(lowering) {}
 
 	/// @brief Replace the services this router consults, after construction.
@@ -63,7 +62,7 @@ public:
 	/// construction in the first place.
 	/// @param services The new slots; unfilled ones default to `null_service()`, as at
 	///                 construction.
-	void set_services(Services services) { services_ = services; }
+	constexpr void set_services(Services services) { services_ = services; }
 
 	/// @brief Hand @p event to the global controls alone, applying its result: an input no scene takes, as the tempo
 	///        encoder's turn under a UI over the root.
@@ -149,20 +148,20 @@ public:
 	///        `clear_repaint_requests()`?
 	/// @param role The surface to ask about.
 	/// @return True if requested; false for `SurfaceRole::None`, which keeps its "no surface,
-	///         never matches" meaning here (`surfaces.h`) and is never itself a requestable slot.
+	///         never matches" meaning here (`surfaces.cppm`) and is never itself a requestable slot.
 	bool repaint_requested(SurfaceRole role) const;
 	/// @brief Has a `RepaintAll` action requested the **grid** since the last
 	///        `clear_repaint_requests()`?
 	///
 	/// Separate from `repaint_requested()` because `SurfaceRole` names OLED panels only
-	/// (`SurfaceRole` in `ui/shell/profile.h`) -- there is no role a `Repaint` action could give the grid, so
+	/// (`SurfaceRole` in `ui/shell/profile.cppm`) -- there is no role a `Repaint` action could give the grid, so
 	/// `RepaintAll` is the one action that reaches it and this is the one way to ask.
 	///
 	/// A scene that changes what the *pads* show from `handle()` -- `MarkerScene::handle`'s select
 	/// turn, `BrowserScene::handle`'s -- says so through `RepaintAll`; the grid's own gate is armed
 	/// only by `render_grid`.
 	/// @return True if a `RepaintAll` has been applied since the last clear.
-	bool grid_repaint_requested() const { return grid_repaint_; }
+	[[nodiscard]] constexpr bool grid_repaint_requested() const { return grid_repaint_; }
 	/// @brief Clear every surface's repaint flag, the grid's included.
 	///
 	/// Consumed once a tick, after the shell has read `repaint_requested()` for every surface it
@@ -171,19 +170,19 @@ public:
 
 	/// @brief The most recent `Popup` action's string id, if any.
 	/// @return The string id `apply()` last stored, or 0 if none is pending.
-	uint16_t pending_popup_string() const { return popup_string_; }
+	[[nodiscard]] constexpr uint16_t pending_popup_string() const { return popup_string_; }
 	/// @brief The most recent `Popup` action's popup type.
 	/// @return The `notify::Notice::popup_type` value `apply()` last stored, or 0 if none is
 	///         pending (0 also means "unspecified", per `Action::popup_type`'s own note).
-	uint8_t pending_popup_type() const { return popup_type_; }
+	[[nodiscard]] constexpr uint8_t pending_popup_type() const { return popup_type_; }
 	/// @brief Whether the pending popup shows only if no popup is up.
 	/// @return The `Action::popup_if_free` of the most recent `Popup` action.
-	bool pending_popup_if_free() const { return popup_if_free_; }
+	[[nodiscard]] constexpr bool pending_popup_if_free() const { return popup_if_free_; }
 	/// @brief Clear the pending popup string, type and if-free flag together.
 	///
 	/// Read and cleared by `Notices`; the three are stored and cleared together so a reader
 	/// never sees one updated without the other.
-	void clear_pending_popup() {
+	constexpr void clear_pending_popup() {
 		popup_string_ = 0;
 		popup_type_ = 0;
 		popup_if_free_ = false;
@@ -191,7 +190,7 @@ public:
 
 	/// @brief How many events fell off the end of the chain with nothing handling them.
 	/// @return The count since construction.
-	uint32_t dropped_events() const { return dropped_; }
+	[[nodiscard]] constexpr uint32_t dropped_events() const { return dropped_; }
 
 private:
 	/// @brief The shared chain body: top scene -> `mod_knobs` -> `global_controls` -> `midi_learn`
@@ -204,7 +203,7 @@ private:
 	Scene& target_for(const UiEvent& event);
 
 	/// Real surfaces a `Repaint` action can name -- `Main` through `Aux`. `None` is excluded: it
-	/// keeps `surfaces.h`'s "no surface, never matches" meaning and is never itself a slot (see
+	/// keeps `surfaces.cppm`'s "no surface, never matches" meaning and is never itself a slot (see
 	/// `repaint_requested()`); `RepaintAll` is what sets every one of these flags at once.
 	static constexpr size_t kSurfaceCount = static_cast<size_t>(SurfaceRole::Aux) + 1;
 	// Pins the assumption above to SurfaceRole's actual declaration order (Main, Param0..3, Aux,

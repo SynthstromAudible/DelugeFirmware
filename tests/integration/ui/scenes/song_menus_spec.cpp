@@ -21,8 +21,6 @@
 #include "support/popup_capture.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/root_kinds.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 #include <array>
 #include <cstddef>
@@ -41,6 +39,8 @@ import deluge.music.core;
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.l10n;
 import deluge.ui.widgets.oled.popup;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace {
 

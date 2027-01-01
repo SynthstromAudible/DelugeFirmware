@@ -42,8 +42,6 @@
 #include "ui/scenes/profile.h"
 
 #include "base/notify/notice_queue.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 #include "instruments/classic/cable_acceptance.h"
 #include "instruments/classic/cable_codec.h"
@@ -67,6 +65,8 @@ import deluge.ui.widgets.oled.value_steps;
 import deluge.ui.widgets.oled.values;
 import deluge.ui.views.oled.menu;
 import deluge.ui.views.oled.menu_cables;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::menu::nodes {
 

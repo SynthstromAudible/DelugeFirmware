@@ -40,12 +40,12 @@
 #include "ui/scenes/services/note_turns.h"
 #include "ui/scenes/services/quantize_gesture.h"
 #include "ui/scenes/services/row_edit_notices.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 import deluge.ui.widgets.grid.columns;
 import deluge.ui.views.grid.automation;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::automation {
 

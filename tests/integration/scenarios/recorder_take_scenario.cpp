@@ -69,7 +69,6 @@
 #include "storage/multi_range/multi_range.h"
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/recorder/recorder_scene.h"
-#include "ui/shell/profile.h"
 #include "util/menu_entry.h"
 
 #include "modulation/action/action_type.h"
@@ -86,6 +85,7 @@
 #include <unistd.h>
 #include <utility>
 #include <vector>
+import deluge.ui.shell.profile;
 
 using deluge::storage::load::songLoader;
 

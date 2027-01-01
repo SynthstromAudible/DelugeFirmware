@@ -1,13 +1,14 @@
-#include "ui/shell/input_lowering.h"
+module;
 #include "libdeluge/control_surface.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
+module deluge.ui.shell.input_lowering;
 import std;
 import deluge.base.numeric.int_limits;
 import deluge.ui.widgets.core.encoder_acceleration;
 import deluge.ui.widgets.core.frame_context;
 import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::shell {
 
@@ -144,7 +145,7 @@ void InputLowering::begin_tick(uint32_t now_ms) {
 		case UiEvent::Kind::Button:
 		case UiEvent::Kind::EncoderButton:
 			if (e.button == ButtonId::SelectEnc) {
-				(e.on ? select_edge_ : select_release_edge_) = e.on || !used_up_.has(ButtonId::SelectEnc);
+				(e.on ? select_edge_ : select_release_edge_) = e.on || !presses_.used_up.has(ButtonId::SelectEnc);
 			}
 			else if (e.button == ButtonId::Back && e.on) {
 				back_edge_ = true;
@@ -205,7 +206,7 @@ void InputLowering::end_tick(uint32_t now_ms) {
 	snap_.select_pressed = select_edge_;
 	snap_.back_pressed = back_edge_;
 	snap_.shift = shift();
-	snap_.select_held = held_.has(ButtonId::SelectEnc);
+	snap_.select_held = presses_.held.has(ButtonId::SelectEnc);
 	snap_.pads = std::span<const ui::widgets::core::PadEvent>(pad_events_.begin(), pad_events_.size());
 	sync_snapshot_turns();
 	snap_.held_pads = held_pads_;
@@ -455,7 +456,7 @@ void InputLowering::note_routed_button(ButtonId b, bool on, uint32_t now_ms) {
 		return;
 	}
 	if (b != ButtonId::None && static_cast<size_t>(b) < kButtonCount) {
-		held_.set(b, false);
+		presses_.held.set(b, false);
 	}
 }
 
@@ -485,18 +486,18 @@ void InputLowering::on_button(ButtonId b, bool on, uint32_t now_ms) {
 		// toggle; the shift press
 		// itself re-arms it in `toggle_shift` immediately below.
 		consider_shift_release_for_sticky_ = false;
-		held_.set(b, true);
-		press_time_[i] = now_ms;
+		presses_.held.set(b, true);
+		presses_.pressed_at[i] = now_ms;
 		ever_pressed_.set(b, true);
-		used_up_.set(b, false);
+		presses_.used_up.set(b, false);
 		// Any other press while CROSS_SCREEN is held keeps its release from toggling (`buttonAction`'s
 		// `considerCrossScreenReleaseForCrossScreenMode`)
 		if (b != ButtonId::CrossScreen) {
-			used_up_.set(ButtonId::CrossScreen, true);
+			presses_.used_up.set(ButtonId::CrossScreen, true);
 		}
 	}
 	else {
-		held_.set(b, false);
+		presses_.held.set(b, false);
 	}
 	if (b == ButtonId::Shift) {
 		toggle_shift(on, now_ms);
@@ -504,7 +505,7 @@ void InputLowering::on_button(ButtonId b, bool on, uint32_t now_ms) {
 	if (on && b == ButtonId::SelectEnc) {
 		select_edge_ = true;
 	}
-	if (!on && b == ButtonId::SelectEnc && !used_up_.has(b)) {
+	if (!on && b == ButtonId::SelectEnc && !presses_.used_up.has(b)) {
 		select_release_edge_ = true;
 	}
 	if (on && b == ButtonId::Back) {
@@ -547,19 +548,19 @@ void InputLowering::seed_shift(bool pressed, bool stuck, uint32_t now_ms) {
 	shift_pressed_at_ = now_ms;
 	shift_pressed_ = pressed || stuck;
 	shift_stuck_ = stuck;
-	held_.set(ButtonId::Shift, pressed && !stuck);
+	presses_.held.set(ButtonId::Shift, pressed && !stuck);
 	consider_shift_release_for_sticky_ = false;
 }
 
 void InputLowering::adopt_held(ButtonId b, uint32_t now_ms) {
 	const auto i = static_cast<size_t>(b);
-	if (b == ButtonId::None || i >= kButtonCount || held_.has(b)) {
+	if (b == ButtonId::None || i >= kButtonCount || presses_.held.has(b)) {
 		return;
 	}
-	held_.set(b, true);
-	press_time_[i] = now_ms;
+	presses_.held.set(b, true);
+	presses_.pressed_at[i] = now_ms;
 	ever_pressed_.set(b, true);
-	used_up_.set(b, true);
+	presses_.used_up.set(b, true);
 }
 
 void InputLowering::set_shift_is_sticky(bool sticky) {
@@ -588,7 +589,7 @@ void InputLowering::clear_all_held(uint32_t now_ms) {
 	had_input_ = true;
 	for (size_t i = 1; i < kButtonCount; i++) {
 		const auto b = static_cast<ButtonId>(i);
-		if (held_.has(b)) {
+		if (presses_.held.has(b)) {
 			on_button(b, false, now_ms);
 		}
 	}
@@ -706,14 +707,9 @@ bool InputLowering::next(UiEvent& out) {
 
 // -- Queries ----------------------------------------------------------------------------------
 
-uint32_t InputLowering::held_since(ButtonId b) const {
-	const size_t i = static_cast<size_t>(b);
-	return (i < kButtonCount && held_.has(b)) ? press_time_[i] : 0;
-}
-
 bool InputLowering::was_short_press(ButtonId b, uint32_t now_ms) const {
 	const size_t i = static_cast<size_t>(b);
-	return i < kButtonCount && ever_pressed_.has(b) && (now_ms - press_time_[i]) < cfg_.short_press_ms;
+	return i < kButtonCount && ever_pressed_.has(b) && (now_ms - presses_.pressed_at[i]) < cfg_.short_press_ms;
 }
 
 std::optional<uint32_t> InputLowering::last_press_ms(ButtonId b) const {
@@ -721,7 +717,7 @@ std::optional<uint32_t> InputLowering::last_press_ms(ButtonId b) const {
 	if (i >= kButtonCount || !ever_pressed_.has(b)) {
 		return std::nullopt;
 	}
-	return press_time_[i];
+	return presses_.pressed_at[i];
 }
 
 double InputLowering::calc_next_knob_speed(widgets::core::EncoderRole role, int8_t delta, uint32_t now_ms) {
@@ -739,16 +735,6 @@ void InputLowering::reset_knob_acceleration(widgets::core::EncoderRole role) {
 	if (const auto r = static_cast<size_t>(role); r < kEncoderCount) {
 		knob_acceleration_[r].reset();
 	}
-}
-
-// -- UiContext's lowering-backed queries (declared in scene.h) --------------------------------
-
-bool UiContext::press_used_up(ButtonId b) const {
-	return lowering != nullptr && lowering->press_used_up(b);
-}
-
-uint32_t UiContext::held_since(ButtonId b) const {
-	return lowering != nullptr ? lowering->held_since(b) : 0;
 }
 
 } // namespace deluge::ui::shell

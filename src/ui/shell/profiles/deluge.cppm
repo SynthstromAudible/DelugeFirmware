@@ -1,11 +1,13 @@
-#pragma once
+module;
 #include "libdeluge/board.h"
-#include "ui/shell/profile.h"
+
+export module deluge.ui.shell.profiles.deluge;
 import std.compat;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.style;
+export import deluge.ui.shell.profile;
 
-namespace deluge::ui::shell {
+export namespace deluge::ui::shell {
 
 /// The real Deluge board literal: 18×8 pads (16+2 sidebar columns), 4×9 buttons, 6 encoders, 1 OLED 128×48
 /// visible_top 5.

@@ -28,7 +28,7 @@
 /// it runs, so input waits for it.
 ///
 /// @warning This scene must not raise `Action::Kind::LockInput`, and does not. See the warning on `Action` in
-///          `ui/shell/scene.h`.
+///          `ui/shell/scene.cppm`.
 
 #include "base/notify/dirty_set.h"
 #include "project/clip_address.h"
@@ -43,8 +43,6 @@
 #include "ui/scenes/root_kinds.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 #include "project/device_settings.h"
 #include "project/setting_group.h"
@@ -72,6 +70,8 @@ import deluge.ui.views.grid.clip_sidebar;
 import deluge.ui.views.grid.pad_image;
 import deluge.ui.views.grid.playhead;
 import deluge.ui.views.oled.clip_name;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::project {
 struct DocClip;

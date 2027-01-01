@@ -13,12 +13,6 @@
 #include "ui/scenes/overlay/screensaver_scene.h"
 #include "ui/scenes/registry.h"
 
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
-
 #include "storage/flash_storage.h"
 
 #include "support/mocks/fake_surfaces.h"
@@ -33,6 +27,11 @@
 import deluge.ui.widgets.core.style;
 import deluge.ui.widgets.oled.rainfall;
 import deluge.ui.widgets.oled.starfield;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::overlay::kFrameIntervalMs;

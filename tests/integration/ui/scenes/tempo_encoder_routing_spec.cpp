@@ -17,13 +17,13 @@
 #include "support/note_edit_rig.h"
 #include "support/scene_steps.h"
 
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
 #include <cstdint>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 import deluge.ui.widgets.core.input;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
 
 namespace ne = deluge::ui::test::note_edit;
 namespace script = deluge::ui::test::scene_steps;

@@ -11,9 +11,6 @@
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/services/waveform_paint.h"
 
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-
 #include "base/notify/notice_queue.h"
 
 import std.compat;
@@ -30,6 +27,8 @@ import deluge.ui.views.grid.slicer;
 import deluge.ui.views.grid.waveform;
 import deluge.ui.views.waveform.view;
 import deluge.ui.views.oled.slicer_count;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::slicing {
 
@@ -207,7 +206,7 @@ Result SlicerScene::horizontal_encoder(int32_t offset, bool shift) {
 	// `uiNeedsRendering(this, 0xFFFFFFFF, 0xFFFFFFFF)` -- the PADS only; legacy files no
 	// `renderUIsForOled()` here, because the OLED page shows a count this arm does not change.
 	// `RepaintAll` is nonetheless what it maps to: `SurfaceRole` names OLED panels only, so
-	// `Action::Kind::RepaintAll` is the one action that reaches the grid at all (`ui/shell/scene.h`'s
+	// `Action::Kind::RepaintAll` is the one action that reaches the grid at all (`ui/shell/scene.cppm`'s
 	// `Action` table). The cost is one extra OLED blit per detent of a knob the user is turning --
 	// bounded by input, unlike the timer-armed blits `Scene::timer_repaints()` warns about.
 	(void)r.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});
@@ -591,7 +590,7 @@ Result SlicerScene::button_action(ButtonId b, const UiContext& ctx) {
 			ops_->kill_voices();
 			ops_->restore_full_range();
 		}
-		// `close()`. `Remove` and not `Pop`, for the reason `ui/shell/scene.h`'s note on
+		// `close()`. `Remove` and not `Pop`, for the reason `ui/shell/scene.cppm`'s note on
 		// `Action::Kind::Pop` gives: a `Popup` this scene itself raised can legally be above it by
 		// the time the router applies the action, and a blind `Pop` would take that instead.
 		if (ops_ != nullptr) {
@@ -634,7 +633,7 @@ Result SlicerScene::handle(const UiEvent& event, const UiContext& ctx) {
 	case UiEvent::Kind::Encoder:
 		break;
 
-	// The MIDI kinds (`ui/shell/scene.h`) are declined here, as every non-timeline scene declines them: claiming one
+	// The MIDI kinds (`ui/shell/scene.cppm`) are declined here, as every non-timeline scene declines them: claiming one
 	// means answering `learnable_at(pad)`, which is the timeline scenes' work. Declining lets `Router::run_chain` carry
 	// the message on to `services::MidiLearn`, which is where legacy's `view.` fallback puts it.
 	case UiEvent::Kind::MidiNoteOn:

@@ -85,13 +85,6 @@
 #include "ui/controls/knob_math.h"
 
 #include "ui/scenes/services/mod_target.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/scene_stack.h"
 
 #include "effects/plugin.h"
 #include "instruments/classic/sound_state.h"
@@ -157,7 +150,6 @@
 
 #include "support/current_song.h"
 #include "support/menu_context.h"
-#include "ui/shell/service.h"
 
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
@@ -170,6 +162,14 @@ import deluge.note_devices.arp.params;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.knob_indicator;
 import deluge.ui.widgets.core.led_frame;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.scene_stack;
+import deluge.ui.shell.service;
 
 using deluge::effects::LpfMode;
 
@@ -343,7 +343,7 @@ std::optional<ModLed> port_mod_led(const deluge::ui::widgets::core::LedFrame& fr
 		case deluge::ui::widgets::core::LedState::Kind::Blink:
 		case deluge::ui::widgets::core::LedState::Kind::Shared:
 			// `blinkLed`'s default `initialState` is true (`origin/main:src/deluge/hid/led/indicator_leds.h`), and
-			// `ui/shell/leds.h`'s `led_is_on` reads phase 0 of a blink as lit too, so a freshly
+			// `ui/shell/leds.cppm`'s `led_is_on` reads phase 0 of a blink as lit too, so a freshly
 			// declared blink is lit.
 			return ModLed{true, true};
 		}
@@ -362,7 +362,15 @@ struct DirectCtx {
 	UiContext ctx;
 	/// Both clocks at @p now_ms: the tick's, and the one acceleration is timed on.
 	explicit DirectCtx(uint32_t now_ms = 0)
-	    : ctx{held, pads, false, false, now_ms, deluge::ui::shell::deluge_profile(), nullptr, now_ms} {}
+	    : ctx{held,
+		      pads,
+		      false,
+		      false,
+		      now_ms,
+		      deluge::ui::shell::deluge_profile(),
+		      deluge::ui::shell::kNoPresses,
+		      deluge::ui::shell::kDefaultHoldTimeMs,
+		      now_ms} {}
 };
 
 /// Empty the notice queue, so a case counts only what it raises.
@@ -449,9 +457,9 @@ struct RouteRig {
 	RouteRig& operator=(const RouteRig&) = delete;
 
 	UiContext ctx() const {
-		return UiContext{lowering.held(),   lowering.held_pads(),       lowering.shift(),
-		                 lowering.sticky(), lowering.snapshot().now_ms, lowering.profile(),
-		                 &lowering};
+		return UiContext{lowering.held(),    lowering.held_pads(),       lowering.shift(),
+		                 lowering.sticky(),  lowering.snapshot().now_ms, lowering.profile(),
+		                 lowering.presses(), lowering.hold_time_ms()};
 	}
 };
 

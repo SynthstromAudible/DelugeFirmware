@@ -1,19 +1,19 @@
-#pragma once
+module;
 #include "base/notify/notice_queue.h"
 #include "base/notify/popup_type.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/scene_stack.h"
-#include "ui/shell/service.h"
 
+export module deluge.ui.shell.notices;
 import std.compat;
-
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.widgets.core.state;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.popup;
+export import deluge.ui.shell.profile;
+export import deluge.ui.shell.scene;
+export import deluge.ui.shell.scene_stack;
+export import deluge.ui.shell.service;
 
-namespace deluge::ui::shell {
+export namespace deluge::ui::shell {
 
 /// @name Popup types, as `Notice::popup_type` carries them
 ///
@@ -48,7 +48,7 @@ const char* notice_kind_name(base::notify::Notice::Kind k);
 /// `show()`/`expired()` by `Notices`; a `PopupScene` never reads the notice queue itself.
 class PopupScene final : public Scene {
 public:
-	SceneKind kind() const override { return SceneKind::Popup; }
+	[[nodiscard]] constexpr SceneKind kind() const override { return SceneKind::Popup; }
 
 	/// @brief Replace the popup's contents and (re)arm its timeout.
 	/// @param text       The text to show; copied into a 48-byte buffer (`Notice::text`'s own
@@ -74,12 +74,12 @@ public:
 
 	/// @brief The text last shown, for `.state` "notice" lines and specs.
 	/// @return A NUL-terminated pointer into this scene's own 48-byte buffer.
-	const char* text() const { return text_; }
+	[[nodiscard]] constexpr const char* text() const { return text_; }
 
 	/// @brief The legacy `PopupType` the last `show()` selected, for `.state` "scene Popup/<type>"
 	///        lines and specs.
 	/// @return The type value, already folded (0 -> `General`) by whoever called `show()`.
-	uint8_t popup_type() const { return popup_type_; }
+	[[nodiscard]] constexpr uint8_t popup_type() const { return popup_type_; }
 
 	void render_oled(SurfaceRole role, ui::widgets::oled::OledFrame& frame) override;
 	/// @brief Transparent on every surface: legacy draws a popup onto the image the UI beneath left
@@ -96,15 +96,15 @@ public:
 	/// own) would leave the pads black.
 	///
 	/// @return Always true.
-	bool is_grid_overlay() const override { return true; }
+	[[nodiscard]] constexpr bool is_grid_overlay() const override { return true; }
 	/// @brief Never takes the input of the scene it is drawn over.
 	///
 	/// Legacy routes nothing to a popup, a console line or the working animation: they are images,
 	/// not UIs. See `Scene::input_transparent`.
 	/// @return Always true.
-	bool input_transparent() const override { return true; }
-	[[nodiscard]] bool in_popup_slot() const override { return true; }
-	Result handle(const UiEvent&, const UiContext&) override { return Result::unhandled(); }
+	[[nodiscard]] constexpr bool input_transparent() const override { return true; }
+	[[nodiscard]] constexpr bool in_popup_slot() const override { return true; }
+	constexpr Result handle(const UiEvent& /*event*/, const UiContext& /*ctx*/) override { return Result::unhandled(); }
 
 private:
 	/// @brief `Framed` for every legacy `PopupType` except `NOTIFICATION` -- exactly
@@ -137,7 +137,7 @@ public:
 	/// Legacy's `MAX_NUM_CONSOLE_ITEMS`.
 	static constexpr size_t kMaxItems = 4;
 
-	SceneKind kind() const override { return SceneKind::Console; }
+	[[nodiscard]] constexpr SceneKind kind() const override { return SceneKind::Console; }
 
 	/// @brief Add a line below the ones showing, as legacy's `consoleText` does.
 	/// @param line       The text; wrapped to the strip's width, at most as many lines as fit the panel.
@@ -152,7 +152,7 @@ public:
 	/// @brief Does the strip show anything, as of the last `set_now()` or `append()`? `Notices::tick` takes the scene
 	///        off the stack once it does not.
 	/// @return True while any item is on the panel.
-	[[nodiscard]] bool showing() const { return count_ > 0; }
+	[[nodiscard]] constexpr bool showing() const { return count_ > 0; }
 
 	/// @brief How long until the strip's next animation step.
 	/// @param now_ms The wall clock to measure from.
@@ -162,12 +162,12 @@ public:
 	/// @brief The next animation step, legacy's
 	///        `TimerName::OLED_CONSOLE` (`origin/main:src/deluge/gui/ui_timer_manager.h`); each step repaints.
 	/// @return Milliseconds from the last `set_now()` or `append()`, or `std::nullopt` when nothing is showing.
-	std::optional<uint32_t> next_timer() const override { return remaining_ms(now_ms_); }
+	[[nodiscard]] constexpr std::optional<uint32_t> next_timer() const override { return remaining_ms(now_ms_); }
 
 	void render_oled(SurfaceRole role, ui::widgets::oled::OledFrame& frame) override;
 	/// @brief Always transparent: the console draws only its own strip and leaves the rest of the
 	///        surface for the scene beneath, which must still be drawn.
-	bool oled_transparent(SurfaceRole) const override { return true; }
+	[[nodiscard]] constexpr bool oled_transparent(SurfaceRole /*role*/) const override { return true; }
 	/// @brief A grid overlay that paints nothing.
 	///
 	/// Legacy's popups, console lines and working animation are OLED-only: `sendMainImage`
@@ -178,14 +178,14 @@ public:
 	/// own) would leave the pads black.
 	///
 	/// @return Always true.
-	bool is_grid_overlay() const override { return true; }
+	[[nodiscard]] constexpr bool is_grid_overlay() const override { return true; }
 	/// @brief Never takes the input of the scene it is drawn over.
 	///
 	/// Legacy routes nothing to a popup, a console line or the working animation: they are images,
 	/// not UIs. See `Scene::input_transparent`.
 	/// @return Always true.
-	bool input_transparent() const override { return true; }
-	Result handle(const UiEvent&, const UiContext&) override { return Result::unhandled(); }
+	[[nodiscard]] constexpr bool input_transparent() const override { return true; }
+	constexpr Result handle(const UiEvent& /*event*/, const UiContext& /*ctx*/) override { return Result::unhandled(); }
 
 private:
 	/// One line's box, in panel rows; legacy's `ConsoleItem`.
@@ -221,7 +221,7 @@ private:
 ///        `displayWorkingAnimation`, drawn through the toolkit's `ui::widgets::oled::working()`.
 class WorkingScene final : public Scene {
 public:
-	SceneKind kind() const override { return SceneKind::Working; }
+	[[nodiscard]] constexpr SceneKind kind() const override { return SceneKind::Working; }
 
 	/// @brief Arm the animation and (re)anchor its clock.
 	/// @param word   Legacy's direction switch: `"Loading"` runs right-to-left, anything else
@@ -235,11 +235,11 @@ public:
 	void clear();
 	/// @brief Is the animation currently armed?
 	/// @return True from `arm()` until the next `clear()`.
-	bool armed() const { return armed_; }
+	[[nodiscard]] constexpr bool armed() const { return armed_; }
 
 	void render_oled(SurfaceRole role, ui::widgets::oled::OledFrame& frame) override;
 	/// @brief Always transparent: the animation draws only its own corner box.
-	bool oled_transparent(SurfaceRole) const override { return true; }
+	[[nodiscard]] constexpr bool oled_transparent(SurfaceRole /*role*/) const override { return true; }
 	/// @brief A grid overlay that paints nothing.
 	///
 	/// Legacy's popups, console lines and working animation are OLED-only: `sendMainImage`
@@ -250,14 +250,14 @@ public:
 	/// own) would leave the pads black.
 	///
 	/// @return Always true.
-	bool is_grid_overlay() const override { return true; }
+	[[nodiscard]] constexpr bool is_grid_overlay() const override { return true; }
 	/// @brief Never takes the input of the scene it is drawn over.
 	///
 	/// Legacy routes nothing to a popup, a console line or the working animation: they are images,
 	/// not UIs. See `Scene::input_transparent`.
 	/// @return Always true.
-	bool input_transparent() const override { return true; }
-	Result handle(const UiEvent&, const UiContext&) override { return Result::unhandled(); }
+	[[nodiscard]] constexpr bool input_transparent() const override { return true; }
+	constexpr Result handle(const UiEvent& /*event*/, const UiContext& /*ctx*/) override { return Result::unhandled(); }
 
 private:
 	char word_[8] = {};
@@ -291,7 +291,7 @@ public:
 	/// (`OLED::displayNotification`).
 	static constexpr uint32_t kNotificationMs = 2000;
 
-	SceneKind kind() const override { return SceneKind::Notification; }
+	[[nodiscard]] constexpr SceneKind kind() const override { return SceneKind::Notification; }
 
 	/// @brief Replace the banner's contents and re-arm its lifetime.
 	/// @param title  Copied into a 48-byte buffer (`Notice::text`'s own size), truncated if longer.
@@ -310,25 +310,25 @@ public:
 	uint32_t remaining_ms(uint32_t now_ms) const;
 
 	/// @return The title last shown, NUL-terminated.
-	const char* title() const { return title_; }
+	[[nodiscard]] constexpr const char* title() const { return title_; }
 	/// @return The value last shown, NUL-terminated; empty for a title-only notification.
-	const char* value() const { return value_; }
+	[[nodiscard]] constexpr const char* value() const { return value_; }
 
 	void render_oled(SurfaceRole role, ui::widgets::oled::OledFrame& frame) override;
 	/// @brief Always transparent: it draws its eleven-row top band on `Main` and nothing on any
 	///        other surface, so every surface still needs the scene beneath. Legacy composites
 	///        the popup over the running UI's image (`OLED::sendMainImage`,
 	///        `origin/main:src/deluge/hid/display/oled.cpp`).
-	bool oled_transparent(SurfaceRole) const override { return true; }
+	[[nodiscard]] constexpr bool oled_transparent(SurfaceRole /*role*/) const override { return true; }
 	/// @brief A grid overlay that paints nothing -- see `PopupScene::is_grid_overlay`.
 	/// @return Always true.
-	bool is_grid_overlay() const override { return true; }
+	[[nodiscard]] constexpr bool is_grid_overlay() const override { return true; }
 	/// @brief Never takes input: legacy routes nothing to a popup image -- see
 	///        `PopupScene::input_transparent`.
 	/// @return Always true.
-	bool input_transparent() const override { return true; }
-	[[nodiscard]] bool in_popup_slot() const override { return true; }
-	Result handle(const UiEvent&, const UiContext&) override { return Result::unhandled(); }
+	[[nodiscard]] constexpr bool input_transparent() const override { return true; }
+	[[nodiscard]] constexpr bool in_popup_slot() const override { return true; }
+	constexpr Result handle(const UiEvent& /*event*/, const UiContext& /*ctx*/) override { return Result::unhandled(); }
 
 private:
 	char title_[48] = {};
@@ -351,8 +351,8 @@ public:
 	/// @param console The console scene `drain()` appends to.
 	/// @param working The working scene `drain()`/`tick()` arm, clear, and pop.
 	/// @param notification The banner `drain()` shows and `tick()` expires.
-	Notices(SceneStack& stack, const BoardProfile& profile, PopupScene& popup, ConsoleScene& console,
-	        WorkingScene& working, NotificationScene& notification)
+	constexpr Notices(SceneStack& stack, const BoardProfile& profile, PopupScene& popup, ConsoleScene& console,
+	                  WorkingScene& working, NotificationScene& notification)
 	    : stack_(stack), profile_(profile), popup_(popup), console_(console), working_(working),
 	      notification_(notification) {}
 
@@ -431,10 +431,10 @@ public:
 
 	/// @brief Whether a popup was re-targeted in place since the last call, and clear it. A re-target changes no stack,
 	///        so the shell repaints on this instead: legacy's `popupText` redraws on every call.
-	bool take_popup_retargeted() { return std::exchange(popup_retargeted_, false); }
+	constexpr bool take_popup_retargeted() { return std::exchange(popup_retargeted_, false); }
 	/// @brief How many times a popup was re-targeted in place, for a reader that must not take the flag
 	///        (`Shell::tick_notices`): a change in the count is a re-target since it last looked.
-	[[nodiscard]] uint32_t popup_retargets() const { return popup_retargets_; }
+	[[nodiscard]] constexpr uint32_t popup_retargets() const { return popup_retargets_; }
 
 	/// @brief Remove the popup once it has expired, the working scene once it has been cleared, and
 	///        the console strip once every line it ever showed has gone (`ConsoleScene::showing`).
@@ -479,7 +479,7 @@ public:
 	/// @brief The popup scene's current text, for `.state` "notice" lines.
 	/// @return The text last shown, or an empty (but still valid) NUL-terminated string if none
 	///         has been shown yet.
-	const char* last_popup_text() const { return popup_.text(); }
+	[[nodiscard]] constexpr const char* last_popup_text() const { return popup_.text(); }
 
 	/// @brief The `Notice::Kind` that produced the popup `last_popup_text()` reports, for `.state`
 	///        "notice <Kind> <arg>" lines.
@@ -489,7 +489,7 @@ public:
 	/// an `Action::Kind::Popup` reaches. A console line, a working animation or a cancel never
 	/// touches it, since none of them is what a shown popup came from.
 	/// @return The kind of the most recent popup; `Kind::Text` if no popup has been shown yet.
-	base::notify::Notice::Kind last_notice_kind() const { return last_notice_kind_; }
+	[[nodiscard]] constexpr base::notify::Notice::Kind last_notice_kind() const { return last_notice_kind_; }
 
 	/// @brief The popup this class has stacked, as a host closing over it hands it on: legacy's one display keeps a
 	///        popup up whatever UI closes under it.

@@ -88,12 +88,8 @@
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/registry.h"
-#include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/session/session_scene.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/shell.h"
 #include "unit/ui/gfx/support/pbm.h"
 #include "unit/ui/widgets/support/frames.h"
 #include "util/menu_entry.h"
@@ -121,6 +117,9 @@ import deluge.ui.gfx.color;
 import deluge.ui.gfx.grid.clip_transition;
 import deluge.dsp.fixed.sample_format;
 import deluge.ui.widgets.core.input;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.shell;
 
 namespace deluge::ui::test::note_edit {
 

@@ -54,7 +54,7 @@
 ///      lock from `on_exit()` (which returns `void`) and the lock is one bare global bool with no
 ///      owner, so an external `Pop` mid-listing left the entire device deaf. It is also the wrong
 ///      lock: it *drops* events where legacy's `waitingForSDRoutineToEnd` defers and retries. See
-///      the warning on `Action` in `ui/shell/scene.h`.
+///      the warning on `Action` in `ui/shell/scene.cppm`.
 ///
 #include "base/error.h"
 #include "base/notify/dirty_set.h"
@@ -68,8 +68,6 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/services/waveform_paint.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 
@@ -94,6 +92,8 @@ import deluge.ui.views.grid.pad_image;
 import deluge.ui.views.waveform.peaks;
 import deluge.ui.views.waveform.view;
 import deluge.ui.views.oled.browser;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::browser {
 

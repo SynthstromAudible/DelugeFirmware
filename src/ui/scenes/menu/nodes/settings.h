@@ -85,7 +85,6 @@
 #include "ui/scenes/menu/nodes/roots.h"        // swing_interval_turn
 #include "ui/scenes/menu/nodes/scales.h"       // kDefaultActiveScalesItem
 #include "ui/scenes/menu/relevance.h"
-#include "ui/shell/profile.h"
 
 #include "project/device_settings.h"
 #include "project/features.h"
@@ -96,6 +95,7 @@ import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.oled.value_steps;
 import deluge.ui.widgets.oled.values;
 import deluge.ui.views.oled.menu_readout;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

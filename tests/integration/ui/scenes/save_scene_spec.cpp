@@ -13,9 +13,6 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/save/save_scene.h"
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 #include "base/notify/notice_queue.h"
 
@@ -42,6 +39,9 @@
 import deluge.ui.l10n;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace {
 
@@ -76,8 +76,9 @@ struct Opened {
 template <class SceneT>
 deluge::ui::shell::Result shift_save(SceneT& scene) {
 	const deluge::ui::shell::InputLowering lowering{deluge::ui::scenes::deluge_profile(), {}};
-	const deluge::ui::shell::UiContext ctx{lowering.held(), lowering.held_pads(), true, false, 0, lowering.profile(),
-	                                       &lowering};
+	const deluge::ui::shell::UiContext ctx{
+	    lowering.held(),    lowering.held_pads(),   true, false, 0, lowering.profile(),
+	    lowering.presses(), lowering.hold_time_ms()};
 	return scene.handle(deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Button,
 	                                               .on = true,
 	                                               .button = deluge::ui::shell::ButtonId::Save},
@@ -87,8 +88,9 @@ deluge::ui::shell::Result shift_save(SceneT& scene) {
 /// @brief A press (@p on) or release of @p button delivered to the save scene directly, at @p now_ms.
 deluge::ui::shell::Result press(deluge::ui::shell::ButtonId button, bool on, uint32_t now_ms = 0) {
 	const deluge::ui::shell::InputLowering lowering{deluge::ui::scenes::deluge_profile(), {}};
-	const deluge::ui::shell::UiContext ctx{lowering.held(), lowering.held_pads(), false,    false,
-	                                       now_ms,          lowering.profile(),   &lowering};
+	const deluge::ui::shell::UiContext ctx{
+	    lowering.held(),    lowering.held_pads(),   false, false, now_ms, lowering.profile(),
+	    lowering.presses(), lowering.hold_time_ms()};
 	return sv::save_scene().handle(
 	    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Button, .on = on, .button = button}, ctx);
 }
@@ -281,7 +283,7 @@ describe save_scene("the save browser", $ {
 		const deluge::ui::shell::InputLowering lowering{deluge::ui::scenes::deluge_profile(), {}};
 		const deluge::ui::shell::UiContext ctx{lowering.held(), lowering.held_pads(), lowering.shift(),
 		                                       lowering.sticky(), 0,                   lowering.profile(),
-		                                       &lowering};
+		                                       lowering.presses(), lowering.hold_time_ms()};
 		const auto turn = [&] {
 			(void)sv::save_scene().handle(
 			    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Encoder,
@@ -306,7 +308,7 @@ describe save_scene("the save browser", $ {
 		const deluge::ui::shell::InputLowering lowering{deluge::ui::scenes::deluge_profile(), {}};
 		const deluge::ui::shell::UiContext ctx{lowering.held(), lowering.held_pads(), lowering.shift(),
 		                                       lowering.sticky(), 0,                   lowering.profile(),
-		                                       &lowering};
+		                                       lowering.presses(), lowering.hold_time_ms()};
 		for (int i = 0; i < 5 && sv::save_scene().entered_text() != "LIVE"; ++i) {
 			(void)sv::save_scene().handle(
 			    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Encoder,

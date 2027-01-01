@@ -109,7 +109,7 @@
 ///
 /// @par The completion poll runs under this scene's own popup
 ///
-/// `PopupScene` is not `oled_transparent` (`ui/shell/notices.h`), so `Shell::render_oled`'s
+/// `PopupScene` is not `oled_transparent` (`ui/shell/notices.cppm`), so `Shell::render_oled`'s
 /// transparency walk stops at it: while a popup is up **this scene is
 /// not drawn on the OLED**. That is why the `render_oled` gate arm
 /// above cannot be the poll's only lifeline -- a recording that finished while this scene's own
@@ -130,7 +130,7 @@
 /// completion while its own clipping popup is up, through the grid pass".
 ///
 /// @warning **This scene must not raise `Action::Kind::LockInput`**, and does not. See the warning
-///          on `Action` in `ui/shell/scene.h`. Legacy's own gate here is
+///          on `Action` in `ui/shell/scene.cppm`. Legacy's own gate here is
 ///          `buttonAction`'s `inCardRoutine` -> `REMIND_ME_OUTSIDE_CARD_ROUTINE`
 ///          (`AudioRecorder::buttonAction`), which **defers and retries**; its port is
 ///          `InputLowering::set_sd_busy`, which is deliberately not an `Action` and is not this
@@ -141,8 +141,6 @@
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/bind/ports/take_actions.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 import deluge.base.numeric.int_limits;
@@ -152,6 +150,8 @@ import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.views.grid.blink;
 import deluge.ui.views.oled.recorder;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::recorder {
 

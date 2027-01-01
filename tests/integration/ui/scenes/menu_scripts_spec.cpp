@@ -153,9 +153,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
 
 #include "io/midi/device_registry.h"
 #include "io/midi/midi_device.h"
@@ -224,6 +221,9 @@
 import deluge.midi.protocol;
 import deluge.ui.l10n.id;
 import deluge.instruments.classic.patch;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
 
 using namespace deluge;
 

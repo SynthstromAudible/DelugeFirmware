@@ -6,13 +6,9 @@
 ///
 /// The app installs its shell's lowering at construction. Until then, and with none installed, nothing is held.
 
-#include "ui/shell/profile.h"
-
 import std.compat;
-
-namespace deluge::ui::shell {
-class InputLowering;
-}
+import deluge.ui.shell.profile;
+import deluge.ui.shell.input_lowering;
 
 namespace deluge::ports::board {
 

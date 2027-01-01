@@ -36,7 +36,6 @@
 #include "playback/move_section.h"
 #include "processing/engines/audio_engine.h"
 #include "project/lane_write_scope.h"
-#include "ui/shell/shell.h"
 #include "util/render_model_writes.h"
 
 #include <array>
@@ -49,6 +48,7 @@
 #include <optional>
 #include <string>
 #include <vector>
+import deluge.ui.shell.shell;
 
 namespace {
 

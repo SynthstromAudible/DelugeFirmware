@@ -1,5 +1,5 @@
 #pragma once
-#include "ui/shell/profile.h"
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes {
 

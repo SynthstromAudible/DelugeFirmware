@@ -1,13 +1,14 @@
-#pragma once
+module;
 #include "base/notify/dirty_set.h"
 #include "base/notify/outcome.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/scene.h"
 
+export module deluge.ui.shell.service;
 import std.compat;
 import deluge.ui.widgets.core.led_frame;
+export import deluge.ui.shell.gesture;
+export import deluge.ui.shell.scene;
 
-namespace deluge::ui::shell {
+export namespace deluge::ui::shell {
 
 /// @brief One thing outside the scene stack that also wants first (or last) look at routed
 ///        input: the mod-knob bar, the global transport/shift/record handling, MIDI learn.
@@ -17,8 +18,8 @@ namespace deluge::ui::shell {
 /// pushed or popped and has no render surface of its own. A minimal service overrides nothing at
 /// all: every hook already does nothing and returns "unhandled".
 ///
-/// It lives apart from `router.h` (`Router`/`Services`) so that a class
-/// that only needs the `Service` interface -- `Notices` (`ui/shell/notices.h`), which is a `Service`
+/// It lives apart from `router.cppm` (`Router`/`Services`) so that a class
+/// that only needs the `Service` interface -- `Notices` (`ui/shell/notices.cppm`), which is a `Service`
 /// but neither builds nor calls a `Router` -- does not have to pull in `Router`'s own machinery
 /// just to get its base class.
 class Service {
@@ -29,7 +30,9 @@ public:
 	/// @param event The event.
 	/// @param ctx   The world around it.
 	/// @return Whether the event was handled, and what should happen next.
-	virtual Result handle([[maybe_unused]] const UiEvent& event, [[maybe_unused]] const UiContext& ctx) { return {}; }
+	constexpr virtual Result handle([[maybe_unused]] const UiEvent& event, [[maybe_unused]] const UiContext& ctx) {
+		return {};
+	}
 	/// @brief What a pre-arm asks of the shell before its event goes on.
 	struct PreArm {
 		bool cancel_popup = false; ///< take down whatever holds the popup slot, at once
@@ -41,33 +44,36 @@ public:
 	/// @param event The event.
 	/// @param ctx   The world around it.
 	/// @return What the shell does before the event goes on.
-	virtual PreArm pre_arm([[maybe_unused]] const UiEvent& event, [[maybe_unused]] const UiContext& ctx) { return {}; }
+	constexpr virtual PreArm pre_arm([[maybe_unused]] const UiEvent& event, [[maybe_unused]] const UiContext& ctx) {
+		return {};
+	}
 	/// @brief A button a UI over the root handed down to it, which the root scene declined (`Shell::route_to_root`).
 	/// @param event The button.
 	/// @param ctx   The world around it.
 	/// @return Whether the service took it.
-	virtual Result handed_down_button([[maybe_unused]] const UiEvent& event, [[maybe_unused]] const UiContext& ctx) {
+	constexpr virtual Result handed_down_button([[maybe_unused]] const UiEvent& event,
+	                                            [[maybe_unused]] const UiContext& ctx) {
 		return {};
 	}
 	/// @brief Declare this service's LED and knob-indicator states for the tick.
 	/// @param frame The tick's LED declarations, composed alongside every scene's.
-	virtual void leds([[maybe_unused]] widgets::core::LedFrame& frame) {}
+	constexpr virtual void leds([[maybe_unused]] widgets::core::LedFrame& frame) {}
 	/// @brief An engine's outcome (`base/notify/outcome.h`), handed to every installed service once, in raise order,
 	///        just before the notices drain. A service ignores what it does not present.
-	virtual void on_outcome([[maybe_unused]] const base::notify::Outcome& outcome) {}
+	constexpr virtual void on_outcome([[maybe_unused]] const base::notify::Outcome& outcome) {}
 	/// @brief Take this tick's facts, before any scene does.
 	/// @param dirty The facts raised since the last drain; every scene sees the same set after every service.
-	virtual void on_model_changed([[maybe_unused]] const base::notify::DirtySet& dirty) {}
+	constexpr virtual void on_model_changed([[maybe_unused]] const base::notify::DirtySet& dirty) {}
 	/// @brief Advance any time-based state.
 	/// @param now_ms The tick's wall clock.
 	/// @param dt_ms   Milliseconds since this service was last ticked.
-	virtual void tick([[maybe_unused]] uint32_t now_ms, [[maybe_unused]] uint32_t dt_ms) {}
+	constexpr virtual void tick([[maybe_unused]] uint32_t now_ms, [[maybe_unused]] uint32_t dt_ms) {}
 	/// @brief When this service next needs a `tick()` even with no input.
 	/// @return Milliseconds from now, or `std::nullopt` for "no timer".
 	/// @see timer_repaints, for which surfaces (if any) that deadline arms.
-	virtual std::optional<uint32_t> next_timer() const { return std::nullopt; }
-	/// @return What this service is in the middle of, from its own state (`gesture.h`): none by default.
-	[[nodiscard]] virtual Gestures gestures() const { return {}; }
+	[[nodiscard]] constexpr virtual std::optional<uint32_t> next_timer() const { return std::nullopt; }
+	/// @return What this service is in the middle of, from its own state (`gesture.cppm`): none by default.
+	[[nodiscard]] constexpr virtual Gestures gestures() const { return {}; }
 
 	/// @brief Which surfaces `next_timer()`'s deadline should repaint.
 	///
@@ -108,7 +114,9 @@ public:
 	///          and extend flush_spec's OLED leg to match.
 	///
 	/// @return `{false, false}` by default: the timer is a wake and nothing more.
-	virtual Scene::RepaintSurfaces timer_repaints() const { return {.oled = false, .grid = false}; }
+	[[nodiscard]] constexpr virtual Scene::RepaintSurfaces timer_repaints() const {
+		return {.oled = false, .grid = false};
+	}
 };
 
 /// @brief The "does nothing, claims nothing" `Service` -- the default for every unfilled slot in

@@ -2,16 +2,16 @@
 #include "support/fake_guest_ports.h"
 #include "support/guest_rig.h"
 
-#include "ui/shell/profile.h" // IWYU pragma: keep — host: no previous prototype for function 'guest_encoders_spec' [-Werror,-Wmissing-prototypes]
-#include "ui/shell/profiles/deluge.h" // IWYU pragma: keep — host: no previous prototype for function 'guest_encoders_spec' [-Werror,-Wmissing-prototypes]
-#include "ui/shell/router.h" // IWYU pragma: keep — host: no previous prototype for function 'guest_encoders_spec' [-Werror,-Wmissing-prototypes]
-#include "ui/shell/scene.h"
 #include <cstddef>
 #include <cstdint>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
 
 using namespace guest_rig;
 

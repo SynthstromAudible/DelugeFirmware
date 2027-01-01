@@ -2,10 +2,6 @@
 // rewrite, so they come before anything that includes cppspec.
 #include "libdeluge/control_surface.h"
 #include "support/mocks/fake_surfaces.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 
 #include <array>
 #include <cstddef>
@@ -17,6 +13,10 @@
 #include "support/spec_main.h"
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.oled.frame;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 using namespace deluge::ui::shell;
 
 namespace {

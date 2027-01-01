@@ -24,7 +24,6 @@
 
 #include "ui/scenes/menu/nodes/dx.h"
 #include "ui/scenes/registry.h"
-#include "ui/shell/notices.h"
 
 #include "model/song/song.h"
 #include "ports/browser_host.h"
@@ -40,8 +39,6 @@
 #include "support/dx_rig.h"
 #include "support/printers/sound_record_printer.h"
 #include "support/song_fixture.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "support/menu_context.h"
@@ -67,6 +64,9 @@
 import deluge.ui.gfx.color;
 import deluge.ui.l10n;
 import deluge.ui.views.oled.menu;
+import deluge.ui.shell.notices;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 using deluge::ui::gfx::Color;
 

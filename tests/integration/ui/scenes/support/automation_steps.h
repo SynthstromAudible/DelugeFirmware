@@ -29,8 +29,6 @@
 #include "support/scene_steps.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 
-#include "ui/shell/profile.h"
-
 #include "project/clip_address.h"
 #include "project/param_address.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
@@ -54,6 +52,7 @@
 
 #include "cppspec.hpp"
 import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::test::automation_steps {
 

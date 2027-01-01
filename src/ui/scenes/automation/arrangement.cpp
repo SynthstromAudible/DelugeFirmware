@@ -14,11 +14,11 @@
 #include "ui/scenes/bind/ports/track_audition.h"
 #include "ui/scenes/services/clip_launch.h"
 #include "ui/scenes/services/note_edit_session.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 import deluge.ui.views.grid.automation;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::automation {
 

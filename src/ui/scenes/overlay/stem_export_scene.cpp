@@ -4,12 +4,12 @@
 #include "ui/scenes/overlay/stem_export_scene.h"
 
 #include "ui/scenes/bind/ports/audio_facts.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 import std.compat;
 import deluge.base.text.number_format;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.popup;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::overlay {
 

@@ -61,7 +61,6 @@
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
-#include "ui/shell/profile.h"
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
@@ -83,6 +82,7 @@
 import deluge.instruments.classic.patch;
 import deluge.note_devices.arp.params;
 import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
 
 namespace am = deluge::ui::test::automation;
 namespace script = deluge::ui::test::scene_steps;

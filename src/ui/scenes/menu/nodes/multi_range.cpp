@@ -32,8 +32,6 @@
 #include "ui/scenes/profile.h"
 
 #include "base/notify/notice_queue.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
@@ -47,6 +45,8 @@ import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.list;
 import deluge.ui.widgets.oled.value_steps;
 import deluge.ui.views.oled.menu;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::menu::nodes {
 

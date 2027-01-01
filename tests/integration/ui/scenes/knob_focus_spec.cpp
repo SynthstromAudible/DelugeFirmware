@@ -40,7 +40,6 @@
 #include "support/shell_frame.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/services/mod_knobs.h"
-#include "ui/shell/profiles/deluge.h"
 
 #include "effects/reverb_presets.h"
 #include "host/chains/params.h"
@@ -117,8 +116,6 @@
 
 #include <vector>
 
-#include "ui/shell/gesture.h"
-
 #include "cppspec.hpp"
 import deluge.ui.gfx.color;
 import deluge.ui.l10n;
@@ -126,6 +123,8 @@ import deluge.instruments.classic.params;
 import deluge.ui.widgets.core.knob_indicator;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.grid.columns;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profiles.deluge;
 
 using deluge::storage::load::songLoader;
 using deluge::ui::gfx::Color;

@@ -21,7 +21,6 @@
 #include "ui/scenes/menu/nodes/scales.h"
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/nodes/detail.h"
-#include "ui/shell/scene.h"
 
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -39,6 +38,7 @@ import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.list;
 import deluge.ui.views.oled.menu;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::menu::nodes {
 

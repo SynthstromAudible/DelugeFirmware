@@ -54,7 +54,7 @@
 /// approximation of the rule; it **is** the rule.
 ///
 /// Hence `handle()` gates the `View`-arm group on `stack_.input_top().is_root()`
-/// (`ui/shell/scene.h`'s `Scene::is_root`, added for this) and leaves the tail ungated. With a
+/// (`ui/shell/scene.cppm`'s `Scene::is_root`, added for this) and leaves the tail ungated. With a
 /// non-root scene on top -- a menu, a browser, the marker editor -- `SAVE`, `LOAD`,
 /// `SYNC_SCALING`, `TAP_TEMPO`, `BACK` and shift+`SELECT_ENC` do nothing here, exactly as they do
 /// nothing in legacy: `SoundEditor::buttonAction` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) ends by
@@ -117,7 +117,7 @@
 ///     "otherwise", fill mode, `bind::TransportActions::fill`.
 ///   * **`deluge_signal_write(DELUGE_SIGNAL_SYNC_LED, ...)`** (`PlaybackHandler::setLedStates`).
 ///     The external-clock LED is a board *signal*, not an `IndicatorLED`, so it has no `ButtonId`
-///     and therefore no `ui::LedId` (`ui/shell/profiles/deluge.h`: "LedId values = ButtonId values").
+///     and therefore no `ui::LedId` (`ui/shell/profiles/deluge.cppm`: "LedId values = ButtonId values").
 ///     `LedFrame` cannot express it. Owed to whoever widens the LED surface.
 ///
 /// @par The pre-UI section: verified, not re-ported
@@ -173,7 +173,7 @@
 ///          press timings (`View::buttonAction`'s SAVE and LOAD arms,
 ///          `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)) become milliseconds here;
 ///          `kShortPressTime` is `kSampleRate / 2` (`definitions_cxx.hpp`), which is exactly the 500 ms
-///          `LoweringConfig::short_press_ms` already carries (`ui/shell/input_lowering.h`).
+///          `LoweringConfig::short_press_ms` already carries (`ui/shell/input_lowering.cppm`).
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -186,18 +186,15 @@
 #include "ui/scenes/bind/ports/transport_actions.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/learn_mode.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/scene_stack.h"
-#include "ui/shell/service.h"
 
 import std.compat;
 import deluge.ui.widgets.core.led_frame;
-
-namespace deluge::ui::shell {
-class InputLowering;
-}
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.scene_stack;
+import deluge.ui.shell.service;
+import deluge.ui.shell.input_lowering;
 
 namespace deluge::ui::scenes::services {
 
@@ -239,8 +236,8 @@ public:
 	///                 `Services::midi_learn`; the `no_learn_mode()` default is for a caller that
 	///                 has none (and for a spec that wants a switchable one).
 	///
-	/// @note `lowering` is a **non-const** reference and `UiContext::lowering` is a `const`
-	///       pointer (`ui/shell/scene.h`), so the context cannot serve:
+	/// @note `lowering` is a **non-const** reference because a context's presses (`UiContext::presses`,
+	///       `ui/shell/scene.cppm`) are read-only, so the context cannot serve:
 	/// `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)'s PLAY and RECORD arms
 	///       *write* the used-up bit. `ModKnobs` takes the same argument for the same kind of
 	///       reason.

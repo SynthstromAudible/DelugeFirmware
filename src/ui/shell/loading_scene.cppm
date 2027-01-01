@@ -1,10 +1,11 @@
-#pragma once
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
+export module deluge.ui.shell.loading_scene;
 import deluge.ui.widgets.core.state;
 import deluge.ui.widgets.oled.frame;
+export import deluge.ui.shell.profile;
+export import deluge.ui.shell.scene;
+import std.compat;
 
-namespace deluge::ui::shell {
+export namespace deluge::ui::shell {
 
 /// @brief The stack while a song load has taken every scene down (`Shell::song_loading`): the load's own window.
 ///
@@ -19,12 +20,12 @@ public:
 	/// @brief What the load does with a SELECT turn of @p delta.
 	using SelectTurn = void (*)(int8_t delta);
 	/// @brief The load's answers; either may be null, which leaves that input unanswered.
-	void set_hooks(LoadButton load_button, SelectTurn select_turn) {
+	constexpr void set_hooks(LoadButton load_button, SelectTurn select_turn) {
 		load_button_ = load_button;
 		select_turn_ = select_turn;
 	}
 
-	SceneKind kind() const override { return SceneKind::Loading; }
+	[[nodiscard]] constexpr SceneKind kind() const override { return SceneKind::Loading; }
 
 	/// @brief Restart the working animation from its first frame on every (re-)entry, the same
 	///        "zero re-arms" idiom `WorkingScene::arm()` uses for the same `Blink`.
@@ -33,7 +34,7 @@ public:
 	void render_oled(SurfaceRole role, ui::widgets::oled::OledFrame& frame) override;
 
 	/// @brief The input-taking bottom of the stack while loading, not a passive overlay.
-	bool input_transparent() const override { return false; }
+	[[nodiscard]] constexpr bool input_transparent() const override { return false; }
 	Result handle(const UiEvent& event, const UiContext& ctx) override;
 
 private:

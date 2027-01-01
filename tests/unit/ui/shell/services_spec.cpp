@@ -1,11 +1,6 @@
 #include "base/notify/dirty_set.h"
 #include "libdeluge/control_surface.h"
 #include "support/mocks/fake_surfaces.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/service.h"
-#include "ui/shell/shell.h"
 
 #include <array>
 #include <cstddef>
@@ -20,6 +15,11 @@
 #include "support/spec_main.h"
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.core.style;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.service;
+import deluge.ui.shell.shell;
 using namespace deluge::ui::shell;
 
 namespace {
@@ -29,7 +29,7 @@ constexpr SceneKind kBase = SceneKind::FirstApp;
 
 /// `Mod0`'s seat in `uitest::test_profile_input`'s button matrix (`tests/support/mocks/fake_surfaces.h`'s `/*y0*/`
 /// row, second column) -- the one event shape that reaches the `mod_knobs` step at all
-/// (`Router::route`, `router.h`'s "only consulted when \p event is a mod button ..." note).
+/// (`Router::route`, `router.cppm`'s "only consulted when \p event is a mod button ..." note).
 constexpr uint8_t kMod0X = 1;
 constexpr uint8_t kMod0Y = 0;
 /// `Play`'s seat in the same matrix (`/*y3*/`, ninth column): an ordinary button, so the chain
@@ -174,7 +174,7 @@ struct Rig {
 /// (alongside `Notices`), and `push_refused()` is the only one of the two whose ticking is
 /// observable from outside without a model: with `idle_ms > 0` and an empty screensaver slot, the
 /// deadline comes and the push is refused exactly once, and it takes a `Screensaver::tick` to get
-/// there (`ui/shell/screensaver.h`'s note on `push_refused`). So it is the check that a rebuilt
+/// there (`ui/shell/shell/screensaver.cppm`'s note on `push_refused`). So it is the check that a rebuilt
 /// `service_list_` still carries the shell's own two.
 struct ScreensaverRig {
 	BoardProfile profile = services_profile();

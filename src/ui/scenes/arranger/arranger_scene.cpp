@@ -23,8 +23,6 @@
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/playback_edges.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 import deluge.ui.widgets.core.input;
@@ -33,6 +31,8 @@ import deluge.ui.widgets.core.metrics;
 import deluge.ui.widgets.grid.effects;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.views.oled.session_main;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::arranger {
 

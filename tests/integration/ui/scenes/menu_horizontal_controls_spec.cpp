@@ -53,11 +53,6 @@
 #include "ui/scenes/registry.h"
 
 #include "base/notify/notice_queue.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 
 #include "definitions_cxx.hpp"
 #include "instruments/classic/words.h"
@@ -120,6 +115,11 @@ import deluge.ui.widgets.oled.column_drawings;
 import deluge.ui.widgets.oled.columns;
 import deluge.ui.widgets.oled.meters;
 import deluge.ui.widgets.oled.value_steps;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::l10n::TextId;

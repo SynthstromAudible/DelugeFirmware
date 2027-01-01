@@ -36,7 +36,6 @@
 ///       `Dirty::Oled`, and `MenuLearn` pops when the item it learned into is not the focused one.
 
 #include "ui/scenes/menu/node.h"
-#include "ui/shell/profile.h"
 
 #include "project/device_settings.h"
 
@@ -45,6 +44,7 @@ import deluge.midi.device_id;
 import deluge.ui.widgets.core.frame_context;
 import deluge.ui.widgets.core.response;
 import deluge.ui.views.oled.menu_midi;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::menu::nodes {
 

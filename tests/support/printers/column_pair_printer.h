@@ -18,10 +18,10 @@
 #pragma once
 
 #include "support/printers/color_printer.h"
-#include "ui/shell/surfaces.h"
 
 #include <cstdint>
 #include <ostream>
+import deluge.ui.shell.surfaces;
 
 /// @file
 /// @brief Prints a main-grid column pair in a failed CppSpec comparison, alone or as a container element.

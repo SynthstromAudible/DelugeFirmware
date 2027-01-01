@@ -1,12 +1,14 @@
-#pragma once
+module;
 #include "libdeluge/board.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/surfaces.h"
+
+export module deluge.ui.shell.board_surfaces;
 import std.compat;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.grid.frame;
+export import deluge.ui.shell.profile;
+export import deluge.ui.shell.surfaces;
 
-namespace deluge::ui::shell {
+export namespace deluge::ui::shell {
 
 /// @brief The `SurfaceSet` that talks to real hardware: every sink forwards to libdeluge.
 ///

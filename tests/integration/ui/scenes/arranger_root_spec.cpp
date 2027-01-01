@@ -34,8 +34,6 @@
 #include "support/scene_steps.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/arranger/arranger_scene.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
 
 #include <algorithm>
 #include <array>
@@ -61,6 +59,8 @@
 import deluge.ui.widgets.core.input;
 import deluge.ui.views.oled.clip_name;
 import deluge.ui.views.oled.session_main;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
 
 /// @brief The global MIDI command waiting for the playback's slow routine (`playback/playback_handler.cpp`, no header).
 extern GlobalMIDICommand pendingGlobalMIDICommand;

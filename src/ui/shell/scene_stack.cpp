@@ -1,7 +1,7 @@
-#include "ui/shell/scene_stack.h"
-#include "ui/shell/scene.h"
+module deluge.ui.shell.scene_stack;
 import std.compat;
 import deluge.ui.widgets.grid.effects;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::shell {
 

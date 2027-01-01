@@ -61,7 +61,6 @@
 #include "ui/scenes/bind/ports/view_leds.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/menu_scene.h"
-#include "ui/scenes/menu/node.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/root_scene.h"
@@ -69,9 +68,6 @@
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/knob_push.h"
 #include "ui/scenes/services/mod_target.h"
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
@@ -80,6 +76,9 @@ import deluge.instruments.classic.patch;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.knob_indicator;
 import deluge.ui.widgets.core.led_frame;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::services {
 

@@ -66,12 +66,12 @@
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/error_code.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
 #include "util/synth_noise.h"
 
 import std.compat;
 import deluge.music.core;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
 
 namespace deluge::ports {
 

@@ -15,10 +15,6 @@
 #include "project/song.h"
 #include "project/track_kind.h"
 #include "project/unrecorded.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/scene_stack.h"
 
 #include "fakes.h"
 
@@ -39,6 +35,10 @@
 import deluge.midi.device_id;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.scene_stack;
 
 using deluge::project::GlobalCommand;
 using deluge::project::MidiCommand;

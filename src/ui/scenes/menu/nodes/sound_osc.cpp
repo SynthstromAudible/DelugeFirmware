@@ -21,12 +21,9 @@
 
 #include "ui/scenes/menu/nodes/sound_osc.h"
 #include "instruments/classic/sound_state.h"
-#include "ui/shell/profile.h"
 
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
-
-#include "ui/shell/scene.h"
 
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
@@ -36,6 +33,8 @@ import std.compat;
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.views.oled.menu;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::menu::nodes {
 

@@ -1,9 +1,9 @@
-#pragma once
+export module deluge.ui.shell.profile;
 import std.compat;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.style;
 
-namespace deluge::ui::shell {
+export namespace deluge::ui::shell {
 
 /// @brief Every physical button/encoder-push the shell can name, board-independent.
 ///

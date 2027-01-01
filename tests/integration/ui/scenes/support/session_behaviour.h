@@ -23,7 +23,6 @@
 #include "support/session_rig.h"
 #include "support/session_song.h"
 #include "ui/scenes/session/session_scene.h"
-#include "ui/shell/profile.h"
 
 #include <cstdint>
 #include <memory>
@@ -31,6 +30,7 @@
 #include <string>
 #include <vector>
 import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::test::session_behaviour {
 

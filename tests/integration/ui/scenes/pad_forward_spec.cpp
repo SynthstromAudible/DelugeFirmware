@@ -28,7 +28,6 @@
 #include "support/root_view_is.h"
 #include "support/shell_drive.h"
 #include "support/shell_frame.h"
-#include "ui/shell/profile.h"
 
 #include "app/guest.h"         // deluge::app::guest()
 #include "definitions_cxx.hpp" // kDisplayWidth
@@ -72,9 +71,6 @@
 #include "ui/scenes/rename/rename_scene.h"
 #include "ui/scenes/save/save_scene.h"
 #include "ui/scenes/slicing/slicer_scene.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h" // SceneKind
 
 #include "support/global_guest_menu.h"
 #include "support/menu_over_root.h"
@@ -106,6 +102,9 @@ import deluge.ui.l10n.id;
 import deluge.instruments.classic.patch;
 import deluge.serialization.value;
 import deluge.ui.views.grid.note_keyboard;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 using deluge::ui::gfx::Color;
 

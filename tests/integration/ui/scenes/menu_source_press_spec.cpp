@@ -24,11 +24,6 @@
 #include "ui/scenes/registry.h"
 
 #include "base/notify/notice_queue.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 
 #include "modulation/params/param.h"
 #include "modulation/patch/patch_cable.h"
@@ -62,6 +57,11 @@ import deluge.ui.widgets.oled.list;
 import deluge.ui.widgets.oled.values;
 import deluge.ui.views.oled.menu;
 import deluge.ui.views.oled.menu_cables;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

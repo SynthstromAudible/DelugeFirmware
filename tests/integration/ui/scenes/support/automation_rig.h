@@ -36,8 +36,6 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/root_kinds.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 #include "board_config.h"
 #include "model/action/action.h"
@@ -68,7 +66,6 @@
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/scenes/services/note_edit_session.h"
-#include "ui/shell/shell.h"
 
 #include "definitions_cxx.hpp"
 #include "plugin/types/param.h"
@@ -93,6 +90,9 @@
 
 import deluge.ui.gfx.color;
 import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 namespace deluge::ui::test::automation {
 

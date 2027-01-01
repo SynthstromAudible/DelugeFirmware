@@ -27,10 +27,10 @@
 #include "storage/flash_storage.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
-#include "ui/shell/gesture.h"
 
 import deluge.ui.gfx.palette;
 import deluge.ui.widgets.grid.sidebar;
+import deluge.ui.shell.gesture;
 
 namespace deluge::ports {
 namespace {

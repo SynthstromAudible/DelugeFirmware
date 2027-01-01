@@ -62,8 +62,6 @@
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/root_scene.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
 
@@ -83,6 +81,8 @@ import std.compat;
 import deluge.instruments.classic.types;
 import deluge.instruments.classic.patch;
 import deluge.ui.widgets.core.input;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
 
 namespace deluge::gui::ui {
 namespace {

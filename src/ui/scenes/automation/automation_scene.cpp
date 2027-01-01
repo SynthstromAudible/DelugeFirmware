@@ -39,16 +39,16 @@
 #include "ui/scenes/services/scale_outcome.h"
 #include "ui/scenes/services/song_notices.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 import deluge.base.numeric.int_limits;
 import deluge.ui.widgets.core.input;
 import deluge.ui.views.grid.automation;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::automation {
 
@@ -998,7 +998,7 @@ void AutomationScene::scale_press(project::ClipAddress clip, bool in_scale, cons
 void AutomationScene::scale_release(project::ClipAddress clip, bool in_scale, const UiContext& ctx) {
 	bind::ClipEdits& scale = *ports_->clip_edits;
 	root_flash_.stop();
-	const uint32_t hold_ms = ctx.lowering != nullptr ? ctx.lowering->hold_time_ms() : 100;
+	const uint32_t hold_ms = ctx.hold_time_ms;
 	const std::optional<uint32_t> pressed = std::exchange(scale_pressed_ms_, std::nullopt);
 	if (!pressed || ctx.now_ms - *pressed >= hold_ms) {
 		return;

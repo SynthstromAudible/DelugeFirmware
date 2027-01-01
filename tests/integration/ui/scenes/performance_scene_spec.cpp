@@ -28,7 +28,6 @@
 #include "ui/scenes/performance/performance_state.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/mod_knobs.h"
-#include "ui/shell/profile.h"
 
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
@@ -70,6 +69,7 @@ import deluge.ui.gfx.palette;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.grid.columns;
+import deluge.ui.shell.profile;
 
 using deluge::ui::gfx::Color;
 

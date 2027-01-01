@@ -15,7 +15,6 @@
 #include "ui/scenes/bind/ports/pad_colour.h"
 #include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/services/midi_learn.h"
-#include "ui/shell/profile.h"
 
 import std.compat;
 
@@ -34,6 +33,7 @@ import deluge.ui.views.grid.arrangement;
 import deluge.ui.views.grid.track_sidebar;
 import deluge.ui.views.oled.clip_name;
 import deluge.ui.views.oled.session_main;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::arranger {
 

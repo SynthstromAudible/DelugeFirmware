@@ -1,10 +1,9 @@
-#pragma once
-#include "ui/shell/scene.h"
-
+export module deluge.ui.shell.scene_stack;
 import std.compat;
 import deluge.ui.widgets.grid.effects;
+export import deluge.ui.shell.scene;
 
-namespace deluge::ui::shell {
+export namespace deluge::ui::shell {
 
 /// @brief The scene `SceneStack::top()` reports when the stack is empty.
 ///
@@ -14,8 +13,8 @@ namespace deluge::ui::shell {
 /// test for.
 class NullScene final : public Scene {
 public:
-	SceneKind kind() const override { return SceneKind::Null; }
-	Result handle(const UiEvent&, const UiContext&) override { return Result::unhandled(); }
+	[[nodiscard]] constexpr SceneKind kind() const override { return SceneKind::Null; }
+	constexpr Result handle(const UiEvent& /*event*/, const UiContext& /*ctx*/) override { return Result::unhandled(); }
 };
 
 /// @brief The stack of scenes the shell renders and routes input through, root first.
@@ -52,10 +51,10 @@ public:
 	/// @brief Build an empty stack over \p registry.
 	/// @param registry The scene table, held by reference: it must outlive the stack, and a
 	///                 registry whose span is repointed afterwards is seen by the stack.
-	explicit SceneStack(const SceneRegistry& registry) : reg_(registry) {}
+	constexpr explicit SceneStack(const SceneRegistry& registry) : reg_(registry) {}
 
 	/// @brief The scene table the stack takes its scenes from: a scene by kind, whether or not it is stacked.
-	[[nodiscard]] const SceneRegistry& registry() const { return reg_; }
+	[[nodiscard]] constexpr const SceneRegistry& registry() const { return reg_; }
 
 	/// @name Operations
 	/// Every one of these marks the stack changed, so the shell re-queries greyout and the
@@ -189,18 +188,20 @@ public:
 	/// @brief The bottom scene.
 	/// @return The root scene, or null when the stack is empty.
 	Scene* root();
-	[[nodiscard]] const Scene* root() const { return n_ > 0 ? stack_[0] : nullptr; }
+	[[nodiscard]] constexpr const Scene* root() const { return n_ > 0 ? stack_[0] : nullptr; }
 	/// @brief A count that moves whenever the bottom scene is entered or left: a root pushed onto an empty stack,
 	///        replaced, inserted or popped. Equal counts mean the same visit of the same root.
-	[[nodiscard]] uint32_t root_generation() const { return root_generation_; }
+	[[nodiscard]] constexpr uint32_t root_generation() const { return root_generation_; }
 	/// @brief How many scenes are on the stack.
-	size_t depth() const { return n_; }
+	[[nodiscard]] constexpr size_t depth() const { return n_; }
 	/// @brief The whole stack, root first, for a render pass that walks it bottom-up.
-	std::span<Scene* const> scenes() const { return std::span<Scene* const>{stack_.data(), n_}; }
+	[[nodiscard]] constexpr std::span<Scene* const> scenes() const {
+		return std::span<Scene* const>{stack_.data(), n_};
+	}
 	/// @brief The id a stacked scene was entered with.
 	/// @param i Index from the root (0) to the top (`depth() - 1`).
 	/// @return The id, or a default-constructed `SceneId` when \p i is out of range.
-	SceneId id_at(size_t i) const { return i < n_ ? ids_[i] : SceneId{}; }
+	[[nodiscard]] constexpr SceneId id_at(size_t i) const { return i < n_ ? ids_[i] : SceneId{}; }
 	/// @brief The greyout of the topmost scene that asks for one.
 	///
 	/// Legacy's `getUIGreyoutColsAndRows` (`origin/main:src/deluge/gui/ui/ui.cpp`): the open UIs are asked top down
@@ -236,7 +237,7 @@ public:
 	///        touched nothing. The host uses it to tell the engine what the stack's scenes decide
 	///        (`ports/legacy_ui_modes.h`'s `send_engine_decisions`), so it holds no state the observer may not read.
 	/// @param observer What to call; null for none.
-	void set_observer(void (*observer)()) { observer_ = observer; }
+	constexpr void set_observer(void (*observer)()) { observer_ = observer; }
 
 private:
 	/// @brief Save \p scene's state into its kind's slot and mark the slot valid.

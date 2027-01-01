@@ -11,7 +11,7 @@
 ///       own state) and are never needed to lay out a `Node` tree as data.
 ///
 /// @note `OledFrame`, `UiEvent`, `UiContext` and `Result` are likewise forward declared rather than
-///       pulled in via `ui/widgets/oled/frame.cppm` / `ui/shell/scene.h`: `CustomItem::draw`/`handle` only ever
+///       pulled in via `ui/widgets/oled/frame.cppm` / `ui/shell/scene.cppm`: `CustomItem::draw`/`handle` only ever
 ///       *declare* those types here (as references, or as a return type never invoked from this
 ///       header), which never requires a complete type, so this header stays free of the shell's
 ///       and the oled toolkit's own dependency closures.
@@ -39,12 +39,7 @@ import deluge.ui.widgets.oled.meters;
 import deluge.ui.widgets.oled.value_steps;
 import deluge.ui.widgets.oled.values;
 import deluge.ui.views.oled.menu;
-
-namespace deluge::ui::shell {
-struct UiEvent;
-struct UiContext;
-struct Result;
-} // namespace deluge::ui::shell
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::menu {
 
@@ -173,10 +168,6 @@ constexpr uint8_t patched_byte(ParamRef p) {
 /// @brief Forward declared only -- see the file-level note. Defined in `menu/context.h` (a later task).
 struct MenuContext;
 } // namespace deluge::ui::scenes::menu
-
-namespace deluge::ui::shell {
-struct UiEvent;
-} // namespace deluge::ui::shell
 
 namespace deluge::ui::scenes::menu {
 

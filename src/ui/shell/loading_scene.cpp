@@ -1,10 +1,9 @@
-#include "ui/shell/loading_scene.h"
-
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
+module deluge.ui.shell.loading_scene;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.popup;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::shell {
 

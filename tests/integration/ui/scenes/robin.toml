@@ -44,5 +44,6 @@ deps = [
     "views_grid",
     "views_oled",
     "views_waveform",
+    "shell",
 ]
 private_deps = ["test_paths", "scenes_fakes", "spec_main", "cppspec"]

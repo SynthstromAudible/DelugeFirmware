@@ -35,7 +35,6 @@
 
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/root_kinds.h"
-#include "ui/shell/profile.h"
 
 #include "definitions_cxx.hpp"
 #include "project/param_address.h"
@@ -45,6 +44,7 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.shell.profile;
 
 namespace script = deluge::ui::test::scene_steps;
 namespace am = deluge::ui::test::automation;

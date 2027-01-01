@@ -32,11 +32,11 @@
 
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
-#include "ui/shell/profile.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
 import deluge.ui.widgets.core.response;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::menu::nodes {
 

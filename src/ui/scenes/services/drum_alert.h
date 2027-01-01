@@ -6,11 +6,11 @@
 ///        blink is lit for `kFastFlashTime` and then returns the LED to its state from before.
 
 #include "project/drum_type.h"
-#include "ui/shell/profile.h"
 
 import std.compat;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.core.metrics;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::services {
 

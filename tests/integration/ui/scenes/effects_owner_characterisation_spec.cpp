@@ -47,10 +47,10 @@
 #include "support/song_fixture.h"
 
 #include "support/printers/effect_sections_printer.h"
-#include "ui/shell/gesture.h"
 #include "util/functions.h"
 
 #include "cppspec.hpp"
+import deluge.ui.shell.gesture;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace params = deluge::modulation::params;

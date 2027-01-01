@@ -35,12 +35,6 @@
 #include "ui/scenes/registry.h"
 
 #include "base/notify/notice_queue.h"
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 
 #include "base/error.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -87,6 +81,12 @@ import deluge.ui.l10n;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.style;
 import deluge.ui.widgets.oled.frame;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::l10n::TextId;
@@ -170,7 +170,7 @@ struct Rig {
 
 	/// @brief Tear the stack down, so every scene's `on_exit` always runs.
 	///
-	/// `ContextMenuScene` is a process singleton (`ui/shell/scene.h`'s `SceneState` cache): an example
+	/// `ContextMenuScene` is a process singleton (`ui/shell/scene.cppm`'s `SceneState` cache): an example
 	/// that left it -- or anything pushed above it -- on the stack would make the NEXT example's
 	/// `on_enter` see stale state instead of a fresh one, the cross-contamination
 	/// `support/recorder_scene_fixtures.h`'s `~Rig` was written to stop (a leaked recorder there makes the next

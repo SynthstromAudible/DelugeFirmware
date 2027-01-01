@@ -172,7 +172,6 @@
 #include "instruments/classic/settings.h"
 #include "plugin/types/plugin_id.h"
 #include "plugin/types/setting.h"
-#include "ui/shell/profile.h"
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -180,6 +179,7 @@
 import deluge.ui.l10n.id;
 import deluge.instruments.classic.params;
 import deluge.note_devices.arp.params;
+import deluge.ui.shell.profile;
 
 namespace menu = deluge::ui::scenes::menu;
 namespace nodes = deluge::ui::scenes::menu::nodes;

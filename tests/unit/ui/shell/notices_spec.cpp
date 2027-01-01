@@ -1,8 +1,4 @@
 #include "base/notify/notice_queue.h"
-#include "ui/shell/notices.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/scene_stack.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include <algorithm>
@@ -28,6 +24,10 @@ import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.repaint_gate;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.oled.popup;
+import deluge.ui.shell.notices;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.scene_stack;
 
 using deluge::ui::gfx::Color;
 using namespace deluge::ui::shell;

@@ -1,8 +1,10 @@
-#include "test_board.h"
-#include "deluge.h"
+module;
 #include "libdeluge/board.h"
-#include "ui/shell/profile.h"
+
+module deluge.ui.shell.profiles.test_board;
 import deluge.ui.widgets.core.style;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::shell {
 

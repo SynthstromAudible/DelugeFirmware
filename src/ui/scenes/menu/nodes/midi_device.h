@@ -107,7 +107,6 @@
 
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
-#include "ui/shell/profile.h"
 
 #include "plugin/types/display_mapping.h"
 
@@ -117,6 +116,7 @@ import deluge.ui.widgets.core.frame_context;
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.oled.values;
 import deluge.ui.views.oled.menu;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::menu::nodes {
 

@@ -109,12 +109,12 @@
 #include "ui/scenes/menu/nodes/sample.h"       // the six bespoke items this subtree's nodes point at
 #include "ui/scenes/menu/nodes/sound_dx7.h"    // the DX7's columns, OSC1's in DX7 mode
 #include "ui/scenes/menu/relevance.h"
-#include "ui/shell/profile.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
 import deluge.instruments.classic.params;
 import deluge.ui.widgets.core.response;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

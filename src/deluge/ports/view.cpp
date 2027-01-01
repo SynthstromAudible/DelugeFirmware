@@ -10,13 +10,13 @@
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/arranger/arranger_state.h"
 #include "ui/scenes/root_scene.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/scene_stack.h"
-#include "ui/shell/shell.h"
 
 import std.compat;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.scene_stack;
+import deluge.ui.shell.shell;
 
 namespace deluge::ports::view {
 namespace {

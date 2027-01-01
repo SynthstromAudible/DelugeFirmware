@@ -17,7 +17,6 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/validate.h"
-#include "ui/shell/scene.h" // ui::shell::Result -- CustomItem::handle returns one by value
 
 #include "support/fake_shortcuts.h"
 
@@ -33,6 +32,7 @@
 import deluge.base.containers.fixed_vector;
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.oled.value_steps;
+import deluge.ui.shell.scene;
 
 using namespace deluge::ui::scenes::menu;
 namespace params = deluge::modulation::params;

@@ -1,22 +1,9 @@
-#pragma once
+module;
 #include "base/notify/dirty_set.h"
 #include "libdeluge/control_surface.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/host_forwards.h"
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/loading_scene.h"
-#include "ui/shell/mirror.h"
-#include "ui/shell/notices.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/scene_stack.h"
-#include "ui/shell/screensaver.h"
-#include "ui/shell/service.h"
-#include "ui/shell/surfaces.h"
 
+export module deluge.ui.shell.shell;
 import std.compat;
-
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.base.containers.fixed_vector;
 import deluge.ui.widgets.core.frame_context;
@@ -24,8 +11,21 @@ import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.core.style;
 import deluge.ui.widgets.grid.effects;
+export import deluge.ui.shell.gesture;
+export import deluge.ui.shell.host_forwards;
+export import deluge.ui.shell.input_lowering;
+export import deluge.ui.shell.loading_scene;
+export import :mirror;
+export import deluge.ui.shell.notices;
+export import deluge.ui.shell.profile;
+export import deluge.ui.shell.router;
+export import deluge.ui.shell.scene;
+export import deluge.ui.shell.scene_stack;
+export import :screensaver;
+export import deluge.ui.shell.service;
+export import deluge.ui.shell.surfaces;
 
-namespace deluge::ui::shell {
+export namespace deluge::ui::shell {
 
 /// @brief How long BACK is held before it leaves the scene over the root (legacy's `LONG_PRESS_DURATION`), in ms.
 inline constexpr uint32_t kBackHoldMs = 400;
@@ -54,7 +54,7 @@ struct ShellConfig {
 	/// @brief The period, in milliseconds, at which a frame-driven scene is woken (`Scene::frame_driven`).
 	///
 	/// The board's frame rate for animations that redraw every frame rather than at a deadline. The Deluge's is its
-	/// graphics routine's period, `kGraphicsRoutineMs` (`profiles/deluge.h`).
+	/// graphics routine's period, `kGraphicsRoutineMs` (`profiles/deluge.cppm`).
 	uint32_t frame_ms = 15;
 };
 
@@ -92,7 +92,7 @@ const char* scene_kind_name(SceneKind k);
 ///
 /// # The tick window
 ///
-/// `InputLowering` is a begin/feed/end machine (`input_lowering.h`, "The tick"), and
+/// `InputLowering` is a begin/feed/end machine (`input_lowering.cppm`, "The tick"), and
 /// `begin_tick()` is what clears the tick's claims, press edges and `had_input_this_tick`.
 /// Input, however, arrives *between* ticks -- the board polls and calls `on_board_event` long
 /// before `tick()` runs -- so the shell cannot open the window at the top of `tick()` without
@@ -214,7 +214,7 @@ public:
 	///        on `song_loading(false)` and on a bare `Dirty::SongSwapped` (see `apply_dirty`).
 	/// @param hooks The hooks; a default-constructed `SongHooks` (`root_for_song == nullptr`)
 	///              makes both paths a no-op -- see their own docs.
-	void set_song_hooks(SongHooks hooks) { song_hooks_ = hooks; }
+	constexpr void set_song_hooks(SongHooks hooks) { song_hooks_ = hooks; }
 
 	/// @brief Re-supply `ShellConfig::screensaver_idle_ms` after the settings behind it changed.
 	///
@@ -231,7 +231,7 @@ public:
 	/// are set. `ui/scenes/registry.h`'s boot-wiring note is the in-tree record; the firmware's host calls
 	/// it.
 	/// @param idle_ms The new idle period in milliseconds; 0 is off.
-	void set_screensaver_idle_ms(uint32_t idle_ms) {
+	constexpr void set_screensaver_idle_ms(uint32_t idle_ms) {
 		// `config_` is kept in step so it stays the description of the shell it is a member of;
 		// nothing else reads this field after construction, and a copy that disagreed with the
 		// service would be the next reader's trap.
@@ -243,27 +243,27 @@ public:
 	///        instead of feeding: legacy's `Screensaver::noteActivity()`
 	///        (`origin/main:src/deluge/hid/display/screensaver.cpp`).
 	/// @param now_ms The wall clock the input arrived at.
-	void note_activity(uint32_t now_ms) { screensaver_.note_activity(now_ms); }
+	constexpr void note_activity(uint32_t now_ms) { screensaver_.note_activity(now_ms); }
 
 	/// @brief Set the host's screensaver inhibitors: stem export running, or a permanent-looking popup up (legacy
 	///        `Screensaver::timerEvent`'s `isPermanentPopupPresent() || stemExport.processStarted` check,
 	///        `origin/main:src/deluge/hid/display/screensaver.cpp`), which `shell::Screensaver::tick`
-	///        (`src/ui/shell/screensaver.cpp`) obeys while the shell runs. The working animation is the shell's own and
-	///        needs no fact.
+	///        (`src/ui/shell/shell/screensaver.cpp`) obeys while the shell runs. The working animation is the shell's
+	///        own and needs no fact.
 	/// @param inhibit Whether either holds now.
-	void set_screensaver_inhibit(bool inhibit) { screensaver_.set_inhibit(inhibit); }
+	constexpr void set_screensaver_inhibit(bool inhibit) { screensaver_.set_inhibit(inhibit); }
 	/// @brief Whether `tick` drains the notice queue: the host gives it to whichever consumer shows notices now, so
 	///        one consumer pops each notice, as `main`'s one `display` does. True unless the host says otherwise.
-	void set_owns_notices(bool owns) { owns_notices_ = owns; }
+	constexpr void set_owns_notices(bool owns) { owns_notices_ = owns; }
 	/// @brief Pop every queued engine outcome and hand it to each service in `service_list_`, in raise order. `tick`
 	///        and `tick_notices` call it just before they drain the notices, so a presenter's notices show that tick.
 	void drain_outcomes();
 	/// @brief Whether the shell reads the board itself (`UiContext::reads_board`); false until the host says.
-	void set_reads_board(bool reads) { reads_board_ = reads; }
+	constexpr void set_reads_board(bool reads) { reads_board_ = reads; }
 	/// @brief The host's own arms around routing while the shell reads the board (`HostForwards`); null for none.
-	void set_host_forwards(HostForwards* forwards) { host_forwards_ = forwards; }
+	constexpr void set_host_forwards(HostForwards* forwards) { host_forwards_ = forwards; }
 	/// @brief `set_owns_notices`'s value.
-	bool owns_notices() const { return owns_notices_; }
+	[[nodiscard]] constexpr bool owns_notices() const { return owns_notices_; }
 	/// @brief Show the notices while nothing else may run: drain the queue, time the notice scenes, and redraw only
 	///        them over the main panel's last frame as it stood beneath them. The host calls it while no view is
 	///        current (a song swap), when no scene may read the song; legacy's one display kept compositing its
@@ -274,7 +274,7 @@ public:
 	/// @brief Whether `render_oled` draws the scenes the notices show (`Popup`, `Notification`, `Console`, `Working`)
 	///        and an application's popup-slot scene (the knob value popup); they stay stacked, timed and replaced
 	///        either way. True unless the host says otherwise.
-	void set_draws_notice_popups(bool draws) {
+	constexpr void set_draws_notice_popups(bool draws) {
 		if (draws != draws_notice_popups_) {
 			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 		}
@@ -282,7 +282,7 @@ public:
 	}
 	/// @brief Whether `render_oled` draws the notification banner, whatever `set_draws_notice_popups` says of the other
 	///        notice scenes; it stays stacked, timed and replaced either way. True unless the host says otherwise.
-	void set_draws_notification(bool draws) {
+	constexpr void set_draws_notification(bool draws) {
 		if (draws != draws_notification_) {
 			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 		}
@@ -291,7 +291,7 @@ public:
 
 	/// @brief The clock encoder acceleration is timed on for the next tick (`UiContext::acceleration_clock_ms`).
 	/// @param ms The host's reading of that clock, in milliseconds.
-	void set_acceleration_clock_ms(uint32_t ms) { lowering_.set_acceleration_clock_ms(ms); }
+	constexpr void set_acceleration_clock_ms(uint32_t ms) { lowering_.set_acceleration_clock_ms(ms); }
 
 	/// @brief Restyle the menus' highlighting on every surface and repaint them: the host calls it at boot from the
 	///        card's setting and whenever the setting changes.
@@ -318,7 +318,7 @@ public:
 	/// @param loading True as loading starts, false once the song is ready.
 	void song_loading(bool loading);
 	/// @brief Install the load's answers to its window's LOAD, SELECT push and SELECT turn (`LoadingScene::set_hooks`).
-	void set_load_window_hooks(LoadingScene::LoadButton load_button, LoadingScene::SelectTurn select_turn) {
+	constexpr void set_load_window_hooks(LoadingScene::LoadButton load_button, LoadingScene::SelectTurn select_turn) {
 		loading_.set_hooks(load_button, select_turn);
 	}
 	/// @brief Lower and route the input fed since the last tick, with nothing rendered: the load's window, where no
@@ -333,7 +333,7 @@ public:
 	/// @brief Wire (or, with `nullptr`, unwire) the sysex/MIDI display mirror `flush` drives after
 	///        every real blit of the `Main` surface.
 	/// @param sink The mirror sink, or `nullptr` to stop mirroring.
-	void set_mirror(MirrorSink sink) { mirror_.sink = sink; }
+	constexpr void set_mirror(MirrorSink sink) { mirror_.sink = sink; }
 
 	/// @brief Start (or replace) the grid's tween.
 	///
@@ -446,7 +446,7 @@ public:
 	/// @brief The presses that went live to the root stay held there, and their releases go to whatever takes the input
 	///        then: a screen opened over the root that reads the root's held presses itself (the note-row editor, whose
 	///        audition pads select its row) takes their releases as `main`'s current UI does.
-	void forget_live_pads() { live_pads_ = widgets::core::PadMask{}; }
+	constexpr void forget_live_pads() { live_pads_ = widgets::core::PadMask{}; }
 	/// @}
 
 	/// @brief Take or release the host's hold on the SD-routine lock, deferring board input while it is held.
@@ -471,17 +471,17 @@ public:
 	///         `ShellConfig::frame_ms` after the last, or at its own `next_timer()` when that is sooner. So a scene
 	///         that animates every frame (the audio clip's play cursor) costs one wake per frame, not one per tick,
 	///         and a host that schedules on this value runs at the frame rate.
-	std::optional<uint32_t> next_wake() const { return next_wake_; }
+	[[nodiscard]] constexpr std::optional<uint32_t> next_wake() const { return next_wake_; }
 	/// @brief The router, for a spec that asks what it dropped.
 	/// @return The router.
-	const Router& router() const { return router_; }
+	[[nodiscard]] constexpr const Router& router() const { return router_; }
 	/// @brief `next_wake()`, asked between ticks: a fact raised since the last tick is a wake now.
 	///
 	/// `next_wake()` is computed at the bottom of each tick, so it cannot know of a fact a legacy
 	/// callback raised since; the shell's own slot of the dirty set does.
 	/// @param now_ms The clock now.
 	/// @return \p now_ms while the shell has facts to drain, else `next_wake()`.
-	std::optional<uint32_t> next_wake(uint32_t now_ms) const {
+	[[nodiscard]] constexpr std::optional<uint32_t> next_wake(uint32_t now_ms) const {
 		return base::notify::dirty().pending(base::notify::DirtyConsumer::Shell) ? std::optional<uint32_t>{now_ms}
 		                                                                         : next_wake_;
 	}
@@ -499,39 +499,39 @@ public:
 	/// detents (`InputLowering::discard_pending`).
 	void discard_pending_input();
 	/// @brief Whether input was fed since the last tick: the tick window is open.
-	bool input_pending() const { return tick_open_; }
+	[[nodiscard]] constexpr bool input_pending() const { return tick_open_; }
 
 	/// @name Inspection
 	/// @{
-	SceneStack& stack() { return stack_; }
-	[[nodiscard]] const SceneStack& stack() const { return stack_; }
+	constexpr SceneStack& stack() { return stack_; }
+	[[nodiscard]] constexpr const SceneStack& stack() const { return stack_; }
 	/// @brief How many times the pad grid has been drawn: a step that drew it changed this. Test-only inspection: no
 	///        scene or host decides from it.
-	[[nodiscard]] uint32_t grid_renders() const { return grid_renders_; }
-	InputLowering& lowering() { return lowering_; }
-	Notices& notices() { return notices_; }
+	[[nodiscard]] constexpr uint32_t grid_renders() const { return grid_renders_; }
+	constexpr InputLowering& lowering() { return lowering_; }
+	constexpr Notices& notices() { return notices_; }
 	/// @brief The slots `set_services` last installed, for a host or a spec that wants to say which
 	///        objects are wired in without owning them itself.
-	const Services& services() const { return services_; }
+	[[nodiscard]] constexpr const Services& services() const { return services_; }
 	/// @return Every gesture the stack's scenes and the services are in the middle of.
 	[[nodiscard]] Gestures gestures() const;
-	const SurfaceSet& surfaces() const { return surfaces_; }
+	[[nodiscard]] constexpr const SurfaceSet& surfaces() const { return surfaces_; }
 	/// @brief The topmost non-empty `greyout_mask()` on the stack (`SceneStack::topmost_greyout`),
 	///        as re-queried on the last tick the stack changed.
-	widgets::grid::GreyoutMask greyout() const { return greyout_; }
+	[[nodiscard]] constexpr widgets::grid::GreyoutMask greyout() const { return greyout_; }
 	/// @return Whether the greyout is fading in or out
 	///         (`PadLEDs::reassessGreyout` (`origin/main:src/deluge/hid/led/pad_leds.h`)'s fade), not yet at its
 	/// strength.
-	[[nodiscard]] bool greyout_fading() const { return greyout_fade_.has_value(); }
+	[[nodiscard]] constexpr bool greyout_fading() const { return greyout_fade_.has_value(); }
 	/// @return The clock the last tick ran at: a tick there again draws what is current with no time passing.
-	[[nodiscard]] uint32_t last_tick_ms() const { return last_ms_; }
+	[[nodiscard]] constexpr uint32_t last_tick_ms() const { return last_ms_; }
 	/// @brief The greyout fading in or out finished at once, as main's
 	///        `PadLEDs::skipGreyoutFade` (`origin/main:src/deluge/hid/led/pad_leds.h`): a view swapped in under a fade
 	/// shows its greyout settled.
 	void skip_greyout_fade();
 	/// @brief How many LED declarations were dropped for naming a board LED past
 	///        `LedFrame::kMaxEntries`.
-	uint32_t leds_dropped() const { return leds_dropped_; }
+	[[nodiscard]] constexpr uint32_t leds_dropped() const { return leds_dropped_; }
 	/// @brief Whether board LED @p led blinked on a shared phase at the last frame's LED derivation (an LED blinking is
 	///        on and off on the board in turn, so its state alone does not say so).
 	/// @brief Restart @p rate's shared blink from @p at_ms, as a `blinkLed` from outside the scenes does
@@ -539,14 +539,14 @@ public:
 	///        that rate starts its phase again); the next tick applies it.
 	/// @param rate  The phase to restart.
 	/// @param at_ms When it was asked for, on the shell's clock.
-	void restart_blink(widgets::core::BlinkRate rate, uint32_t at_ms) {
+	constexpr void restart_blink(widgets::core::BlinkRate rate, uint32_t at_ms) {
 		pending_blink_restarts_[std::to_underlying(rate)] = at_ms;
 	}
 	/// @brief Where @p rate's shared blink last (re)started (`Shell::derive_leds`).
-	[[nodiscard]] const widgets::core::BlinkPhase& blink_phase(widgets::core::BlinkRate rate) const {
+	[[nodiscard]] constexpr const widgets::core::BlinkPhase& blink_phase(widgets::core::BlinkRate rate) const {
 		return blink_phases_[std::to_underlying(rate)];
 	}
-	[[nodiscard]] bool led_blinking(widgets::core::LedId led) const {
+	[[nodiscard]] constexpr bool led_blinking(widgets::core::LedId led) const {
 		const auto i = static_cast<size_t>(led);
 		return i < shared_rate_.size() && shared_rate_[i] >= 0;
 	}
@@ -555,10 +555,10 @@ public:
 	/// @return 0 normally; 1 once the screensaver service has latched itself off, which is what
 	///         `screensaver_idle_ms > 0` does on an application that has not registered a
 	///         screensaver scene.
-	uint32_t screensaver_push_refused() const { return screensaver_.push_refused(); }
+	[[nodiscard]] constexpr uint32_t screensaver_push_refused() const { return screensaver_.push_refused(); }
 	/// @brief The idle period the screensaver service is running on; 0 while it is switched off.
 	///        What `set_screensaver_idle_ms` last installed, or `ShellConfig`'s value if nothing has.
-	uint32_t screensaver_idle_ms() const { return screensaver_.idle_ms(); }
+	[[nodiscard]] constexpr uint32_t screensaver_idle_ms() const { return screensaver_.idle_ms(); }
 	/// @}
 
 	/// @brief The shell's half of the UI test harness's `.state` snapshot.

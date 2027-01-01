@@ -75,7 +75,6 @@
 
 #include "base/notify/notice_queue.h"
 #include "instruments/classic/cables.h"
-#include "ui/shell/input_lowering.h" // claim_covers -- MenuScene::owns
 
 #include "base/notify/dirty_set.h"
 #include "plugin/types/param_mapping.h"
@@ -83,8 +82,6 @@
 #include "ui/scenes/menu/chains.h"
 #include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/menu/walk.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
@@ -100,6 +97,9 @@ import deluge.ui.widgets.oled.value_steps;
 import deluge.ui.widgets.oled.values;
 import deluge.ui.views.grid.pad_image;
 import deluge.ui.views.oled.menu;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::menu {
 
@@ -1555,7 +1555,7 @@ Result MenuScene::after_render_navigation() {
 		// The write raises its own `notify::Dirty` facts (`bindings.cpp`), which repaint the
 		// surfaces those name; `RepaintAll` covers what a commit changed *off* this surface (a
 		// mod-knob indicator, the automation grid). Never `Action{Repaint, SurfaceRole::None}`,
-		// which is a documented no-op (`Action::Kind::Repaint`'s doc in `ui/shell/scene.h`).
+		// which is a documented no-op (`Action::Kind::Repaint`'s doc in `ui/shell/scene.cppm`).
 		repaint = true;
 	}
 

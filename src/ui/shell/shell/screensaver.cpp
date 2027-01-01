@@ -1,7 +1,7 @@
-#include "ui/shell/screensaver.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/scene_stack.h"
+module deluge.ui.shell.shell;
 import std.compat;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.scene_stack;
 
 namespace deluge::ui::shell {
 

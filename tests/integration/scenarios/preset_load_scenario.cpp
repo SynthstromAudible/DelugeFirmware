@@ -104,8 +104,6 @@
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
 #include "ui/scenes/session/session_scene.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/surfaces.h"
 #include "util/functions.h" // getInstrumentFolder
 
 #include "board_layout.hpp"
@@ -136,6 +134,8 @@
 
 import deluge.serialization.value;
 import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.surfaces;
 
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases printf to an implementation this
 // harness has no `putchar_` for -- every line below would become an undefined symbol at link time.

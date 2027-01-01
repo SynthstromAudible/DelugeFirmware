@@ -1,11 +1,11 @@
-#include "ui/shell/surfaces.h"
+module;
 #include "libdeluge/board.h"
-#include "ui/shell/profile.h"
 
+module deluge.ui.shell.surfaces;
 import std.compat;
-
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.oled.geometry;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::shell {
 
@@ -39,7 +39,7 @@ void SurfaceSet::build(const DelugeBoard& board, const BoardProfile& profile) {
 	// `sortLedsForCol` order), so an odd total width would leave its last column in no pair and
 	// never send it. The Deluge's 16 + 2 is even and every board so far is; a board that is not
 	// must widen the send path rather than expect the odd column to appear -- see `build()`'s
-	// preconditions in `surfaces.h`.
+	// preconditions in `surfaces.cppm`.
 	grid_.pairs = static_cast<uint8_t>(std::min<uint16_t>(dims.cols() / 2, kMaxColumnPairs));
 	grid_.gate = widgets::core::RepaintGate{};
 	grid_.tween.reset();

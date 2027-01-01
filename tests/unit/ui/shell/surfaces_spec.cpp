@@ -2,8 +2,6 @@
 #include "support/mocks/fake_surfaces.h"
 #include "support/printers/column_pair_printer.h"
 
-#include "ui/shell/profile.h"
-#include "ui/shell/surfaces.h"
 #include <cstddef>
 #include <cstdint>
 
@@ -13,6 +11,8 @@
 import deluge.ui.gfx.color;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.core.style;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.surfaces;
 
 using deluge::ui::gfx::Color;
 using namespace deluge::ui::shell;

@@ -23,11 +23,6 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/root_kinds.h"
-#include "ui/shell/notices.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 
 #include "support/global_guest_menu.h"
 #include "support/mocks/fake_surfaces.h"
@@ -41,6 +36,11 @@
 #include "cppspec.hpp"
 #include "support/matchers/contract_matchers.h"
 #include "support/spec_main.h"
+import deluge.ui.shell.notices;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using deluge::test::matchers::calling;
 

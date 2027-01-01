@@ -3,12 +3,11 @@
 
 #include "ui/scenes/registry.h"
 
-#include "ui/shell/scene.h"
-
 #include <cstddef>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.shell.scene;
 
 using deluge::ui::shell::SceneKind;
 

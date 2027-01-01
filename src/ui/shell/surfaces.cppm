@@ -1,17 +1,17 @@
-#pragma once
+module;
 #include "libdeluge/board.h"
-#include "ui/shell/profile.h"
 
+export module deluge.ui.shell.surfaces;
 import std.compat;
-
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.core.repaint_gate;
 import deluge.ui.widgets.core.style;
 import deluge.ui.widgets.grid.frame;
+export import deluge.ui.shell.profile;
 
-namespace deluge::ui::shell {
+export namespace deluge::ui::shell {
 
 /// @brief How many OLED panels the surface pool holds. A board that declares more is clamped.
 inline constexpr uint8_t kMaxOled = 4;
@@ -44,7 +44,8 @@ struct OledSurface {
 	/// `SurfaceSet::build()` fills in the ones the board actually has. `Canvas` has no default
 	/// constructor; an empty span with a zero geometry satisfies its `storage.size() >= bytes()`
 	/// precondition and draws nothing.
-	OledSurface() : canvas(std::span<uint8_t>{}, ui::gfx::oled::Geometry{0, 0, 0}) {}
+	constexpr OledSurface()
+	    : canvas(std::span<uint8_t>{}, ui::gfx::oled::Geometry{.width = 0, .height = 0, .visible_top = 0}) {}
 
 	ui::gfx::oled::Canvas canvas;
 	ui::gfx::oled::Geometry geometry{0, 0, 0};
@@ -108,7 +109,9 @@ struct ActiveTween {
 	uint32_t step_ms = 0;
 
 	/// @return Whether the tween steps (see `step_ms`) rather than drawing the time of each frame.
-	[[nodiscard]] bool stepped() const { return kind == Kind::Painted || (kind == Kind::Fade && painter != nullptr); }
+	[[nodiscard]] constexpr bool stepped() const {
+		return kind == Kind::Painted || (kind == Kind::Fade && painter != nullptr);
+	}
 };
 
 /// @brief The pad grid plus the send-side shadow of what was last pushed to the hardware.
@@ -142,9 +145,11 @@ struct GridSurface {
 	/// @brief The pad framebuffer.
 	/// @pre `SurfaceSet::build()` has run.
 	/// @return Reference to the grid.
-	ui::gfx::grid::PadGrid& grid() { return *grid_storage; }
+	// NOLINTNEXTLINE(bugprone-unchecked-optional-access): the precondition above.
+	[[nodiscard]] constexpr ui::gfx::grid::PadGrid& grid() { return *grid_storage; }
 	/// @copydoc grid()
-	const ui::gfx::grid::PadGrid& grid() const { return *grid_storage; }
+	// NOLINTNEXTLINE(bugprone-unchecked-optional-access): as the overload above.
+	[[nodiscard]] constexpr const ui::gfx::grid::PadGrid& grid() const { return *grid_storage; }
 };
 
 /// @brief The board's indicator LEDs and knob indicators, plus their send-side shadow.
@@ -155,7 +160,7 @@ struct GridSurface {
 /// entry's position moves as scenes come and go and would make a useless shadow key.
 struct LedSurface {
 	/// This tick's composed declarations, filled by `Shell::derive_leds` through
-	/// `LedCompose::compose` (`ui/shell/leds.h`).
+	/// `LedCompose::compose` (`ui/shell/leds.cppm`).
 	widgets::core::LedFrame frame;
 	/// Whether board LED `i` should be lit right now: `led_is_on()` evaluated against this tick's
 	/// clock, so the blink phase is resolved before the diff rather than inside it.
@@ -182,35 +187,35 @@ public:
 
 	/// @brief The board's OLED surfaces, in libdeluge display-index order.
 	/// @return A view over the built surfaces (empty on a board with no OLED).
-	std::span<OledSurface> oled() { return {oled_, oled_count_}; }
+	constexpr std::span<OledSurface> oled() { return {oled_, oled_count_}; }
 	/// @brief `oled()`, read-only.
-	std::span<const OledSurface> oled() const { return {oled_, oled_count_}; }
+	[[nodiscard]] constexpr std::span<const OledSurface> oled() const { return {oled_, oled_count_}; }
 	/// @brief The surface a board profile assigned to \p r.
 	/// @param r Role to look up. `SurfaceRole::None` means "no surface" and never matches, even
 	///          though unassigned surfaces carry it.
 	/// @return The surface, or nullptr if the board has none in that role.
 	OledSurface* oled(SurfaceRole r);
 	/// @brief The pad grid surface.
-	GridSurface& grid() { return grid_; }
-	[[nodiscard]] const GridSurface& grid() const { return grid_; }
+	constexpr GridSurface& grid() { return grid_; }
+	[[nodiscard]] constexpr const GridSurface& grid() const { return grid_; }
 	/// @brief Restyle every surface's menu highlighting: legacy's renderers read
 	///        `FlashStorage::accessibilityMenuHighlighting` live (`HorizontalMenu::renderMenuItems` in
 	///        `origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`).
 	/// @param h The highlighting the card stores.
-	void set_highlighting(widgets::core::Highlighting h) {
+	constexpr void set_highlighting(widgets::core::Highlighting h) {
 		for (uint8_t i = 0; i < oled_count_; i++) {
 			styles_[i].highlighting = h;
 		}
 	}
 	/// @brief Restyle every surface's rounded primitives, which the rounded rectangle and invert read live.
 	/// @param rounded Whether `rect_rounded` and `invert_rounded` round their corners.
-	void set_rounded(bool rounded) {
+	constexpr void set_rounded(bool rounded) {
 		for (uint8_t i = 0; i < oled_count_; i++) {
 			styles_[i].rounded = rounded;
 		}
 	}
 	/// @brief The LED/indicator surface.
-	LedSurface& leds() { return leds_; }
+	constexpr LedSurface& leds() { return leds_; }
 
 	/// @name Sinks
 	/// Implemented by the backend: libdeluge on hardware, recorders in tests.
@@ -247,7 +252,7 @@ public:
 	virtual void set_led(uint8_t board_led, bool on) = 0;
 	/// @brief Light or put out an LED the board drives through a signal (`BoardProfile::signal_by_led`).
 	/// @param signal The board signal. @param on Lit.
-	virtual void set_signal_led(uint8_t signal, bool on) {
+	constexpr virtual void set_signal_led(uint8_t signal, bool on) {
 		(void)signal;
 		(void)on;
 	}

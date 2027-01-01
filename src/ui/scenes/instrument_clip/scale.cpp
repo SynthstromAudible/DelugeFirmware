@@ -26,13 +26,13 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/scale_outcome.h"
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 import deluge.base.numeric.int_limits;
 import deluge.ui.widgets.grid.row_collapse;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::instrument_clip {
 
@@ -194,7 +194,7 @@ bool InstrumentClipScene::scale_root_pad(uint8_t y, const UiContext& ctx) {
 void InstrumentClipScene::scale_release(project::ClipAddress clip, bool in_scale, const UiContext& ctx) {
 	bind::ClipEdits& scale = *ports_->clip_edits;
 	root_flash_.stop();
-	const uint32_t hold_ms = ctx.lowering != nullptr ? ctx.lowering->hold_time_ms() : 100;
+	const uint32_t hold_ms = ctx.hold_time_ms;
 	const std::optional<uint32_t> pressed = std::exchange(state_.scale_pressed_ms, std::nullopt);
 	if (!pressed.has_value() || ctx.now_ms - *pressed >= hold_ms) {
 		return;

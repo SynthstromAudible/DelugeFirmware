@@ -4,12 +4,12 @@
 #include "ui/scenes/overlay/screensaver_scene.h"
 #include "project/device_settings.h"
 #include "ui/scenes/bind/device_reader.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 import std.compat;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.rainfall;
 import deluge.ui.widgets.oled.starfield;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::overlay {
 

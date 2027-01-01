@@ -12,7 +12,6 @@
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/present.h"
-#include "ui/shell/profile.h"
 
 import std.compat;
 import deluge.ui.widgets.core.frame_context;
@@ -21,6 +20,7 @@ import deluge.ui.widgets.oled.list;
 import deluge.ui.widgets.oled.values;
 import deluge.ui.views.grid.blink;
 import deluge.ui.views.oled.menu;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::menu {
 

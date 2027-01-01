@@ -58,8 +58,6 @@
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/sound_osc.h" // the ten `range_specific` nodes this page chains to
 
-#include "ui/shell/profile.h" // ui::shell::TextScratch
-
 import std.compat;
 import deluge.ui.l10n.id;
 import deluge.ui.widgets.core.frame_context;
@@ -67,6 +65,7 @@ import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.oled.list;
 import deluge.ui.widgets.oled.value_steps;
 import deluge.ui.views.oled.menu;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -132,7 +131,7 @@ inline const MultiRangeItem kMultiRangeItem{};
 /// @param index   Which range's row.
 /// @param buf     Caller-owned storage the label is written into.
 /// @param cap     `buf`'s size.
-/// @param scratch Digit storage for the "BOTTOM" lookup (`ui/shell/profile.h`'s text path).
+/// @param scratch Digit storage for the "BOTTOM" lookup (`ui/shell/profile.cppm`'s text path).
 /// @return A view over @p buf.
 std::string_view range_row_label(const MenuContext& ctx, int32_t index, char* buf, size_t cap,
                                  deluge::ui::shell::TextScratch& scratch);

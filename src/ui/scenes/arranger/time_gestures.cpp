@@ -21,8 +21,6 @@
 #include "ui/scenes/services/follow.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
@@ -39,6 +37,8 @@ import deluge.ui.widgets.grid.frame;
 import deluge.ui.views.grid.arrangement;
 import deluge.ui.views.grid.playhead;
 import deluge.ui.views.grid.track_sidebar;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::arranger {
 

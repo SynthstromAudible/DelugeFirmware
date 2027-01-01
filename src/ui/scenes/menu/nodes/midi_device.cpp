@@ -28,8 +28,6 @@
 #include "ui/scenes/menu/nodes/detail.h"
 
 #include "plugin/types/display_mapping.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h" // UiEvent/UiContext/Result -- CustomItem::handle's signature
 
 #include "ui/scenes/bind/ports/midi_devices.h"
 
@@ -40,6 +38,8 @@ import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.value_steps;
 import deluge.ui.widgets.oled.values;
 import deluge.ui.views.oled.menu;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::menu::nodes {
 

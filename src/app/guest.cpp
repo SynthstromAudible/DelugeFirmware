@@ -20,17 +20,17 @@
 #include "ports/view.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/menu_scene.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/host_forwards.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 #include "util/shell_slice_out.h"
 
 import std.compat;
 
 import deluge.base.contract;
 import deluge.ui.widgets.core.input;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.host_forwards;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using namespace deluge::site::literals;
 

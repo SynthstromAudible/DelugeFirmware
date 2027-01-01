@@ -17,10 +17,6 @@
 #include "libdeluge/control_surface.h"
 #include "project/device_settings.h"
 #include "ui/scenes/services/waveform_paint.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 
 #include "fakes.h"
 #include "support/mocks/fake_surfaces.h"
@@ -47,6 +43,10 @@ import deluge.ui.views.grid.favourites;
 import deluge.ui.views.grid.keyboard;
 import deluge.ui.views.waveform.peaks;
 import deluge.ui.views.oled.browser;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using deluge::ui::scenes::browser::browser_scene;
 using deluge::ui::scenes::browser::BrowserId;

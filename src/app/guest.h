@@ -4,11 +4,11 @@
 /// @brief `deluge::app::Guest`: the host that runs the shell while scenes are open over the root view.
 
 #include "app/ui_host.h"
-#include "ui/shell/host_forwards.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 
 import std.compat;
+import deluge.ui.shell.host_forwards;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 namespace deluge::app {
 

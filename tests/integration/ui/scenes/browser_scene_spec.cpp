@@ -58,12 +58,6 @@
 #include "ui/scenes/root_kinds.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 
-#include "ui/shell/notices.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
-
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -145,6 +139,11 @@ import deluge.ui.widgets.grid.keyboard;
 import deluge.ui.views.waveform.peaks;
 import deluge.ui.views.waveform.view;
 import deluge.ui.views.oled.browser;
+import deluge.ui.shell.notices;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using deluge::ui::gfx::Color;
 
@@ -3461,7 +3460,7 @@ describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+S
 		r.open_and_land(context_of(f), BrowserId::MidiDeviceDefinition);
 		const deluge::ui::shell::InputLowering lowering{deluge::ui::scenes::deluge_profile(), {}};
 		const deluge::ui::shell::UiContext ui{lowering.held(), lowering.held_pads(), false, false, 0, lowering.profile(),
-		                                      &lowering};
+		                                      lowering.presses(), lowering.hold_time_ms()};
 		const auto pad = [&](uint8_t x) {
 			return browser_scene().handle(
 			    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad, .x = x, .y = 0, .velocity = 64, .on = true},

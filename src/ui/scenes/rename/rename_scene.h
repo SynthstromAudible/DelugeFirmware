@@ -22,8 +22,6 @@
 /// allocates: the edited name lives in a fixed buffer on the scene.
 
 #include "ui/scenes/menu/context.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 import deluge.ui.widgets.core.led_frame;
@@ -36,6 +34,8 @@ import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.text_edit;
 import deluge.ui.views.grid.keyboard;
 import deluge.ui.views.oled.rename;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::rename {
 

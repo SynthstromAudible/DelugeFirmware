@@ -3,9 +3,7 @@
 /// @file
 /// @brief A scene opened through the guest over the view: the one way the hosts' browsers, menus and editors come up.
 
-namespace deluge::ui::shell {
-struct SceneId;
-} // namespace deluge::ui::shell
+import deluge.ui.shell.scene;
 
 namespace deluge::ports {
 

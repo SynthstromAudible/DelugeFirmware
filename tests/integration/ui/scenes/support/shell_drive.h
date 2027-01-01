@@ -11,13 +11,13 @@
 #include "processing/engines/audio_engine.h"
 #include "support/board_buttons.h"
 #include "ui/scenes/profile.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <span>
 import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
 
 extern "C" {
 void host_script_push_event(DelugeInputEventKind kind, uint8_t x, uint8_t y, int16_t value);

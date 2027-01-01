@@ -22,9 +22,6 @@
 #include "ui/scenes/root_kinds.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_controls.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 import deluge.ui.widgets.core.led_frame;
@@ -34,6 +31,9 @@ import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.views.grid.note_keyboard;
 import deluge.ui.views.grid.playhead;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::project {
 class Song;

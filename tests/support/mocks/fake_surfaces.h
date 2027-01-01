@@ -1,7 +1,5 @@
 #pragma once
 #include "libdeluge/board.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/surfaces.h"
 #include "unit/ui/gfx/support/pbm.h"
 
 #include <algorithm>
@@ -18,6 +16,8 @@ import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.core.style;
 import deluge.ui.widgets.grid.frame;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.surfaces;
 
 /// Test doubles for the shell's hardware seam: a `SurfaceSet` whose sinks record instead of
 /// touching libdeluge, plus the board descriptor and board profile the shell specs run against.

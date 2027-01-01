@@ -17,9 +17,6 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/profile.h"
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -39,6 +36,9 @@
 import deluge.ui.l10n.id;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace {
 
@@ -85,7 +85,8 @@ struct Opened {
 
 	Result send(UiEvent event, bool shift = false) {
 		const deluge::ui::shell::UiContext ctx{
-		    lowering.held(), lowering.held_pads(), shift, false, 0, lowering.profile(), &lowering};
+		    lowering.held(),    lowering.held_pads(),   shift, false, 0, lowering.profile(),
+		    lowering.presses(), lowering.hold_time_ms()};
 		return pt::pattern_load_scene().handle(event, ctx);
 	}
 	Result press(ButtonId b, bool on = true, bool shift = false) {

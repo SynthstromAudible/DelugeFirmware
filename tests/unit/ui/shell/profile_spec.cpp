@@ -1,4 +1,3 @@
-#include "ui/shell/profile.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -8,6 +7,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 import deluge.base.containers.fixed_vector;
+import deluge.ui.shell.profile;
 using namespace deluge::ui::shell;
 
 // clang-format off

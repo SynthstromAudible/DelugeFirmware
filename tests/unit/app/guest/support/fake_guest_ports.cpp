@@ -1,5 +1,4 @@
 #include "fake_guest_ports.h"
-#include "ui/shell/profile.h"
 
 #include "app/hosts.h"
 #include "app/ui_host.h"
@@ -13,10 +12,6 @@
 #include "ports/view.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/scene.h"
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -27,6 +22,10 @@
 
 import deluge.midi.device;
 import deluge.ui.gfx.color;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.scene;
 
 using deluge::ui::gfx::Color;
 

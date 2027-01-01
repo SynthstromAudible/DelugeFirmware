@@ -8,9 +8,6 @@
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/services/waveform_paint.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
-#include "ui/shell/surfaces.h"
 
 import std.compat;
 
@@ -22,6 +19,9 @@ import deluge.ui.widgets.grid.row_colour;
 import deluge.ui.widgets.grid.waveform_collapse;
 import deluge.ui.views.grid.note_keyboard;
 import deluge.ui.views.waveform.peaks;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
+import deluge.ui.shell.surfaces;
 
 namespace deluge::ui::scenes::services {
 

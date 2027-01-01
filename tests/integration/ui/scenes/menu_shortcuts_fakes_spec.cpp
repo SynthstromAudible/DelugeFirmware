@@ -23,7 +23,6 @@
 #include "project/device_settings.h"
 #include "project/features.h"
 #include "ui/scenes/registry.h"
-#include "ui/shell/scene.h"
 
 #include "support/fake_menu_shell.h"
 #include "support/record_state.h"
@@ -39,6 +38,7 @@
 
 import deluge.instruments.classic.patch;
 import deluge.ui.widgets.grid.shortcut_blink;
+import deluge.ui.shell.scene;
 
 using namespace deluge::ui::scenes;
 using deluge::instruments::classic::patch::PatchSource;

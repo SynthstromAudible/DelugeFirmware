@@ -15,8 +15,6 @@
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/performance/performance_state.h"
 #include "ui/scenes/profile.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include <cstdint>
@@ -31,6 +29,8 @@
 
 #include "cppspec.hpp"
 import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace {
 

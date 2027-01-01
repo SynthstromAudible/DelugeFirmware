@@ -20,8 +20,6 @@
 /// returns in `after_render`. It never allocates and reads no clock but the frame's own `now_ms()`.
 
 #include "ui/scenes/menu/context.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import deluge.ui.l10n.id;
 
@@ -34,6 +32,8 @@ import deluge.ui.widgets.grid.effects;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.popup;
 import deluge.ui.views.oled.context_menu;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::context_menu {
 

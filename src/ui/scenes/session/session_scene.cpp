@@ -11,9 +11,6 @@
 #include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/bind/ports/vu_meter.h"
 #include "ui/scenes/root_scene.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/scene.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -32,6 +29,9 @@ import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.grid.effects;
 import deluge.ui.widgets.grid.mode_column;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::session {
 

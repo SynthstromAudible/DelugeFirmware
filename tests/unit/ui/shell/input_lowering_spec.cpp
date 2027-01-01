@@ -1,6 +1,5 @@
 #include "libdeluge/control_surface.h"
 #include "support/mocks/fake_surfaces.h"
-#include "ui/shell/input_lowering.h"
 
 #include <array>
 #include <cstddef>
@@ -9,12 +8,13 @@
 #include <span>
 #include <utility>
 
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 import deluge.ui.widgets.core.input;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
+import deluge.ui.widgets.core.frame_context;
 using namespace deluge::ui::shell;
 using deluge::ui::widgets::core::EncoderRole;
 
@@ -796,6 +796,30 @@ describe shell_input_lowering("shell::InputLowering", $ {
 		expect(in.last_press_ms(ButtonId::Play)).to_equal(std::optional<uint32_t>{100});
 		in.on_board_event(button_ev(8, 3, true), 900);
 		expect(in.last_press_ms(ButtonId::Play)).to_equal(std::optional<uint32_t>{900});
+	});
+
+	context("a context's presses", _ {
+		it("reports none held, none used up and the default hold time when built without a lowering", _ {
+			InputLowering in(uitest::test_profile_input(), {});
+			const UiContext ctx{in.held(), in.held_pads(), false, false, 0, in.profile()};
+			expect(ctx.press_used_up(ButtonId::Play)).to_be_false();
+			expect(ctx.held_since(ButtonId::Play)).to_equal(uint32_t(0));
+			expect(ctx.hold_time_ms).to_equal(uint32_t(kDefaultHoldTimeMs));
+		});
+
+		it("reports the lowering's presses and hold time when built over one", _ {
+			InputLowering in(uitest::test_profile_input(), {});
+			in.set_hold_time_ms(250);
+			in.begin_tick(1000);
+			in.on_board_event(button_ev(8, 2, true), 1000); // Record
+			in.mark_press_used_up(ButtonId::Record);
+			const UiContext ctx{in.held(), in.held_pads(), false,         false,
+			                    1000,      in.profile(),   in.presses(), in.hold_time_ms()};
+			expect(ctx.held_since(ButtonId::Record)).to_equal(uint32_t(1000));
+			expect(ctx.press_used_up(ButtonId::Record)).to_be_true();
+			expect(ctx.press_used_up(ButtonId::Play)).to_be_false();
+			expect(ctx.hold_time_ms).to_equal(uint32_t(250));
+		});
 	});
 });
 // clang-format on

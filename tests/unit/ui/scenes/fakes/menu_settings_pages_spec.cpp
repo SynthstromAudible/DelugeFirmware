@@ -20,7 +20,6 @@
 #include "project/track_kind.h"
 
 #include "fakes.h"
-#include "ui/shell/profile.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include <array>
@@ -39,6 +38,7 @@ import deluge.ui.gfx.oled.icons;
 import deluge.ui.views.oled.menu;
 import deluge.ui.views.oled.menu_output_source;
 import deluge.ui.views.oled.menu_readout;
+import deluge.ui.shell.profile;
 
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::MenuState;

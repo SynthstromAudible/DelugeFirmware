@@ -5,9 +5,6 @@
 #include "support/fake_guest_ports.h"
 #include "support/guest_rig.h"
 
-#include "ui/shell/profile.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -16,6 +13,9 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 import deluge.ui.widgets.core.led_frame;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
 
 using namespace guest_rig;
 
@@ -221,7 +221,7 @@ describe guest_tick("deluge::app::Guest: the tick: arming, its answer and the LE
 
 	it("blinks a declared LED on schedule with no input at all", _ {
 		Rig r;
-		// `LedId`'s values ARE `ButtonId`'s (`ui/shell/profiles/deluge.h`), and the profile maps
+		// `LedId`'s values ARE `ButtonId`'s (`ui/shell/profiles/deluge.cppm`), and the profile maps
 		// `Back` to board LED 16: legacy's `LED::BACK` (`origin/main:src/deluge/hid/led/indicator_leds.h`).
 		const uint8_t back = kBackLed;
 		r.base.led_declared = true;

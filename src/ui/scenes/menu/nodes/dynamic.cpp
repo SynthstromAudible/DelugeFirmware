@@ -26,9 +26,6 @@
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/profile.h"
 
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-
 #include "project/device_settings.h"
 
 import std.compat;
@@ -37,6 +34,8 @@ import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.list;
 import deluge.ui.views.oled.menu;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::menu::nodes {
 

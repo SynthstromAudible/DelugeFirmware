@@ -31,9 +31,6 @@
 #include "ui/scenes/services/quantize_gesture.h"
 #include "ui/scenes/services/row_blink.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 
@@ -49,6 +46,9 @@ import deluge.ui.widgets.oled.frame;
 import deluge.ui.views.grid.clip_sidebar;
 import deluge.ui.views.grid.note_grid;
 import deluge.ui.views.oled.clip_name;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::services {
 class GlobalControls;

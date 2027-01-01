@@ -56,12 +56,6 @@
 #include "ui/scenes/services/view_state.h"
 
 #include "ui/scenes/services/waveform_paint.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 
 #include "model/clip/audio_clip.h"
 #include "model/edits/setting_edit.h"
@@ -137,6 +131,12 @@ import deluge.ui.views.grid.playhead;
 import deluge.ui.views.waveform.peaks;
 import deluge.ui.views.waveform.view;
 import deluge.ui.views.oled.marker;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using deluge::ui::gfx::Color;
 

@@ -75,15 +75,7 @@
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/learn_mode.h"
 #include "ui/scenes/services/view_state.h"
-#include "ui/shell/gesture.h"
 #include "unit/ui/widgets/support/frames.h"
-
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/leds.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/scene_stack.h"
 
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -117,6 +109,13 @@
 import deluge.ui.l10n.id;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.leds;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.scene_stack;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::services::GlobalControls;
@@ -256,8 +255,8 @@ struct GcRig {
 	}
 
 	UiContext ctx() const {
-		return UiContext{lowering.held(), lowering.held_pads(), lowering.shift(), lowering.sticky(),
-		                 now_ms,          lowering.profile(),   &lowering};
+		return UiContext{lowering.held(), lowering.held_pads(), lowering.shift(),   lowering.sticky(),
+		                 now_ms,          lowering.profile(),   lowering.presses(), lowering.hold_time_ms()};
 	}
 
 	/// @brief Press or release @p b through the real lowering at @p at_ms and route every event it

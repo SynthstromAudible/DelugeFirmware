@@ -13,12 +13,11 @@
 #include <string>
 #include <vector>
 
-#include "ui/shell/scene.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
 import deluge.ui.l10n;
+import deluge.ui.shell.scene;
 
 namespace {
 

@@ -6,9 +6,9 @@
 
 #include "project/topology/ids.h"
 #include "ui/scenes/root_kinds.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::arranger {
 

@@ -52,8 +52,6 @@
 #include <string>
 #include <vector>
 
-#include "ui/shell/profile.h"
-
 #include "board_layout.hpp"
 #include "instruments/classic/cables.h"
 #include "plugin/types/param.h"
@@ -62,6 +60,7 @@
 #include "support/spec_main.h"
 
 import deluge.instruments.classic.patch;
+import deluge.ui.shell.profile;
 
 namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;

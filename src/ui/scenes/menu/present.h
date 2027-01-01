@@ -5,13 +5,13 @@
 
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
-#include "ui/shell/profile.h"
 
 import std.compat;
 
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.widgets.oled.column_drawings;
 import deluge.ui.widgets.oled.columns;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::menu {
 
@@ -134,7 +134,7 @@ void notify_column(const MenuContext& ctx, const Node& column);
 namespace detail {
 
 /// @brief Resolve a `Node`'s l10n id to text through the one sanctioned path
-///        (`BoardProfile::text_or_digits` in `ui/shell/profile.h`, which already implements the digits fallback).
+///        (`BoardProfile::text_or_digits` in `ui/shell/profile.cppm`, which already implements the digits fallback).
 /// @param string_id The l10n id.
 /// @param scratch   Storage the returned view may point into.
 /// @return The text.

@@ -1,16 +1,17 @@
-#pragma once
+module;
 #include "libdeluge/control_surface.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
+export module deluge.ui.shell.input_lowering;
 import std.compat;
 import deluge.base.containers.fixed_vector;
 import deluge.ui.widgets.core.encoder_acceleration;
 import deluge.ui.widgets.core.frame_context;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.repaint_gate;
+export import deluge.ui.shell.profile;
+export import deluge.ui.shell.scene;
 
-namespace deluge::ui::shell {
+export namespace deluge::ui::shell {
 
 /// @brief The timing and feature facts the lowering needs, all of them settings the firmware
 ///        reads out of flash rather than constants.
@@ -22,7 +23,7 @@ namespace deluge::ui::shell {
 /// (`kDelugeEdgesPerDetent`); the default, two, is the unit the shell's specs turn in.
 struct LoweringConfig {
 	/// A press shorter than this counts as a tap for the sticky-shift rule.
-	uint16_t hold_time_ms = 100;
+	uint16_t hold_time_ms = kDefaultHoldTimeMs;
 	/// A press shorter than this counts as short for `was_short_press()`.
 	uint16_t short_press_ms = 500;
 	/// Quadrature edges per detent click on a `EncoderKind::Detented` encoder; 0 is read as 1.
@@ -172,10 +173,10 @@ public:
 	/// An event fed while the tick routes (application code feeding from inside a handler) is not
 	/// in this tick's snapshot, so no widget can read it this tick.
 	/// @return True when the last event is part of the snapshot.
-	bool last_in_snapshot() const { return last_in_snapshot_; }
+	[[nodiscard]] constexpr bool last_in_snapshot() const { return last_in_snapshot_; }
 	/// @brief Is an event still queued?
 	/// @return True while `next()` would return one.
-	bool has_queued() const { return queue_count_ > 0; }
+	[[nodiscard]] constexpr bool has_queued() const { return queue_count_ > 0; }
 	/// @brief Leave \p e, just taken from `next()`, and every event still queued for the next tick.
 	///
 	/// They are taken back out of this tick's snapshot and put into the next one when its window
@@ -193,13 +194,13 @@ public:
 	/// @name Input state
 	/// @{
 	/// @brief Which buttons are down right now.
-	const ButtonSet& held() const { return held_; }
+	[[nodiscard]] constexpr const ButtonSet& held() const { return presses_.held; }
 	/// @brief Which pads are down right now, in absolute grid coordinates.
-	const widgets::core::PadMask& held_pads() const { return held_pads_; }
+	[[nodiscard]] constexpr const widgets::core::PadMask& held_pads() const { return held_pads_; }
 	/// @brief Is shift active, physically held or latched?
-	bool shift() const { return shift_pressed_ || shift_stuck_; }
+	[[nodiscard]] constexpr bool shift() const { return shift_pressed_ || shift_stuck_; }
 	/// @brief Is the sticky-shift latch engaged?
-	bool sticky() const { return shift_stuck_; }
+	[[nodiscard]] constexpr bool sticky() const { return shift_stuck_; }
 	/// @brief SHIFT pressed or let go: the button's own handling, which a MIDI SHIFT command makes too.
 	/// @param on Pressed rather than let go.
 	/// @param now_ms The clock now.
@@ -216,7 +217,7 @@ public:
 	/// @brief Take up a new sticky-shift setting and leave the latch as it is: a reset changes the setting under the
 	///        shift machine, which reads it at the next release, and leaves a latch made before as it was.
 	/// @param sticky The new setting.
-	void adopt_shift_is_sticky(bool sticky) { cfg_.shift_is_sticky = sticky; }
+	constexpr void adopt_shift_is_sticky(bool sticky) { cfg_.shift_is_sticky = sticky; }
 	/// @brief Take up a SHIFT state with no event: held (@p pressed), and latched (@p stuck). A spec's stand-in for a
 	///        SHIFT it does not press. A held SHIFT taken up releases on its next release event, and latches nothing
 	///        on it; the release is timed from @p now_ms, so a quick one unlatches a latched SHIFT.
@@ -228,7 +229,7 @@ public:
 	void adopt_held(ButtonId b, uint32_t now_ms);
 	/// @brief Forget every held pad without a release event: the shell is starting over, and the scenes that heard
 	///        those presses are gone. Unlike `clear_all_held`, nothing is emitted.
-	void forget_held_pads() { held_pads_ = widgets::core::PadMask{}; }
+	constexpr void forget_held_pads() { held_pads_ = widgets::core::PadMask{}; }
 	/// @brief Release every held pad, a release event each, through the path a real release takes; buttons stay held.
 	///        What a song load does before it takes the scenes down, so each press ends through the scene that heard
 	///        it while the song it plays is alive (`main`'s `MatrixDriver::noPressesHappening`).
@@ -248,7 +249,7 @@ public:
 	///        the presses and turns go, as the UI they were for has.
 	void discard_pending();
 	/// @brief Is the sticky-shift feature enabled?
-	bool shift_is_sticky() const { return cfg_.shift_is_sticky; }
+	[[nodiscard]] constexpr bool shift_is_sticky() const { return cfg_.shift_is_sticky; }
 	/// @brief Set the tap threshold at runtime, in milliseconds.
 	///
 	/// The port of `FlashStorage::holdTime` (`storage/flash_storage.h`), read on every shift release, which the
@@ -266,16 +267,16 @@ public:
 	///           (`defaultHoldTime` 1..20, clamped at `storage/flash_storage.cpp`, times
 	///           `kSampleRate / 20` samples); nothing here enforces it, since a host converting
 	///           from samples is the only caller.
-	void set_hold_time_ms(uint16_t ms) { cfg_.hold_time_ms = ms; }
+	constexpr void set_hold_time_ms(uint16_t ms) { cfg_.hold_time_ms = ms; }
 	/// @brief The tap threshold in force.
-	uint16_t hold_time_ms() const { return cfg_.hold_time_ms; }
+	[[nodiscard]] constexpr uint16_t hold_time_ms() const { return cfg_.hold_time_ms; }
 	/// @brief Has \p b's current press already been consumed?
 	///
 	/// The generalisation of the legacy `recordButtonPressUsedUp` / `selectButtonPressUsedUp`
 	/// pair (`origin/main:src/deluge/hid/buttons.cpp`): one bit per button, cleared when the button goes down.
 	/// @param b The button.
 	/// @return True if something has claimed the press.
-	bool press_used_up(ButtonId b) const { return used_up_.has(b); }
+	[[nodiscard]] constexpr bool press_used_up(ButtonId b) const { return presses_.press_used_up(b); }
 	/// @brief Choose the Select edge this tick's snapshot carries: the press, or the release.
 	///
 	/// Legacy's sound editor acts on Select's **release**, and only when the press was not used up and no blocking UI
@@ -284,11 +285,11 @@ public:
 	/// before rendering, for the scene that takes this tick's input.
 	/// @param on      True for the release edge, false for the press edge.
 	/// @param blocked With @p on: the scene is in a mode that refuses the release, so it carries no edge.
-	void select_on_release(bool on, bool blocked = false) {
+	constexpr void select_on_release(bool on, bool blocked = false) {
 		// The used-up bit is read again here, not only when the release is fed: routing this tick's press can take
 		// the input away and give it back, which uses the press up after its release was already fed.
 		snap_.select_pressed =
-		    on ? select_release_edge_ && !blocked && !used_up_.has(ButtonId::SelectEnc) : select_edge_;
+		    on ? select_release_edge_ && !blocked && !presses_.used_up.has(ButtonId::SelectEnc) : select_edge_;
 	}
 	/// @brief Mark \p b's current press consumed, so its release does not act as well.
 	///
@@ -297,11 +298,13 @@ public:
 	///       `buttonAction` in `origin/main:src/deluge/hid/buttons.cpp`) to stop the following Record release acting,
 	///       so that caller must pass `ButtonId::Record`, not `ButtonId::Play`.
 	/// @param b The button whose current press is consumed.
-	void mark_press_used_up(ButtonId b) { used_up_.set(b, true); }
+	constexpr void mark_press_used_up(ButtonId b) { presses_.used_up.set(b, true); }
 	/// @brief When \p b's current press began.
 	/// @param b The button.
 	/// @return The `now_ms` of the press, or 0 if \p b is not held.
-	uint32_t held_since(ButtonId b) const;
+	[[nodiscard]] constexpr uint32_t held_since(ButtonId b) const { return presses_.held_since(b); }
+	/// @brief The presses this lowering records, for the contexts the shell builds.
+	[[nodiscard]] constexpr const ButtonPresses& presses() const { return presses_; }
 	/// @brief Was \p b's most recent press shorter than `LoweringConfig::short_press_ms`?
 	///
 	/// The legacy record-release test (`buttonAction` in `origin/main:src/deluge/hid/buttons.cpp`), which reads the
@@ -323,9 +326,9 @@ public:
 	/// @brief Did anything the lowering accepted arrive this tick?
 	///
 	/// What the shell passes to `ui::RepaintGate::needs_frame`'s `had_input`.
-	bool had_input_this_tick() const { return had_input_; }
+	[[nodiscard]] constexpr bool had_input_this_tick() const { return had_input_; }
 	/// @brief The board tables this lowering was built with.
-	const BoardProfile& profile() const { return profile_; }
+	[[nodiscard]] constexpr const BoardProfile& profile() const { return profile_; }
 	/// @}
 
 	/// @name The toolkit's view
@@ -337,13 +340,13 @@ public:
 	///          being refilled in place -- `begin_tick` resets the buffer's length without zeroing
 	///          it. `pads` also views this object's own storage, so the snapshot must not outlive
 	///          the lowering.
-	const ui::widgets::core::InputSnapshot& snapshot() const { return snap_; }
+	[[nodiscard]] constexpr const ui::widgets::core::InputSnapshot& snapshot() const { return snap_; }
 
 	/// @brief The clock an encoder's acceleration is timed on, which the next `end_tick` puts in the snapshot.
 	/// @param ms The host's reading, in milliseconds (`ui::InputSnapshot::acceleration_clock_ms`).
-	void set_acceleration_clock_ms(uint32_t ms) { acceleration_clock_ms_ = ms; }
+	constexpr void set_acceleration_clock_ms(uint32_t ms) { acceleration_clock_ms_ = ms; }
 	/// @return The last reading given.
-	uint32_t acceleration_clock_ms() const { return acceleration_clock_ms_; }
+	[[nodiscard]] constexpr uint32_t acceleration_clock_ms() const { return acceleration_clock_ms_; }
 	/// @brief The tick's one shared frame context: this snapshot, the widgets' gate, and the
 	///        claims every frame built this tick records into.
 	///
@@ -351,13 +354,13 @@ public:
 	/// there is one turn detent, one pair of gold knobs, one select encoder and one back button
 	/// per tick however many surfaces exist, so a claim made deep inside one surface's frame tree
 	/// has to land where the shell's ownership audit reads it back.
-	ui::widgets::core::FrameContext& ctx() { return ctx_; }
+	constexpr ui::widgets::core::FrameContext& ctx() { return ctx_; }
 	/// @brief The gate a widget arms through `f.gate()`.
 	///
 	/// @note The shell evaluates `needs_frame()` on this once per tick and folds the answer into
 	///       every surface's own gate check, rather than trying to attribute one widget's
 	///       animation to the surface it happened to be drawn on. Nothing else may consume it.
-	ui::widgets::core::RepaintGate& widgets_gate() { return widgets_gate_; }
+	constexpr ui::widgets::core::RepaintGate& widgets_gate() { return widgets_gate_; }
 	/// @}
 
 	/// @name Deferral and locking
@@ -377,24 +380,24 @@ public:
 	/// @param busy True to take the lock.
 	void set_sd_busy(bool busy);
 	/// @brief Is the SD-routine lock taken?
-	bool sd_busy() const { return sd_busy_; }
+	[[nodiscard]] constexpr bool sd_busy() const { return sd_busy_; }
 	/// @brief How many deferred events have been dropped to make room for newer ones.
-	uint32_t deferred_dropped() const { return deferred_dropped_; }
+	[[nodiscard]] constexpr uint32_t deferred_dropped() const { return deferred_dropped_; }
 	/// @brief Take or release the input lock (stem export, song load).
 	///
 	/// Everything is dropped while it is set except `DELUGE_EVENT_NO_PRESSES`, which still runs:
 	/// the release path must not be the thing a lock strands.
 	/// @param locked True to take the lock.
-	void set_input_lock(bool locked) { input_locked_ = locked; }
+	constexpr void set_input_lock(bool locked) { input_locked_ = locked; }
 	/// @brief Is the input lock taken?
-	bool input_locked() const { return input_locked_; }
+	[[nodiscard]] constexpr bool input_locked() const { return input_locked_; }
 	/// @brief Whether a stem export runs: pads and encoders are dropped meanwhile, buttons are not (BACK cancels it).
 	/// @param exporting True while it runs.
-	void set_exporting(bool exporting) { exporting_ = exporting; }
+	constexpr void set_exporting(bool exporting) { exporting_ = exporting; }
 	/// @brief How many routed events have been dropped because nothing drained the FIFO.
 	///
 	/// Should stay at zero; a non-zero count means the shell missed ticks.
-	uint32_t queue_dropped() const { return queue_dropped_; }
+	[[nodiscard]] constexpr uint32_t queue_dropped() const { return queue_dropped_; }
 	/// @brief Release everything held: a synthetic release per held button and pad, then
 	///        `AllReleased`.
 	///
@@ -489,11 +492,9 @@ private:
 
 	/// @name Button and pad state
 	/// @{
-	ButtonSet held_;
-	ButtonSet used_up_;
-	ButtonSet ever_pressed_; ///< Whether `press_time_` has ever been written, for `was_short_press`.
+	ButtonPresses presses_;  ///< Which buttons are down, which presses are consumed, and when each began.
+	ButtonSet ever_pressed_; ///< Whether `presses_.pressed_at` has ever been written, for `was_short_press`.
 	widgets::core::PadMask held_pads_{};
-	uint32_t press_time_[kButtonCount]{}; ///< The clock of each button's most recent press.
 	bool shift_pressed_ = false;
 	bool shift_stuck_ = false;
 	bool consider_shift_release_for_sticky_ = false;

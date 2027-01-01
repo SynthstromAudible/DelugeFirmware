@@ -21,9 +21,6 @@
 #include "ui/scenes/menu/relevance.h"
 #include "ui/scenes/profile.h"
 
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-
 #include "instruments/classic/state_access.h"
 
 import std.compat;
@@ -34,6 +31,8 @@ import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.list;
 import deluge.ui.views.oled.menu;
 import deluge.ui.views.oled.menu_dx;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::menu::nodes {
 

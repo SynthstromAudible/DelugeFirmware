@@ -59,13 +59,13 @@
 #include "ui/scenes/services/clipboard_notices.h"
 #include "ui/scenes/services/output_type_leds.h"
 #include "ui/scenes/services/song_readouts.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 #include "util/functions.h"
 #include <etl/string.h>
 
 import std.compat;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 extern void setUIForLoadedSong(Song* song);
 extern void setUIForNewSong(Song* song);

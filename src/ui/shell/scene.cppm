@@ -1,10 +1,8 @@
-#pragma once
+module;
 #include "base/notify/dirty_set.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
 
+export module deluge.ui.shell.scene;
 import std.compat;
-
 import deluge.midi.device_id;
 import deluge.ui.gfx.oled.geometry;
 import deluge.base.containers.fixed_vector;
@@ -13,15 +11,10 @@ import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.grid.effects;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.oled.frame;
+export import deluge.ui.shell.gesture;
+export import deluge.ui.shell.profile;
 
-namespace deluge::ui::shell {
-
-/// @brief Lowers hardware input into the shell's own vocabulary and tracks per-button press
-///        bookkeeping.
-///
-/// Only forward-declared here: `UiContext` holds a pointer to one so a scene can ask whether a
-/// press was already consumed, and nothing in this header needs the definition.
-class InputLowering;
+export namespace deluge::ui::shell {
 
 /// @brief Which scene a `SceneId` names -- the registry index, and the `SceneState` cache key.
 ///
@@ -164,6 +157,37 @@ struct UiEvent {
 	deluge::midi::DeviceId device{};
 };
 
+/// @brief The press a context reports until a lowering says otherwise, in milliseconds: the legacy default hold time
+///        (`LoweringConfig::hold_time_ms`).
+inline constexpr uint16_t kDefaultHoldTimeMs = 100;
+
+/// @brief The buttons' presses as the lowering records them: which are down, which something already consumed, and
+///        when each began.
+///
+/// `InputLowering` owns one and writes it; a `UiContext` reads it, so a scene asks about presses without the
+/// lowering that produced them.
+struct ButtonPresses {
+	ButtonSet held;    ///< Buttons down right now.
+	ButtonSet used_up; ///< Presses already consumed, cleared when the button goes down.
+	/// The clock of each button's most recent press, in milliseconds.
+	std::array<uint32_t, std::to_underlying(ButtonId::Count)> pressed_at{};
+
+	/// @brief Has \p b's current press already been consumed?
+	/// @param b The button.
+	/// @return True if something has claimed the press.
+	[[nodiscard]] constexpr bool press_used_up(ButtonId b) const { return used_up.has(b); }
+	/// @brief When did \p b's current press begin?
+	/// @param b The button.
+	/// @return The clock of the press, or 0 if \p b is not held.
+	[[nodiscard]] constexpr uint32_t held_since(ButtonId b) const {
+		const size_t i = std::to_underlying(b);
+		return (i < pressed_at.size() && held.has(b)) ? pressed_at[i] : 0;
+	}
+};
+
+/// @brief The presses a context built without a lowering reports: none held, none consumed.
+inline constexpr ButtonPresses kNoPresses{};
+
 /// @brief Everything a scene may ask about the world *around* one `UiEvent`.
 ///
 /// An aggregate of borrowed references built on the stack once per delivered event. It owns
@@ -175,9 +199,12 @@ struct UiContext {
 	bool sticky;                             ///< Is the shift latch engaged rather than the physical hold?
 	uint32_t now_ms;                         ///< The tick's wall clock.
 	const BoardProfile& profile;             ///< The board this event came from.
-	/// The lowering that produced the event, or null in a context built without one (a spec, or a
-	/// synthesised event). Null makes `press_used_up` false and `held_since` zero.
-	const InputLowering* lowering = nullptr;
+	/// The presses of the lowering that produced the event; `kNoPresses` in a context built without one (a spec, or
+	/// a synthesised event).
+	// NOLINTNEXTLINE(cppcoreguidelines-avoid-const-or-ref-data-members): borrowed, as `held` and `profile` are.
+	const ButtonPresses& presses = kNoPresses;
+	/// A press at least this long is a hold, in milliseconds: the lowering's `hold_time_ms()`.
+	uint32_t hold_time_ms = kDefaultHoldTimeMs;
 	/// The clock an encoder's acceleration is timed on, in milliseconds: legacy times it on the scheduler's clock
 	/// (`EncoderAcceleration::advance(…, getSystemTime(), …)`) while its UI timers, and `now_ms`, run on audio
 	/// samples. 0 in a context built without one.
@@ -192,14 +219,12 @@ struct UiContext {
 	/// one button each, for any button: a scene that acted on a *hold* marks the press used up so the release does not
 	/// also act.
 	/// @param b The button to ask about.
-	/// @return True if the press was consumed; false when `lowering` is null.
-	/// @note Defined alongside `InputLowering`, not in this header.
-	bool press_used_up(ButtonId b) const;
+	/// @return True if the press was consumed.
+	[[nodiscard]] constexpr bool press_used_up(ButtonId b) const { return presses.press_used_up(b); }
 	/// @brief When did \p b's current press begin?
 	/// @param b The button to ask about.
-	/// @return The `now_ms` of the press, or 0 if `b` is not held or `lowering` is null.
-	/// @note Defined alongside `InputLowering`, not in this header.
-	uint32_t held_since(ButtonId b) const;
+	/// @return The `now_ms` of the press, or 0 if `b` is not held.
+	[[nodiscard]] constexpr uint32_t held_since(ButtonId b) const { return presses.held_since(b); }
 };
 
 /// @brief One thing the shell should do as a consequence of a scene's `handle()` or
@@ -218,14 +243,14 @@ struct UiContext {
 /// | `Pop` | `pop_to` | `SceneStack::pop(pop_to)`; `SceneKind::Null` means "just the top" |
 /// | `Remove` | `pop_to` | `SceneStack::remove(pop_to)` -- excise that one scene, wherever it sits, and leave everything else (above and below it) exactly where it was |
 /// | `Popup` | `popup_string`, `popup_type`, `surface` | show a message, resolved through `BoardProfile::text` |
-/// | `Repaint` | `surface` | invalidate that surface for the next tick; `SurfaceRole::None` is a no-op ("no surface, never matches", `surfaces.h`) |
+/// | `Repaint` | `surface` | invalidate that surface for the next tick; `SurfaceRole::None` is a no-op ("no surface, never matches", `surfaces.cppm`) |
 /// | `RepaintAll` | none | invalidate every surface for the next tick, **the grid included** (`Router::grid_repaint_requested()` -- the only way to reach the grid, since `SurfaceRole` names OLED panels only) |
 /// | `LockInput` | `lock` | take or release the input lock (the stem-export / song-load gate -- read the warning below before using it) |
 /// | `UseUpSelect` | none | mark Select's current press used up, so its release does not act (`InputLowering::mark_press_used_up`) |
 // clang-format on
 ///
 /// @warning **`LockInput` is not scene-scoped, and a scene cannot release it from `on_exit`.**
-///          It sets one bare global bool (`InputLowering::set_input_lock`, `input_lowering.h`) with
+///          It sets one bare global bool (`InputLowering::set_input_lock`, `input_lowering.cppm`) with
 ///          no owner and no refcount, and while it is set every event except
 ///          `DELUGE_EVENT_NO_PRESSES` is **dropped** -- encoder edges included
 ///          (`InputLowering::on_encoder_edges`). `on_exit()` returns `void`, so a scene that took the lock
@@ -283,7 +308,7 @@ struct Action {
 	SceneKind pop_to =
 	    SceneKind::Null; ///< `Pop`: pop down to and including this kind. `Remove`: the one kind to excise.
 	/// `Popup`/`Repaint`: which surface. For `Repaint`, `SurfaceRole::None` is a no-op --
-	/// it keeps the "no surface, never matches" meaning `surfaces.h` gives that enumerator
+	/// it keeps the "no surface, never matches" meaning `surfaces.cppm` gives that enumerator
 	/// everywhere else in the shell, rather than being overloaded here as an "all surfaces"
 	/// sentinel; use `RepaintAll` for that.
 	SurfaceRole surface = SurfaceRole::Main;
@@ -312,7 +337,7 @@ struct Result {
 	base::containers::FixedVector<Action, 8> actions;
 
 	/// @brief The "I did nothing with this" result: not handled, no actions.
-	static Result unhandled() { return {}; }
+	constexpr static Result unhandled() { return {}; }
 };
 
 /// @brief What a scene claiming `GridPadClaim::ShortcutsOnly` makes of a pad press as it arrives
@@ -432,14 +457,15 @@ public:
 	/// @brief Draw this scene's contents on one OLED surface.
 	/// @param role  Which surface is being drawn (`Main` on a single-panel board).
 	/// @param frame The root frame for that surface, already clipped to its visible region.
-	virtual void render_oled([[maybe_unused]] SurfaceRole role, [[maybe_unused]] ui::widgets::oled::OledFrame& frame) {}
+	constexpr virtual void render_oled([[maybe_unused]] SurfaceRole role,
+	                                   [[maybe_unused]] ui::widgets::oled::OledFrame& frame) {}
 	/// @brief Draw this scene's contents on the pad grid.
 	/// @param frame The root grid frame, spanning the main pads and the sidebar in one coordinate
 	///              space.
-	virtual void render_grid([[maybe_unused]] ui::widgets::grid::GridFrame& frame) {}
+	constexpr virtual void render_grid([[maybe_unused]] ui::widgets::grid::GridFrame& frame) {}
 	/// @brief Declare this scene's LED and knob-indicator states for the tick.
 	/// @param frame The tick's LED declarations, to be composed and flushed by the shell.
-	virtual void leds([[maybe_unused]] widgets::core::LedFrame& frame) {}
+	constexpr virtual void leds([[maybe_unused]] widgets::core::LedFrame& frame) {}
 	/// @}
 
 	/// @brief Navigation derived from what this tick's render observed.
@@ -450,7 +476,7 @@ public:
 	/// rendered, after every surface for that tick; its `Result` is applied exactly as a
 	/// `handle()` result is.
 	/// @return What the shell should do about this tick's render.
-	virtual Result after_render() { return {}; }
+	constexpr virtual Result after_render() { return {}; }
 
 	/// @brief React to one lowered input event.
 	///
@@ -473,7 +499,7 @@ public:
 	/// counts any disagreement in `ownership_audit()`.
 	/// @param event The event, in this tick's snapshot.
 	/// @return False by default: the scene reads every input in `handle()`.
-	[[nodiscard]] virtual bool owns([[maybe_unused]] const UiEvent& event) const { return false; }
+	[[nodiscard]] constexpr virtual bool owns([[maybe_unused]] const UiEvent& event) const { return false; }
 
 	/// @brief Does this scene pass the pads, shift and held Select to the scene beneath it?
 	///
@@ -482,7 +508,7 @@ public:
 	/// beneath read them as if it took the input, as legacy's sample-browser context menu hands its
 	/// pad presses to the browser's keyboard.
 	/// @return False by default.
-	virtual bool passes_pads_beneath() const { return false; }
+	[[nodiscard]] constexpr virtual bool passes_pads_beneath() const { return false; }
 
 	/// @brief Does this root scene take the pad at (@p x, @p y) at the press, outside the tick?
 	///
@@ -490,13 +516,13 @@ public:
 	/// a busy render may hold back. A root scene answers true for those pads, and the host hands their presses to it
 	/// through `Shell::route_live_pad` while nothing waits ahead of them (`Shell::live_pad_open`).
 	/// @return False by default.
-	[[nodiscard]] virtual bool claims_live_pad([[maybe_unused]] uint8_t x, [[maybe_unused]] uint8_t y) const {
+	[[nodiscard]] constexpr virtual bool claims_live_pad([[maybe_unused]] uint8_t x, [[maybe_unused]] uint8_t y) const {
 		return false;
 	}
 	/// @brief Whether this root takes the audition column a scene over it leaves (`GridPadClaim::AllButAudition`,
 	///        `AllButClipAudition`): a view that auditions its rows.
 	/// @return False by default.
-	[[nodiscard]] virtual bool takes_audition_column() const { return false; }
+	[[nodiscard]] constexpr virtual bool takes_audition_column() const { return false; }
 
 	/// @brief Does this scene pass the horizontal and vertical encoders to the root view?
 	///
@@ -505,7 +531,7 @@ public:
 	/// that opened them. The router gives such an encoder to the bottom scene; a host whose root view is not a scene
 	/// hands it to that view.
 	/// @return False by default.
-	[[nodiscard]] virtual bool passes_scroll_to_root() const noexcept { return false; }
+	[[nodiscard]] constexpr virtual bool passes_scroll_to_root() const noexcept { return false; }
 
 	/// @brief Give @p event to the scene that takes it in this one's place, while this scene is stacked anywhere above
 	///        the root: an editor laid over the scene it edits, as the menu's note editors leave their buttons and
@@ -516,26 +542,26 @@ public:
 	///         `handle_handed`), or null to keep it. A scene may name itself, for an event it acts on as the one it
 	///         hands on in place of handling (the menu closing on a pad it gives nothing). By default the root, for the
 	///         audition column a scene leaves it (`GridPadClaim::AllButAudition`), and null for anything else.
-	[[nodiscard]] virtual Scene* hand_on(const UiEvent& event, Scene* root) {
+	[[nodiscard]] constexpr virtual Scene* hand_on(const UiEvent& event, Scene* root) {
 		return event.kind == UiEvent::Kind::Pad && grid_pad_claim() == GridPadClaim::AllButAudition ? root : nullptr;
 	}
 	/// @brief An event a stacked scene handed this one (`hand_on`), as `handle` takes one routed to it.
 	/// @return `handle`'s answer by default.
-	virtual Result handle_handed(const UiEvent& event, const UiContext& ctx) { return handle(event, ctx); }
+	constexpr virtual Result handle_handed(const UiEvent& event, const UiContext& ctx) { return handle(event, ctx); }
 	/// @brief An event the router routes to this scene as the one taking input, around `handle`: a root view's own
 	///        claims (`UiContext::reads_board`).
 	/// @return `handle`'s answer by default.
-	virtual Result handle_routed(const UiEvent& event, const UiContext& ctx) { return handle(event, ctx); }
+	constexpr virtual Result handle_routed(const UiEvent& event, const UiContext& ctx) { return handle(event, ctx); }
 
 	/// @brief Advance any time-based state.
 	/// @param dt_ms Milliseconds since this scene was last ticked.
-	virtual void tick([[maybe_unused]] uint32_t dt_ms) {}
+	constexpr virtual void tick([[maybe_unused]] uint32_t dt_ms) {}
 
 	/// @brief The shell's tick, with the clock it ran at: @p now_ms, and @p dt_ms since this scene's last tick (0 for a
 	///        scene pushed since). A scene that keeps its own clock from its inputs' times (`UiContext::now_ms`) and
 	///        its ticks takes the absolute time here: an input routed at a tick's time, or between ticks, would
 	///        otherwise have the following interval counted again or lost. By default, `tick(dt_ms)`.
-	virtual void tick_at(uint32_t now_ms, uint32_t dt_ms) {
+	constexpr virtual void tick_at(uint32_t now_ms, uint32_t dt_ms) {
 		(void)now_ms;
 		tick(dt_ms);
 	}
@@ -545,14 +571,14 @@ public:
 	/// @brief Called when this scene is pushed or otherwise becomes the top.
 	/// @param id The id it was entered with; `id.arg` is the scene's instance argument.
 	/// @return False to refuse the entry, which rolls the push back and resumes the previous top.
-	virtual bool on_enter([[maybe_unused]] const SceneId& id) { return true; }
+	constexpr virtual bool on_enter([[maybe_unused]] const SceneId& id) { return true; }
 	/// @brief Called when this scene leaves the stack.
-	virtual void on_exit() {}
+	constexpr virtual void on_exit() {}
 	/// @brief Called when a replace puts this scene in its own place at @p id (`SceneStack::replace_top`): by default
 	///        the exit and the entry a replace by another scene would run. A scene whose exit ends something its
 	///        re-entry does not (the menu's note editors) tells the two apart here.
 	/// @return False to refuse the entry, as `on_enter`.
-	virtual bool on_reenter(const SceneId& id) {
+	constexpr virtual bool on_reenter(const SceneId& id) {
 		on_exit();
 		return on_enter(id);
 	}
@@ -571,20 +597,20 @@ public:
 	///       runs on the scene taking the top -- and adding one would put a hook on all thirty-odd
 	///       scenes to serve no caller. If one is ever added it must be fired on exactly the same
 	///       condition as this, or the pair stops being a pair.
-	virtual void on_resume() {}
+	constexpr virtual void on_resume() {}
 	/// @}
 
 	/// @brief React to model changes published since the last tick.
 	/// @param dirty What changed.
-	virtual void on_model_changed([[maybe_unused]] const base::notify::DirtySet& dirty) {}
+	constexpr virtual void on_model_changed([[maybe_unused]] const base::notify::DirtySet& dirty) {}
 
 	/// @name Composition
 	/// How the shell composes this scene with the ones beneath it.
 	/// @{
 	/// @brief Should what is beneath be dimmed and this scene composited over it?
-	virtual bool is_grid_overlay() const { return false; }
+	[[nodiscard]] constexpr virtual bool is_grid_overlay() const { return false; }
 	/// @brief Does this scene cover the grid completely, so scenes beneath need not render?
-	virtual bool occludes_grid() const { return false; }
+	[[nodiscard]] constexpr virtual bool occludes_grid() const { return false; }
 	/// @brief Which parts of the pad grid this scene draws itself, rather than leaving to what is
 	///        beneath?
 	///
@@ -594,20 +620,22 @@ public:
 	/// to the view beneath, as legacy's overlays do by not overriding `renderSidebar`. One whose only
 	/// grid pixels are a shortcut blink, or none at all, keeps the default.
 	/// @return `None` for a grid overlay, `All` otherwise, by default.
-	virtual PadRegions pad_regions() const { return is_grid_overlay() ? PadRegions::None : PadRegions::All; }
+	[[nodiscard]] constexpr virtual PadRegions pad_regions() const {
+		return is_grid_overlay() ? PadRegions::None : PadRegions::All;
+	}
 	/// @brief Does this scene draw any pads of its own?
 	/// @return `pad_regions() != PadRegions::None`.
-	bool draws_pads() const { return pad_regions() != PadRegions::None; }
+	[[nodiscard]] constexpr bool draws_pads() const { return pad_regions() != PadRegions::None; }
 	/// @brief Should the scene beneath still draw \p role, with this scene drawn over it?
 	/// @param role The surface in question.
-	[[nodiscard]] virtual bool oled_transparent([[maybe_unused]] SurfaceRole role) const { return false; }
+	[[nodiscard]] constexpr virtual bool oled_transparent([[maybe_unused]] SurfaceRole role) const { return false; }
 	/// @brief Where a scene that is transparent on \p role paints, on a panel of \p panel's size, in the panel's
 	///        coordinates: everything outside it is what lies beneath. A host whose view beneath is not a scene
 	///        (`app/guest.h`'s guest over a legacy view) lets that view draw and copies only this rectangle
 	///        over it.
 	/// @return Nothing by default: the scene cannot say, so a host copies the whole panel.
-	[[nodiscard]] virtual std::optional<gfx::oled::Rect> oled_footprint(SurfaceRole /*role*/,
-	                                                                    gfx::oled::Size /*panel*/) const {
+	[[nodiscard]] constexpr virtual std::optional<gfx::oled::Rect> oled_footprint(SurfaceRole /*role*/,
+	                                                                              gfx::oled::Size /*panel*/) const {
 		return std::nullopt;
 	}
 	/// @brief Is this scene passive: drawn over whatever is beneath, but never taking its input?
@@ -628,24 +656,24 @@ public:
 	///   `InputMask::none()` and therefore paints normally but reads 0/false and claims nothing.
 	///
 	/// @return True to pass input through to the scene beneath; false (the default) to take it.
-	virtual bool input_transparent() const { return false; }
+	[[nodiscard]] constexpr virtual bool input_transparent() const { return false; }
 	/// @brief Is this scene a popup in the panel's one popup slot (legacy's display has one: a popup, the notification
 	///        banner and the knob value popup each replace whichever held it)? `Notices` keeps only the newest stacked.
 	/// @return False (the default) for every other scene.
-	[[nodiscard]] virtual bool in_popup_slot() const { return false; }
+	[[nodiscard]] constexpr virtual bool in_popup_slot() const { return false; }
 	/// @brief Does this scene's `f.select_pressed()` fire on Select's release rather than its press?
 	///
 	/// Legacy's sound editor acts on the release of a press nothing used up (`InputLowering::select_on_release`);
 	/// every other UI acts on the press.
 	/// @return True for the release; false (the default) for the press.
-	virtual bool select_acts_on_release() const { return false; }
+	[[nodiscard]] constexpr virtual bool select_acts_on_release() const { return false; }
 	/// @brief Is the scene in a mode in which Select's release does nothing?
 	///
 	/// Legacy's sound editor acts on the release only in its ordinary modes (`SoundEditor::buttonAction`,
 	/// `origin/main:src/deluge/gui/ui/sound_editor.cpp`); MIDI learn, which it enters itself, is not one of them. Read
 	/// with `select_acts_on_release`.
 	/// @return True while the release is refused; false (the default) otherwise.
-	virtual bool select_release_blocked() const { return false; }
+	[[nodiscard]] constexpr virtual bool select_release_blocked() const { return false; }
 	/// @brief Which grid pads this scene consumes.
 	///
 	/// The rest are forwarded to the legacy root view by `ports/shell_pad_forward.cpp`, as
@@ -654,22 +682,23 @@ public:
 	/// to answer forwards nothing rather than forwarding something it meant to keep.
 	///
 	/// @note Under `ShortcutsOnly` the scene decides each press itself, as it arrives (`shortcut_press`).
-	virtual GridPadClaim grid_pad_claim() const { return GridPadClaim::All; }
+	[[nodiscard]] constexpr virtual GridPadClaim grid_pad_claim() const { return GridPadClaim::All; }
 	/// @brief Under `GridPadClaim::ShortcutsOnly`, what this scene makes of the pad press @p press, asked as it
 	///        arrives rather than at the tick: the UI facts it turns on (SHIFT, a held audition) can change before the
 	///        tick drains it. @p root is the root scene beneath, or null.
 	/// @return `Pass` (the default): the press is no shortcut.
-	virtual ShortcutPress shortcut_press([[maybe_unused]] const UiEvent& press, [[maybe_unused]] Scene* root) {
+	constexpr virtual ShortcutPress shortcut_press([[maybe_unused]] const UiEvent& press,
+	                                               [[maybe_unused]] Scene* root) {
 		return ShortcutPress::Pass;
 	}
 	/// @brief Which pad rows and columns this scene wants greyed out.
 	/// @return The mask; all-zero (the default) greys nothing.
-	virtual widgets::grid::GreyoutMask greyout_mask() const { return {}; }
+	[[nodiscard]] constexpr virtual widgets::grid::GreyoutMask greyout_mask() const { return {}; }
 	/// @brief Whether a change of this scene's greyout applies at once rather than fading: legacy's
 	///        `PadLEDs::reassessGreyout(true)` (`origin/main:src/deluge/hid/led/pad_leds.h`), which the sample browser
 	/// asks for at every change of its pads.
 	/// @return False (the default): the change fades, as `reassessGreyout()` does.
-	virtual bool greyout_changes_instantly() const { return false; }
+	[[nodiscard]] constexpr virtual bool greyout_changes_instantly() const { return false; }
 	/// @brief Is this scene a **root view** -- one of the things legacy calls a `RootUI`?
 	///
 	/// Not a composition question like the rest of this group, but it lives here because it is a
@@ -731,16 +760,16 @@ public:
 	///
 	/// @return True for a root view; false (the default) for every overlay, menu, browser and
 	///         editor.
-	virtual bool is_root() const { return false; }
+	[[nodiscard]] constexpr virtual bool is_root() const { return false; }
 
-	/// @return What this scene is in the middle of, from its own state (`gesture.h`): none by default.
-	[[nodiscard]] virtual Gestures gestures() const { return {}; }
+	/// @return What this scene is in the middle of, from its own state (`gesture.cppm`): none by default.
+	[[nodiscard]] constexpr virtual Gestures gestures() const { return {}; }
 	/// @}
 
 	/// @brief Whether this scene's own screen shows @p what as it stands, so that a request to show it needs no popup.
 	/// @param what The readout.
 	/// @return False (the default) for every scene whose screen does not.
-	[[nodiscard]] virtual bool draws_song_readout([[maybe_unused]] SongReadout what) const { return false; }
+	[[nodiscard]] constexpr virtual bool draws_song_readout([[maybe_unused]] SongReadout what) const { return false; }
 
 	/// @name Saved state
 	/// `replace_root` saves and restores; `SceneStack::remove` also saves (the excised scene, alone)
@@ -749,10 +778,10 @@ public:
 	/// @{
 	/// @brief Write whatever should survive being replaced as root into \p state.
 	/// @param state The scene's slot, to be filled in.
-	virtual void save_state([[maybe_unused]] SceneState& state) const {}
+	constexpr virtual void save_state([[maybe_unused]] SceneState& state) const {}
 	/// @brief Read back what a previous `save_state` wrote.
 	/// @param state A slot this scene previously saved to.
-	virtual void restore_state([[maybe_unused]] const SceneState& state) {}
+	constexpr virtual void restore_state([[maybe_unused]] const SceneState& state) {}
 	/// @}
 
 	/// @brief When this scene next needs a `tick()` even with no input.
@@ -790,7 +819,7 @@ public:
 	///
 	/// @return Milliseconds from now, or `std::nullopt` for "no timer".
 	/// @see timer_repaints, for which surfaces (if any) that deadline arms.
-	virtual std::optional<uint32_t> next_timer() const { return std::nullopt; }
+	[[nodiscard]] constexpr virtual std::optional<uint32_t> next_timer() const { return std::nullopt; }
 
 	/// @brief Is this scene waiting on the card, so that input must wait too, as legacy's SD-routine gate made it?
 	///
@@ -800,7 +829,7 @@ public:
 	/// at the start of the tick after it stops, before input is routed. A browser answers true while its folder
 	/// lists.
 	/// @return Whether input waits.
-	[[nodiscard]] virtual bool defers_input() const { return false; }
+	[[nodiscard]] constexpr virtual bool defers_input() const { return false; }
 
 	/// @brief Does this scene animate every frame, as legacy's `graphicsRoutine` does?
 	///
@@ -812,7 +841,7 @@ public:
 	/// audio clip's play cursor is the case: a column that may move on any frame, which no deadline
 	/// can name.
 	/// @return True while the scene animates every frame; false (the default) otherwise.
-	virtual bool frame_driven() const { return false; }
+	[[nodiscard]] constexpr virtual bool frame_driven() const { return false; }
 
 	/// @brief Which of this scene's own surfaces `next_timer()`'s deadline should repaint.
 	///
@@ -875,7 +904,7 @@ public:
 		///        OLED surfaces.
 		constexpr bool any() const { return oled || grid; }
 	};
-	virtual RepaintSurfaces timer_repaints() const { return {.oled = true, .grid = true}; }
+	[[nodiscard]] constexpr virtual RepaintSurfaces timer_repaints() const { return {.oled = true, .grid = true}; }
 };
 
 // The property the member defaults exist for, checked by the compiler rather than by review:
@@ -900,7 +929,7 @@ struct SceneRegistry {
 	/// @return The scene, or null when \p k is unregistered or past the end of `by_kind` -- a
 	///         short table is a table whose later kinds are simply not implemented, never an
 	///         out-of-bounds read.
-	Scene* find(SceneKind k) const {
+	[[nodiscard]] constexpr Scene* find(SceneKind k) const {
 		const size_t i = static_cast<size_t>(k);
 		return i < by_kind.size() ? by_kind[i] : nullptr;
 	}

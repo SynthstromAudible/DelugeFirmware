@@ -34,10 +34,9 @@
 #include <string>
 #include <utility>
 
-#include "ui/shell/gesture.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.shell.gesture;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace live = deluge::model::live_note;

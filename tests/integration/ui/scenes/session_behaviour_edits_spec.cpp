@@ -19,11 +19,11 @@
 #include <vector>
 
 #include "support/session_song.h"
-#include "ui/shell/profile.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
 
 namespace sb = deluge::ui::test::session_behaviour;
 namespace ss = deluge::ui::test::session;

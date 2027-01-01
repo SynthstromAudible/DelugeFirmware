@@ -1,8 +1,8 @@
-#include "ui/shell/router.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
+module deluge.ui.shell.router;
 import std.compat;
 import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::shell {
 

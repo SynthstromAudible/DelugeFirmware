@@ -1017,7 +1017,7 @@ use the firmware's (`deluge::ports::auditions()`).
 keeps the shell driveable by a fake surface set with no model linked. The `Service` interface is the
 shell's; every model-aware implementation is here, as with `Scene`.
 
-* **Router order is top scene → `mod_knobs` → `global_controls` → `midi_learn`** (`ui/shell/router.h`):
+* **Router order is top scene → `mod_knobs` → `global_controls` → `midi_learn`** (`ui/shell/router.cppm`):
   legacy is current UI first and `View` as the base-class fallback, so a scene that wants a mod
   event (the menu's MIDI-learn interception) sees it before the service. `MidiLearn` is last so its
   flash composes over `GlobalControls`' LEDs.

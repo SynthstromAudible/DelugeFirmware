@@ -16,7 +16,6 @@
 #include "ui/scenes/menu/nodes/sound_master.h"
 #include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/registry.h"
-#include "ui/shell/scene.h"
 
 #include "support/fake_menu_shell.h"
 
@@ -29,6 +28,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.l10n.id;
+import deluge.ui.shell.scene;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::l10n::TextId;

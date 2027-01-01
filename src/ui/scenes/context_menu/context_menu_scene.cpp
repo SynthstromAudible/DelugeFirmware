@@ -42,10 +42,6 @@
 #include "ui/scenes/services/write_notices.h"
 #include "ui/scenes/song_load/song_load_scene.h"
 
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-
 #include "instruments/classic/state_access.h"
 #include "project/audio_input.h"
 #include "project/setting_group.h"
@@ -65,6 +61,9 @@ import deluge.ui.widgets.grid.keyboard;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.popup;
 import deluge.ui.views.oled.context_menu;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::context_menu {
 
@@ -1095,7 +1094,7 @@ Result ContextMenuScene::handle(const UiEvent& event, const UiContext& ctx) {
 			return r;
 		}
 
-	// The MIDI kinds (the transport in `ui/shell/scene.h`) are declined here for the reason
+	// The MIDI kinds (the transport in `ui/shell/scene.cppm`) are declined here for the reason
 	// every scene declines them: claiming one means answering `learnable_at(pad)`,
 	// which is the timeline scenes' work. Declining lets `Router::run_chain` carry the
 	// message on to `services::MidiLearn`, which is where legacy's `view.` fallback puts it.
@@ -1171,7 +1170,7 @@ Result ContextMenuScene::close() {
 	// `ContextMenu::close()`. `Remove` naming this scene's own kind, not `Pop`: the accept hooks
 	// raise notices (`FlashStorage::factoryReset` and friends all `notify::notice(...)`), so an
 	// overlay can legitimately be pushed above this scene between the decision and the router
-	// applying it -- and `Pop` would take that down too (`ui/shell/scene.h`'s note on
+	// applying it -- and `Pop` would take that down too (`ui/shell/scene.cppm`'s note on
 	// `Action::Kind::Pop`).
 	Result r;
 	r.handled = true;

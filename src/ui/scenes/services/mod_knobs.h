@@ -39,9 +39,10 @@
 /// @par Who sends gestures here
 ///
 /// With a menu up, the router: a mod button, a gold-knob turn and a gold-knob push, each only after the top scene has
-/// declined it (`ui/shell/router.h`'s `route()`), shown through the shell's `GuestKnobPresentation`. With no menu, the
-/// root views: `UI`'s base-class hooks (`UI::modEncoderAction`, `UI::modButtonAction`, `UI::modEncoderButtonAction`)
-/// call `turn`, `section_button` and `push` through `ports/root_knobs`, shown through the legacy display.
+/// declined it (`ui/shell/router.cppm`'s `route()`), shown through the shell's `GuestKnobPresentation`. With no menu,
+/// the root views: `UI`'s base-class hooks (`UI::modEncoderAction`, `UI::modButtonAction`,
+/// `UI::modEncoderButtonAction`) call `turn`, `section_button` and `push` through `ports/root_knobs`, shown through the
+/// legacy display.
 ///
 /// @par Acceleration
 ///
@@ -76,26 +77,21 @@
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/mod_target.h"
 
-#include "ui/shell/gesture.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/scene.h"
-
-#include "ui/shell/scene_stack.h"
-#include "ui/shell/service.h"
-
 import std.compat;
 import deluge.base.contract;
 import deluge.instruments.classic.patch;
 import deluge.ui.widgets.core.led_frame;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.scene_stack;
+import deluge.ui.shell.service;
+import deluge.ui.shell.input_lowering;
 
 using namespace deluge::site::literals;
 
 namespace deluge::ui::scenes::bind {
 struct Ports;
-}
-
-namespace deluge::ui::shell {
-class InputLowering;
 }
 
 namespace deluge::project {

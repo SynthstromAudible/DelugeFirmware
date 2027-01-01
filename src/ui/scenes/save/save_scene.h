@@ -19,8 +19,6 @@
 #include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/browser/naming.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 
@@ -34,6 +32,8 @@ import deluge.ui.widgets.grid.keyboard;
 import deluge.ui.widgets.oled.frame;
 import deluge.ui.widgets.oled.text_edit;
 import deluge.ui.views.grid.keyboard;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::save {
 

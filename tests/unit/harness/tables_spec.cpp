@@ -21,8 +21,6 @@
 /// `host_script_tables.c` exists to catch -- see that file's header comment.
 
 #include "harness/level3/host_script_tables.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
 
 #include <array>
 #include <cstddef>
@@ -32,6 +30,8 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
 
 using namespace deluge::ui::shell;
 

@@ -71,14 +71,14 @@
 #include "storage/preset_acquisition.h"
 #include "support/held_gestures.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/scene_stack.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <string>
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.scene_stack;
 
 // See staging_release_scenario.cpp: the app's printf alias has no provider in this harness.
 #ifdef printf

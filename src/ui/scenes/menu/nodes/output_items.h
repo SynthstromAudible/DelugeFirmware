@@ -79,7 +79,6 @@
 ///     left-aligned and clipped, which is what legacy draws on the first frame anyway.
 
 #include "ui/scenes/menu/node.h"
-#include "ui/shell/profile.h"
 
 import std.compat;
 
@@ -88,6 +87,7 @@ import deluge.serialization.value;
 import deluge.ui.widgets.core.frame_context;
 import deluge.ui.widgets.core.response;
 import deluge.ui.views.oled.menu_output_source;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

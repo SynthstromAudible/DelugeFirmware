@@ -1,10 +1,9 @@
-#pragma once
-#include "ui/shell/scene_stack.h"
-#include "ui/shell/service.h"
-
+export module deluge.ui.shell.shell:screensaver;
 import std.compat;
+export import deluge.ui.shell.scene_stack;
+export import deluge.ui.shell.service;
 
-namespace deluge::ui::shell {
+export namespace deluge::ui::shell {
 
 /// @brief Pushes and pops the idle-animation scene after a configurable period with no input.
 ///
@@ -90,10 +89,10 @@ public:
 
 	/// @brief Set the host's inhibitors -- stem export, a permanent-looking popup (`Shell::set_screensaver_inhibit`).
 	/// @param inhibit Whether either holds now.
-	void set_inhibit(bool inhibit) { host_inhibit_ = inhibit; }
+	constexpr void set_inhibit(bool inhibit) { host_inhibit_ = inhibit; }
 
 	/// @brief The idle period in force; 0 while the service is disabled.
-	uint32_t idle_ms() const { return idle_ms_; }
+	[[nodiscard]] constexpr uint32_t idle_ms() const { return idle_ms_; }
 
 	/// @brief Push the screensaver once idle and not already showing. The inhibitors are asked where legacy's
 	///        `Screensaver::timerEvent` asks them (`origin/main:src/deluge/hid/display/screensaver.cpp`): when the
@@ -112,14 +111,14 @@ public:
 	std::optional<uint32_t> next_timer() const override;
 
 	/// @brief Is the screensaver scene currently pushed?
-	bool active() const { return active_; }
+	[[nodiscard]] constexpr bool active() const { return active_; }
 
 	/// @brief How many times `SceneStack::push` refused `SceneKind::Screensaver`.
 	/// @return 0 normally; 1 once the service has latched itself off (see the class note). It
 	///         cannot exceed 1, because the latch is what stops the next attempt -- the count
 	///         exists so "the screensaver never appears" is a readable diagnostic rather than
 	///         silence.
-	uint32_t push_refused() const { return push_refused_; }
+	[[nodiscard]] constexpr uint32_t push_refused() const { return push_refused_; }
 
 	/// @brief How often a showing screensaver re-checks its inhibitors -- legacy's `kInhibitRecheckMS`
 	///        (`origin/main:src/deluge/hid/display/screensaver.cpp`). The scene animates on its own timer.

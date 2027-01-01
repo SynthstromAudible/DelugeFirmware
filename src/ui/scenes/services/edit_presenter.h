@@ -1,7 +1,7 @@
 #pragma once
 
 #include "base/notify/outcome.h"
-#include "ui/shell/service.h"
+import deluge.ui.shell.service;
 
 namespace deluge::ui::scenes::services {
 
