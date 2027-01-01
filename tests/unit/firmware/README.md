@@ -30,6 +30,9 @@ such as macOS. CTest runs both binaries with the other tests.
   sent to hardware with nothing on the other end goes nowhere: what the display and the serial ports send, and what
   the CV outputs' DAC and the output pins are given. The timers don't run, so the scheduler's clock and the timers'
   registers read 0. Anything else fails the test which calls it, naming the function (`unbuilt.h`).
+- **The card routine.** The writer runs the card routine (`routineForSD()`) every 256 bytes it writes, and on the
+  device MIDI input arrives there. A test saving a song can run its own there (`firmware_host::card_routine`, which
+  `saveWhile()` in `tests/unit/instruments/song_files.h` sets), to send input partway through the write.
 - **Start-up.** Each runner first sets what the firmware's start-up sets before anything runs
   (`firmware_host::startAsTheFirmwareDoes()`): each parameter's range and neutral value, which the patcher renders
   from (`functionsInit()`), a device's settings as blank flash leaves them (`FlashStorage::resetSettings()`), and the

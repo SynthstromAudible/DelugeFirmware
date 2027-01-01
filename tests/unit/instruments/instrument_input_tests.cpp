@@ -23,9 +23,15 @@
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "instruments.h"
+#include "loaded_song.h"
+#include "model/mod_controllable/mod_controllable_audio.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "modulation/midi/midi_param.h"
+#include "modulation/midi/midi_param_collection.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/flash_storage.h"
+#include "storage/storage_manager.h"
 #include <array>
 #include <limits>
 #include <optional>
@@ -818,7 +824,7 @@ TEST(InstrumentInputTests, AHorizontalMenuLeavesARefusedCableEditsErrorShowing) 
 	using deluge::gui::vibratoMenu;
 	for (bool linked : {false, true}) {
 		Instruments world;
-		world.synth->trackLink = linked;
+		world.synth->setTrackLink(linked);
 		setRootUILowLevel(&instrumentClipView);
 		world.song->setCurrentClip(world.synth_clip);
 		soundEditor.currentSound = world.synth;
@@ -1451,6 +1457,238 @@ TEST(InstrumentInputTests, AnEditWaitingForAClipIsMadeBeforeTheClipRecordsDuring
 	LONGS_EQUAL(without_save[1], with_save[1]);
 }
 
+// Knobs turned during a count-in, and again once their clips record, with Track Link off and on, as a song is saved:
+// the input arrives where the writer runs the card routine, before the outputs' baselines are written. Each knob is
+// learned to a different kind of parameter of a synth, a kit and an audio output. Both settings play the same with
+// the save as without. The song saved holds each baseline, and each clip which didn't record, as they were when the
+// save began, while each clip which recorded holds the value it plays, so its curve loads as recorded. A MIDI clip's
+// CC, which input doesn't edit as a parameter, is saved as it is.
+TEST(InstrumentInputTests, KnobsTurnedDuringACountInAsASongSavesAreTheSameWithTrackLinkOffAndOn) {
+	enum class Owner : uint8_t { SYNTH, DRUM, KIT, AUDIO };
+	struct Lane {
+		const char* name;
+		Owner owner;
+		params::Kind kind;
+		// The patched or unpatched parameter, or a route's destination.
+		int32_t param;
+		PatchSource source = PatchSource::NONE;
+	};
+	const std::array<Lane, 10> lanes{{
+	    {"synth pan", Owner::SYNTH, params::Kind::PATCHED, params::LOCAL_PAN},
+	    {"synth filter", Owner::SYNTH, params::Kind::PATCHED, params::LOCAL_LPF_FREQ},
+	    {"synth portamento", Owner::SYNTH, params::Kind::UNPATCHED_SOUND, params::UNPATCHED_PORTAMENTO},
+	    {"synth velocity to volume", Owner::SYNTH, params::Kind::PATCH_CABLE, params::LOCAL_VOLUME,
+	     PatchSource::VELOCITY},
+	    {"drum pan", Owner::DRUM, params::Kind::PATCHED, params::LOCAL_PAN},
+	    {"drum velocity to volume", Owner::DRUM, params::Kind::PATCH_CABLE, params::LOCAL_VOLUME,
+	     PatchSource::VELOCITY},
+	    {"kit pan", Owner::KIT, params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_PAN},
+	    {"kit filter", Owner::KIT, params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_LPF_FREQ},
+	    {"audio pan", Owner::AUDIO, params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_PAN},
+	    {"audio reverb", Owner::AUDIO, params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_REVERB_SEND_AMOUNT},
+	}};
+	constexpr uint8_t kFirstCc = 20;
+	constexpr uint8_t kMidiCc = 74;
+	auto route_id = [](const Lane& lane) {
+		ParamDescriptor descriptor;
+		descriptor.setToHaveParamAndSource(lane.param, lane.source);
+		return static_cast<int32_t>(descriptor.data);
+	};
+	auto param_of = [&](ParamManager& manager, const Lane& lane) -> AutoParam& {
+		if (lane.kind == params::Kind::PATCHED) {
+			return manager.getPatchedParamSet()->params[lane.param];
+		}
+		if (lane.kind == params::Kind::PATCH_CABLE) {
+			PatchCableSet& cables = *manager.getPatchCableSet();
+			ParamDescriptor destination;
+			destination.setToHaveParamOnly(lane.param);
+			uint8_t c = cables.getPatchCableIndex(lane.source, destination);
+			CHECK(c < cables.numPatchCables);
+			return cables.patchCables[std::min<uint8_t>(c, kMaxNumPatchCables - 1)].param;
+		}
+		return manager.getUnpatchedParamSet()->params[lane.param];
+	};
+	auto baseline_of = [&](const ModControllableAudio& owner, const Lane& lane) {
+		if (lane.kind != params::Kind::PATCH_CABLE) {
+			return owner.getPresetValue(lane.kind, lane.param);
+		}
+		const PatchCablePresetValues& table = owner.getPresetPatchCableValues();
+		for (const auto& entry : std::span(table.entries).first(table.count)) {
+			if (entry.id == static_cast<uint32_t>(route_id(lane))) {
+				return entry.value;
+			}
+		}
+		return int32_t{0};
+	};
+	struct Values {
+		int32_t clip_value = 0;
+		int32_t played = 0;
+		bool automated = false;
+	};
+	auto values_of = [](AutoParam& param) {
+		return Values{param.getClipValue(), param.getValueAtPos(0, 96), param.isAutomated()};
+	};
+	struct Result {
+		std::array<Values, 10> live{};
+		std::array<Values, 10> saved{};
+		std::array<int32_t, 10> baseline_before{};
+		std::array<int32_t, 10> baseline_saved{};
+		std::array<int32_t, 10> other_before{};
+		std::array<int32_t, 10> other_saved{};
+		int32_t midi_before = 0;
+		int32_t midi_saved = 0;
+		bool turned_before_outputs = false;
+	};
+	auto run = [&](bool linked, bool save) {
+		Result result;
+		Instruments world;
+		InstrumentClip* other = world.addSynthClip();
+		InstrumentClip* midi_clip = world.addMidiClip();
+		auto* midi_param = midi_clip->paramManager.getMIDIParamCollection()->params.getOrCreateParamFromCC(kMidiCc);
+		CHECK(midi_param != nullptr);
+		midi_param->clipValue.setValue(5 << 24);
+		result.midi_before = midi_param->clipValue.getValue();
+		for (Output* output :
+		     {static_cast<Output*>(world.synth), static_cast<Output*>(world.kit), static_cast<Output*>(world.audio)}) {
+			output->setTrackLink(linked);
+		}
+		auto owner_of = [&](const Lane& lane) -> ModControllableAudio& {
+			switch (lane.owner) {
+			case Owner::SYNTH:
+				return *world.synth;
+			case Owner::DRUM:
+				return *world.drum;
+			case Owner::KIT:
+				return *world.kit;
+			case Owner::AUDIO:
+				break;
+			}
+			return *world.audio;
+		};
+		auto manager_of = [&](const Lane& lane) -> ParamManager& {
+			switch (lane.owner) {
+			case Owner::SYNTH:
+				return world.synth_clip->paramManager;
+			case Owner::DRUM:
+				return world.row->paramManager;
+			case Owner::KIT:
+				return world.kit_clip->paramManager;
+			case Owner::AUDIO:
+				break;
+			}
+			return world.audio_clip->paramManager;
+		};
+		for (size_t i = 0; i < lanes.size(); ++i) {
+			const Lane& lane = lanes[i];
+			ParamDescriptor descriptor;
+			if (lane.kind == params::Kind::PATCH_CABLE) {
+				descriptor.setToHaveParamAndSource(lane.param, lane.source);
+			}
+			else {
+				descriptor.setToHaveParamOnly(
+				    lane.kind == params::Kind::PATCHED ? lane.param : params::UNPATCHED_START + lane.param);
+			}
+			auto cc = static_cast<uint8_t>(kFirstCc + i);
+			CHECK(owner_of(lane).learnKnob(&world.cable, descriptor, cc, 0, 0, world.song));
+			owner_of(lane).midi_knobs.back().relative = false;
+			result.baseline_before[i] = baseline_of(owner_of(lane), lane);
+			if (lane.owner == Owner::SYNTH) {
+				result.other_before[i] = param_of(other->paramManager, lane).getClipValue();
+			}
+		}
+		currentPlaybackMode = &session;
+		playbackHandler.playbackState = PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+		for (Clip* clip : {static_cast<Clip*>(world.synth_clip), static_cast<Clip*>(world.kit_clip),
+		                   static_cast<Clip*>(world.audio_clip)}) {
+			clip->lastProcessedPos = 0;
+			clip->activeIfNoSolo = true;
+			clip->armedForRecording = true;
+		}
+		playbackHandler.recording = RecordingMode::NORMAL;
+		playbackHandler.ticksLeftInCountIn = 1;
+		auto turn_knobs = [&] {
+			for (size_t i = 0; i < lanes.size(); ++i) {
+				world.cc(static_cast<uint8_t>(kFirstCc + i), static_cast<uint8_t>(70 + i));
+			}
+			playbackHandler.ticksLeftInCountIn = 0;
+			for (size_t i = 0; i < lanes.size(); ++i) {
+				world.cc(static_cast<uint8_t>(kFirstCc + i), static_cast<uint8_t>(110 - i));
+			}
+		};
+		std::string text;
+		if (save) {
+			int32_t turned_at = -1;
+			text = saveWhile(*world.song, [&] {
+				if (turned_at < 0) {
+					turned_at = smSerializer.bytesWritten();
+					turn_knobs();
+				}
+			});
+			result.turned_before_outputs = turned_at >= 0 && std::cmp_less(turned_at, text.find("<instruments"));
+		}
+		else {
+			turn_knobs();
+		}
+		for (size_t i = 0; i < lanes.size(); ++i) {
+			result.live[i] = values_of(param_of(manager_of(lanes[i]), lanes[i]));
+		}
+		playbackHandler.playbackState = 0;
+		playbackHandler.recording = RecordingMode::OFF;
+		currentPlaybackMode = nullptr;
+		if (!save) {
+			return result;
+		}
+		Loaded loaded(text);
+		auto* kit = static_cast<Kit*>(loaded.kitClip()->output);
+		auto* drum = static_cast<SoundDrum*>(loaded.row()->drum);
+		auto* audio = static_cast<AudioOutput*>(loaded.audioClip()->output);
+		for (size_t i = 0; i < lanes.size(); ++i) {
+			const Lane& lane = lanes[i];
+			ModControllableAudio* owner = loaded.synth();
+			ParamManager* manager = &loaded.synthParams();
+			if (lane.owner == Owner::DRUM) {
+				owner = drum;
+				manager = &loaded.row()->paramManager;
+			}
+			else if (lane.owner == Owner::KIT) {
+				owner = kit;
+				manager = &loaded.kitClip()->paramManager;
+			}
+			else if (lane.owner == Owner::AUDIO) {
+				owner = audio;
+				manager = &loaded.audioClip()->paramManager;
+			}
+			result.saved[i] = values_of(param_of(*manager, lane));
+			result.baseline_saved[i] = baseline_of(*owner, lane);
+			if (lane.owner == Owner::SYNTH) {
+				result.other_saved[i] = param_of(loaded.synthParams(1), lane).getClipValue();
+			}
+		}
+		auto* saved_midi = loaded.clip(OutputType::MIDI_OUT)->paramManager.getMIDIParamCollection();
+		auto* saved_cc = saved_midi != nullptr ? saved_midi->params.getParamFromCC(kMidiCc) : nullptr;
+		CHECK(saved_cc != nullptr);
+		result.midi_saved = saved_cc != nullptr ? saved_cc->clipValue.getValue() : 0;
+		return result;
+	};
+	for (bool linked : {false, true}) {
+		const Result without = run(linked, false);
+		const Result with = run(linked, true);
+		CHECK(with.turned_before_outputs);
+		LONGS_EQUAL(with.midi_before, with.midi_saved);
+		for (size_t i = 0; i < lanes.size(); ++i) {
+			CHECK(without.live[i].automated);
+			CHECK(with.live[i].automated);
+			CHECK(with.saved[i].automated);
+			LONGS_EQUAL(without.live[i].clip_value, with.live[i].clip_value);
+			LONGS_EQUAL(without.live[i].played, with.live[i].played);
+			LONGS_EQUAL(with.live[i].clip_value, with.saved[i].clip_value);
+			LONGS_EQUAL(with.live[i].played, with.saved[i].played);
+			LONGS_EQUAL(with.baseline_before[i], with.baseline_saved[i]);
+			LONGS_EQUAL(with.other_before[i], with.other_saved[i]);
+		}
+	}
+}
+
 // One relative CC is learned to the synth, whose clip arrangement recording records, and to the kit's drum, which
 // waits for a song's write. The CC's edit records into the take arrangement recording makes of the synth's clip as it
 // arrives. Handled again for the drum once the song is written, the message finds the take as the synth's active clip,
@@ -1657,7 +1895,7 @@ TEST(InstrumentInputTests, ANewInstrumentsParametersAreBoundToItsBaselines) {
 TEST(InstrumentInputTests, ADeletedKitRowsDrumGetsItsParametersBack) {
 	for (bool linked : {false, true}) {
 		Instruments world;
-		world.kit->trackLink = linked;
+		world.kit->setTrackLink(linked);
 		world.learn(*world.drum, 21, params::LOCAL_PAN);
 		world.cc(21, 100);
 		const int32_t set = world.shownByDrum(params::LOCAL_PAN);
@@ -1690,7 +1928,7 @@ TEST(InstrumentInputTests, ADeletedKitRowsDrumGetsItsParametersBack) {
 TEST(InstrumentInputTests, ARowInAnotherClipIsBoundToTheSameDrum) {
 	for (bool linked : {false, true}) {
 		Instruments world;
-		world.kit->trackLink = linked;
+		world.kit->setTrackLink(linked);
 		world.learn(*world.drum, 21, params::LOCAL_PAN);
 		world.cc(21, 100);
 		const int32_t set = world.shownByDrum(params::LOCAL_PAN);
@@ -1723,7 +1961,7 @@ TEST(InstrumentInputTests, ARowInAnotherClipIsBoundToTheSameDrum) {
 TEST(InstrumentInputTests, AClipMadeForAnInstrumentTakesTheParametersADeletedClipLeft) {
 	for (bool linked : {false, true}) {
 		Instruments world;
-		world.synth->trackLink = linked;
+		world.synth->setTrackLink(linked);
 		constexpr int32_t p = params::LOCAL_PAN;
 		world.learn(*world.synth, 20, p);
 		world.cc(20, 100);
@@ -1764,7 +2002,7 @@ TEST(InstrumentInputTests, AClipMadeForAnInstrumentTakesTheParametersADeletedCli
 TEST(InstrumentInputTests, AnInstrumentIsReplacedInASongWhichGoesOn) {
 	for (bool linked : {false, true}) {
 		Instruments world;
-		world.synth->trackLink = linked;
+		world.synth->setTrackLink(linked);
 		constexpr int32_t p = params::LOCAL_PAN;
 		world.learn(*world.synth, 20, p);
 		world.cc(20, 100);
@@ -1784,7 +2022,7 @@ TEST(InstrumentInputTests, AnInstrumentIsReplacedInASongWhichGoesOn) {
 		CHECK(world.synth_clip->output == replacement);
 		CHECK(replacement->getActiveClip() == world.synth_clip);
 		CHECK(replacement->isBoundToPresetValues(&world.synth_clip->paramManager));
-		CHECK_EQUAL(linked, replacement->trackLink);
+		CHECK_EQUAL(linked, replacement->isTrackLinked());
 		// The new synth's own pan, not the one the old synth's clip had.
 		LONGS_EQUAL(0, world.shownBySynth(world.synth_clip, p));
 		// The knob learned to the old synth turns the new one's.

@@ -507,6 +507,9 @@ void ArrangerView::clearArrangement() {
 		}
 	}
 
+	currentSong->arrangerLoop.resetPoints();
+	loopMarkerSelected = LoopMarker::NONE;
+
 	uiNeedsRendering(this, 0xFFFFFFFF, 0);
 }
 
@@ -514,6 +517,8 @@ bool ArrangerView::opened() {
 	automationView.onArrangerView = false;
 
 	mustRedrawTickSquares = true;
+	loopMarkerSelected = LoopMarker::NONE;
+	loopLaneHeldX = -1;
 
 	focusRegained();
 
@@ -616,8 +621,13 @@ bool ArrangerView::renderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth +
 void ArrangerView::drawMuteSquare(int32_t yDisplay, RGB thisImage[]) {
 	RGB& thisColour = thisImage[kDisplayWidth];
 
+	if (isLoopLane(yDisplay)) {
+		thisColour =
+		    currentSong->arrangerLoop.on ? menu_item::activeColourMenu.getRGB() : menu_item::mutedColourMenu.getRGB();
+	}
+
 	// If no Instrument, black
-	if (!outputsOnScreen[yDisplay]) {
+	else if (!outputsOnScreen[yDisplay]) {
 		thisColour = colours::black;
 	}
 
@@ -919,6 +929,12 @@ doNewPress:
 				}
 
 				outputsOnScreen[yPressedEffective] = output;
+
+				// It may have taken the loop lane's row, which moves the lane down
+				if (runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::EnableArrangerLoop)) {
+					mustRedrawTickSquares = true;
+					requestRendering(ui);
+				}
 			}
 
 			currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
@@ -1015,12 +1031,22 @@ ActionResult ArrangerView::handleEditPadAction(int32_t x, int32_t y, int32_t vel
 		if (output) {
 			editPadAction(x, y, velocity);
 		}
+		else if (isLoopLane(y) && velocity != 0 && currentUIMode == UI_MODE_NONE) {
+			loopLanePadAction(x);
+		}
 	}
 	return ActionResult::DEALT_WITH;
 }
 
 ActionResult ArrangerView::handleStatusPadAction(int32_t y, int32_t velocity, UI* ui) {
 	Output* output = outputsOnScreen[y];
+
+	if (isLoopLane(y)) {
+		if (velocity != 0 && currentUIMode == UI_MODE_NONE) {
+			loopLaneStatusPadAction(y, ui);
+		}
+		return ActionResult::DEALT_WITH;
+	}
 
 	if (!output) {
 		return ActionResult::DEALT_WITH;
@@ -1153,6 +1179,16 @@ regularMutePadPress:
 
 ActionResult ArrangerView::handleAuditionPadAction(int32_t y, int32_t velocity, UI* ui) {
 	Output* output = outputsOnScreen[y];
+
+	// The loop lane has nothing to audition, and isn't an empty row to create an Output on. But a press on another row
+	// may have created one, which moved the lane to this row, and then that press still has to be ended
+	if (isLoopLane(y)
+	    && !(velocity == 0 && currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION && y == yPressedActual)) {
+		if (velocity != 0) {
+			display->displayPopup(l10n::get(l10n::String::STRING_FOR_LOOP));
+		}
+		return ActionResult::DEALT_WITH;
+	}
 
 	switch (currentUIMode) {
 	case UI_MODE_MIDI_LEARN:
@@ -2286,6 +2322,11 @@ bool ArrangerView::renderRow(ModelStack* modelStack, int32_t yDisplay, int32_t x
 
 	Output* output = outputsOnScreen[yDisplay];
 
+	if (isLoopLane(yDisplay)) {
+		renderLoopLane(xScroll, xZoom, imageThisRow, renderWidth);
+		return true;
+	}
+
 	if (!output) {
 
 		const RGB* imageEnd = imageThisRow + renderWidth;
@@ -2353,6 +2394,155 @@ bool ArrangerView::renderRow(ModelStack* modelStack, int32_t yDisplay, int32_t x
 	}
 
 	return true;
+}
+
+// The loop lane's row, directly below the bottom-most Output. That may be off the screen, and is -1 if the community
+// feature's off.
+int32_t ArrangerView::getLoopLaneY() {
+	if (!runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::EnableArrangerLoop)) {
+		return -1;
+	}
+	return -1 - currentSong->arrangementYScroll;
+}
+
+bool ArrangerView::isLoopLane(int32_t yDisplay) {
+	return yDisplay >= 0 && yDisplay == getLoopLaneY();
+}
+
+// Green for A, red for B, yellow in between. B is on the last square that's still inside the loop.
+void ArrangerView::renderLoopLane(int32_t xScroll, uint32_t xZoom, RGB* image, int32_t renderWidth) {
+	ArrangerLoop::Region loop = currentSong->arrangerLoop.getRegion(static_cast<int32_t>(getMaxLength()));
+	bool on = currentSong->arrangerLoop.on;
+
+	RGB startColour = on ? colours::green : colours::green.dull();
+	RGB endColour = on ? colours::red : colours::red.dull();
+	RGB bodyColour = colours::yellow.dim(on ? 2 : 4);
+
+	if (!loopMarkerBlinkOn) {
+		if (loopMarkerSelected == LoopMarker::START) {
+			startColour = colours::black;
+		}
+		else if (loopMarkerSelected == LoopMarker::END) {
+			endColour = colours::black;
+		}
+	}
+
+	int32_t squareStart = getPosFromSquare(0, xScroll, xZoom);
+	for (int32_t x = 0; x < renderWidth; x++) {
+		int32_t squareEnd = getPosFromSquare(x + 1, xScroll, xZoom);
+		bool hasStart = (loop.start >= squareStart && loop.start < squareEnd);
+		bool hasEnd = (!loop.isEmpty() && loop.end > squareStart && loop.end <= squareEnd);
+
+		// Where both share a square, that shows A - unless it's B that's waiting to be placed
+		if (hasEnd && (!hasStart || loopMarkerSelected == LoopMarker::END)) {
+			image[x] = endColour;
+		}
+		else if (hasStart) {
+			image[x] = startColour;
+		}
+		else if (squareStart > loop.start && squareStart < loop.end) {
+			image[x] = bodyColour;
+		}
+		else {
+			image[x] = colours::black;
+		}
+		squareStart = squareEnd;
+	}
+}
+
+// Tap a marker and it blinks. Then tap where it's to go, or tap it again to leave it where it is.
+// Holding any pad inside the loop and pressing PLAY starts from A - see PlaybackHandler.
+void ArrangerView::loopLanePadAction(int32_t x) {
+	loopLaneHeldX = -1;
+
+	int32_t xScroll = currentSong->xScroll[NAVIGATION_ARRANGEMENT];
+	int32_t squareStart = getPosFromSquare(x, xScroll);
+	int32_t squareEnd = getPosFromSquare(x + 1, xScroll);
+	int32_t arrangementLength = static_cast<int32_t>(getMaxLength());
+
+	ArrangerLoop::Region loop = currentSong->arrangerLoop.getRegion(arrangementLength);
+	bool onStart = (loop.start >= squareStart && loop.start < squareEnd);
+	bool onEnd = (!loop.isEmpty() && loop.end > squareStart && loop.end <= squareEnd);
+
+	switch (loopMarkerSelected) {
+	case LoopMarker::NONE:
+		if (onStart) {
+			loopMarkerSelected = LoopMarker::START;
+		}
+		else if (onEnd) {
+			loopMarkerSelected = LoopMarker::END;
+		}
+		// An empty arrangement has no B to tap yet, so just place it
+		else if (loop.isEmpty() && squareStart > loop.start) {
+			currentSong->arrangerLoop.placeEnd(squareEnd, squareEnd - squareStart, arrangementLength);
+		}
+
+		if (!loop.isEmpty() && squareEnd > loop.start && squareStart < loop.end) {
+			loopLaneHeldX = static_cast<int8_t>(x);
+			lastInteractedArrangementPos = loop.start; // Where PLAY starts from
+			display->displayPopup(l10n::get(l10n::String::STRING_FOR_LOOP));
+		}
+		break;
+
+	case LoopMarker::START:
+		if (onEnd) {
+			loopMarkerSelected = LoopMarker::END;
+		}
+		else {
+			if (!onStart) {
+				currentSong->arrangerLoop.placeStart(squareStart, arrangementLength);
+			}
+			loopMarkerSelected = LoopMarker::NONE;
+		}
+		break;
+
+	case LoopMarker::END:
+		if (onStart && !onEnd) {
+			loopMarkerSelected = LoopMarker::START;
+		}
+		else {
+			if (!onEnd) {
+				currentSong->arrangerLoop.placeEnd(squareEnd, squareEnd - squareStart, arrangementLength);
+			}
+			loopMarkerSelected = LoopMarker::NONE;
+		}
+		break;
+	}
+
+	loopMarkerBlinkOn = true;
+	loopChanged();
+}
+
+// Switches looping on and off. ui may be performance view or arranger automation view, which show our sidebar too.
+void ArrangerView::loopLaneStatusPadAction(int32_t y, UI* ui) {
+	currentSong->arrangerLoop.on = !currentSong->arrangerLoop.on;
+	loopChanged();
+	uiNeedsRendering(ui, 0, 1 << y);
+}
+
+bool ArrangerView::isPlayingFromHeldLoop() {
+	int32_t loopLaneY = getLoopLaneY();
+	if (loopLaneHeldX < 0 || getCurrentUI() != this || loopLaneY < 0 || loopLaneY >= kDisplayHeight
+	    || !matrixDriver.isPadPressed(loopLaneHeldX, loopLaneY)) {
+		return false;
+	}
+	if (loopMarkerSelected != LoopMarker::NONE) {
+		loopMarkerSelected = LoopMarker::NONE;
+		loopChanged();
+	}
+	return true;
+}
+
+void ArrangerView::loopChanged() {
+	if (arrangement.hasPlaybackActive()) {
+		playbackHandler.expectEvent(); // So playback takes the new end of the loop into account right away
+	}
+
+	mustRedrawTickSquares = true;
+	int32_t loopLaneY = getLoopLaneY();
+	if (loopLaneY >= 0 && loopLaneY < kDisplayHeight) {
+		uiNeedsRendering(this, 1 << loopLaneY, 0);
+	}
 }
 
 // Lock rendering before calling this
@@ -2998,7 +3188,11 @@ ActionResult ArrangerView::horizontalScrollOneSquare(int32_t direction) {
 	}
 
 	// Calculate max scroll bounds
-	int32_t max_scroll = static_cast<int32_t>(getMaxLength()) - 1 + static_cast<int32_t>(xZoom);
+	int32_t max_length = static_cast<int32_t>(getMaxLength());
+	if (runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::EnableArrangerLoop)) {
+		max_length = std::max(max_length, currentSong->arrangerLoop.end); // It may end beyond the last ClipInstance
+	}
+	int32_t max_scroll = max_length - 1 + static_cast<int32_t>(xZoom);
 	int32_t screen_width = static_cast<int32_t>(xZoom) << kDisplayWidthMagnitude;
 	max_scroll = std::clamp(max_scroll, int32_t{0}, kMaxSequenceLength - screen_width);
 
@@ -3193,6 +3387,25 @@ void ArrangerView::graphicsRoutine() {
 		sessionView.displayPotentialTempoChange(this);
 	}
 
+	int32_t loopLaneY = getLoopLaneY();
+	if (loopLaneY >= 0 && loopLaneY < kDisplayHeight) {
+		if (loopMarkerSelected != LoopMarker::NONE) {
+			bool newBlinkOn = !((AudioEngine::audioSampleTimer >> 13) & 1); // Changes about every 190ms
+			if (newBlinkOn != loopMarkerBlinkOn) {
+				loopMarkerBlinkOn = newBlinkOn;
+				uiNeedsRendering(this, 1 << loopLaneY, 0);
+			}
+		}
+
+		// Until it's placed, the loop's end follows the arrangement's, which any edit, undo or recording may change
+		int32_t loopEnd = currentSong->arrangerLoop.getRegion(static_cast<int32_t>(getMaxLength())).end;
+		int32_t newEndSquare = getSquareFromPos(loopEnd - 1);
+		if (newEndSquare != loopLaneEndSquare) {
+			loopLaneEndSquare = newEndSquare;
+			uiNeedsRendering(this, 1 << loopLaneY, 0);
+		}
+	}
+
 	if (PadLEDs::flashCursor != FLASH_CURSOR_OFF) {
 
 		int32_t newTickSquare;
@@ -3255,6 +3468,9 @@ void ArrangerView::graphicsRoutine() {
 				        : newTickSquare;
 				colours[yDisplay] =
 				    (output && output->recordingInArrangement) ? 2 : (output && output->mutedInArrangementMode ? 1 : 0);
+				if (isLoopLane(yDisplay) && !currentSong->arrangerLoop.on) {
+					colours[yDisplay] = 1;
+				}
 
 				if (arrangement.hasPlaybackActive() && currentUIMode != UI_MODE_EXPLODE_ANIMATION
 				    && currentUIMode != UI_MODE_IMPLODE_ANIMATION) {
@@ -3431,7 +3647,8 @@ void ArrangerView::getZoomLevelName(StringBuf& text, uint32_t xZoom) const {
 void ArrangerView::tellMatrixDriverWhichRowsContainSomethingZoomable() {
 	for (int32_t yDisplay = 0; yDisplay < kDisplayHeight; yDisplay++) {
 		PadLEDs::transitionTakingPlaceOnRow[yDisplay] =
-		    (outputsOnScreen[yDisplay] && outputsOnScreen[yDisplay]->clipInstances.getNumElements());
+		    (outputsOnScreen[yDisplay] && outputsOnScreen[yDisplay]->clipInstances.getNumElements())
+		    || isLoopLane(yDisplay);
 	}
 }
 

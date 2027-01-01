@@ -21,6 +21,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/mod_controllable/mod_controllable_audio.h"
 #include "model/note/note_row.h"
+#include "model/output.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
@@ -29,6 +30,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "storage/parameter_value_io.h"
 #include "storage/storage_manager.h"
+#include "util/db_shift.h"
 #include "util/functions.h"
 #include <algorithm>
 #include <array>
@@ -175,7 +177,7 @@ void writePresetParams(Serializer& writer, const char* tag, params::Kind kind, c
 	for (size_t p = 0; p < N; ++p) {
 		char const* name = params::paramKeyForFile(kind, first + p);
 		if (known.test(p) && strcmp(name, "none") != 0) {
-			writer.writeAttribute(name, values.at(p));
+			writer.writeAttribute(name, Output::SongWrite::baselineToSave(&values.at(p)));
 		}
 	}
 	writer.closeTag();
@@ -339,6 +341,20 @@ PLACE_SDRAM_TEXT void ModControllableAudio::scalePresetWarbleDepths(PatchSource 
 	parameterBaselinesChanged();
 }
 
+PLACE_SDRAM_TEXT void ModControllableAudio::convertLegacyPresets(uint32_t /*tickInverse*/) {
+	if (presets_ == nullptr || (legacyConversions & kLegacyModFXLevel) == 0) {
+		return;
+	}
+	if (auto off = modFXOffParam(); off.has_value() && presets_->unpatched[*off] == -2147483648) {
+		return;
+	}
+	int32_t& volume = asSound() != nullptr ? presets_->patched[params::GLOBAL_VOLUME_POST_FX]
+	                                       : presets_->unpatched[params::UNPATCHED_VOLUME];
+	volume = shiftVolumeByDB(volume,
+	                         modfx::legacyLevelDB(modFXType_, presets_->unpatched[params::UNPATCHED_MOD_FX_FEEDBACK]));
+	parameterBaselinesChanged();
+}
+
 int32_t ModControllableAudio::getPresetValue(params::Kind kind, int32_t id) const {
 	if (presets_ == nullptr) {
 		return 0;
@@ -379,6 +395,23 @@ PLACE_SDRAM_TEXT int32_t* ModControllableAudio::getPresetValueStorage(params::Ki
 		return &entry.value;
 	}
 	return nullptr;
+}
+
+PLACE_SDRAM_TEXT bool ModControllableAudio::hasPresetValueStorage(params::Kind kind, int32_t id) const {
+	if (presets_ == nullptr) {
+		return false;
+	}
+	// A route's ID has its top bits set.
+	if (kind == params::Kind::PATCH_CABLE) {
+		return std::ranges::any_of(std::span(presets_->patchCables.entries).first(presets_->patchCables.count),
+		                           [&](const auto& entry) { return entry.id == static_cast<uint32_t>(id); });
+	}
+	auto p = static_cast<size_t>(id);
+	if (kind == params::Kind::PATCHED) {
+		return id >= 0 && p < presets_->patched.size() && presets_->patchedKnown.test(p);
+	}
+	return (kind == params::Kind::UNPATCHED_SOUND || kind == params::Kind::UNPATCHED_GLOBAL) && id >= 0
+	       && p < presets_->unpatched.size() && presets_->unpatchedKnown.test(p);
 }
 
 PLACE_SDRAM_TEXT int32_t* ModControllableAudio::reuseZeroPresetPatchCable(Song* song, uint32_t id) {
@@ -467,7 +500,10 @@ PLACE_SDRAM_TEXT void ModControllableAudio::writePresetValuesToFile(Serializer& 
 	if (presets_->hasPatchCables) {
 		// Writing can service MIDI input, which can change the table, so both tags write one copy of it,
 		// keeping each route's strength and polarity together.
-		const PatchCablePresetValues table = presets_->patchCables;
+		PatchCablePresetValues table = presets_->patchCables;
+		for (int32_t c = 0; c < table.count; ++c) {
+			table.entries.at(c).value = Output::SongWrite::baselineToSave(&presets_->patchCables.entries.at(c).value);
+		}
 		auto entries = std::span(table.entries).first(table.count);
 		writer.writeOpeningTagBeginning("presetPatchCables");
 		for (const auto& entry : entries) {

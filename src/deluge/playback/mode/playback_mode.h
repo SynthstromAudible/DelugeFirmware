@@ -64,4 +64,6 @@ public:
 
 extern PlaybackMode* currentPlaybackMode;
 
+/// Whether playback may jump back rather than run on to its end - not while recording, resampling or exporting.
+bool loopingAllowed();
 bool loopSongPlaybackAllowed();

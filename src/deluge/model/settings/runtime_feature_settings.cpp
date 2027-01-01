@@ -185,6 +185,10 @@ void RuntimeFeatureSettings::init() {
 	SetupOnOffSetting(settings[RuntimeFeatureSettingType::EnableLoopSong], STRING_FOR_COMMUNITY_FEATURE_LOOP_SONG,
 	                  "enableLoopSong", RuntimeFeatureStateToggle::Off);
 
+	// EnableArrangerLoop
+	SetupOnOffSetting(settings[RuntimeFeatureSettingType::EnableArrangerLoop],
+	                  STRING_FOR_COMMUNITY_FEATURE_ARRANGER_LOOP, "enableArrangerLoop", RuntimeFeatureStateToggle::Off);
+
 	// AlternativeTapTempoBehaviour
 	SetupOnOffSetting(settings[RuntimeFeatureSettingType::AlternativeTapTempoBehaviour],
 	                  STRING_FOR_COMMUNITY_FEATURE_ALTERNATIVE_TAP_TEMPO_BEHAVIOUR, "alternativeTapTempoBehaviour",

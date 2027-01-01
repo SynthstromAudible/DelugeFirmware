@@ -713,7 +713,7 @@ claimPatchCable:
 		int32_t initial = 0;
 		if (presetValues_ != nullptr && modelStack != nullptr && modelStack->timelineCounterIsSet()
 		    && modelStack->getTimelineCounter() != modelStack->song
-		    && static_cast<Clip*>(modelStack->getTimelineCounter())->output->trackLink) {
+		    && static_cast<Clip*>(modelStack->getTimelineCounter())->output->isTrackLinked()) {
 			initial = *presetValues_->find(getParamId(destinationParamDescriptor, from));
 		}
 		patchCables[c].initAmount(initial);

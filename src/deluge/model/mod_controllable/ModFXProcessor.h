@@ -101,4 +101,8 @@ const char* modFXToString(ModFXType type);
 
 /// The name a type gives its rate param, or null for the menu's own ("Rate").
 const char* getRateName(ModFXType type, bool shortName = false);
+
+/// How much louder an old file's mod FX was than the same type is now, in dB: 0 for all but warble and dimension
+/// @param feedback the UNPATCHED_MOD_FX_FEEDBACK param
+float legacyLevelDB(ModFXType type, int32_t feedback);
 } // namespace modfx

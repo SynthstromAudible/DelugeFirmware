@@ -56,6 +56,11 @@ public:
 	virtual int32_t* getPresetValueStorage(deluge::modulation::params::Kind /*kind*/, int32_t /*id*/) {
 		return nullptr;
 	}
+	// Whether the owner has a known baseline for the parameter, which getPresetValueStorage() gives without creating
+	// anything.
+	[[nodiscard]] virtual bool hasPresetValueStorage(deluge::modulation::params::Kind /*kind*/, int32_t /*id*/) const {
+		return false;
+	}
 	virtual bool modEncoderButtonAction(uint8_t whichModEncoder, bool on, ModelStackWithThreeMainThings* modelStack) {
 		return false;
 	} // Returns whether Instrument was changed

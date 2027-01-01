@@ -91,7 +91,7 @@ inline PairedSourceBlock blockFor(const std::array<OscType, kNumSources>& oscTyp
 		block.warpTypes[1][m] = resonator;
 		// A resonator's output level, 1 at its menu's 50 (a square law, as a level's is)
 		block.warperScales[kNumModulators + m] = 1.f / paired_source_setup::kFullLevel;
-		block.warperScales[m] = static_cast<float>(ratioHundredths[m]) * 0.01f * 0x1p-24f;
+		block.warperScales[m] = warpRatio(ratioHundredths[m]) * 0x1p-24f;
 	}
 	return block;
 }

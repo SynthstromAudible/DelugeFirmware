@@ -1705,6 +1705,15 @@ Note: these settings are saved to `SETTINGS/CommunityFeatures.XML` on your SD ca
   - When On, two pads (Red and Magenta) in the `GRID VIEW` sidebar will be illuminated and enable you to trigger the `LOOP` (Red) and `LAYERING LOOP` (Magenta) global MIDI commands to make it easier for you to loop in `GRID VIEW` without a MIDI controller.
 - `Loop Song (LPSG)` <Badge text="c1.3" variant="tip" />
   - When On, Loop Song is available in the Song menu and repeats the song in Session Grid and Arranger Views when enabled for that song. Turning this Off hides the menu item and disables looping without changing the saved per-song setting.
+- `Arranger Loop (ARLO)` <Badge text="c1.4" variant="tip" />
+  - When On, Arranger View shows a loop lane on the row below the bottom-most track, and playback goes round between its two markers, A (green) and B (red). As long as neither has been moved, that's the whole arrangement.
+    - To move a marker, press its pad so that it blinks, then press the pad it should go to. Press the blinking pad again to leave it where it is. B may be placed beyond the last clip.
+    - Moving A past B, or B before A, moves both, and the loop keeps its length where there's room.
+    - The loop lane's mute pad turns looping on and off for the current song.
+    - Hold a pad inside the loop and press :key[play] to start playback from A. If playback is started beyond B, it carries on to the end of the arrangement.
+    - There is no looping while recording, resampling or exporting stems.
+    - The markers and whether looping is on are saved with the song. Clearing the arrangement, or recording a new one from Song or Performance View, resets the markers, and undo doesn't bring them back.
+  - Turning this Off hides the loop lane and disables looping without changing what's saved with the song.
 - `Alternative Tap Tempo Behaviour (TAPT)` <Badge text="c1.3" variant="tip" />
   - When On, the number of `TAP TEMPO` button presses to engage :key[taptempo] is changed to `FOUR (4)` to avoid mistakingly changing tempo.
 - `Horizontal Menus` <Badge text="c1.3" variant="tip" />

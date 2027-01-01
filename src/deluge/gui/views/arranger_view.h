@@ -139,6 +139,10 @@ public:
 
 	void requestRendering(UI* ui, uint32_t whichMainRows = 0xFFFFFFFF, uint32_t whichSideRows = 0xFFFFFFFF);
 
+	/// For when PLAY is pressed: whether a pad inside the arranger loop is being held, to play from the start of the
+	/// loop. If that's a marker's pad, the marker isn't waiting to be placed any more.
+	bool isPlayingFromHeldLoop();
+
 private:
 	/// Puts the zoom back on the meter's levels, in case the time signature changed since it was set.
 	void snapZoomToMeter();
@@ -183,6 +187,21 @@ private:
 	void deleteClipInstance(Output* output, ClipInstance* clipInstance);
 	void createNewClipForClipInstance(Output* output, ClipInstance* clipInstance);
 	void recordEditPadPress(Output* output, ClipInstance* clipInstance, int32_t x, int32_t y, int32_t xScroll);
+
+	// arranger loop (community feature)
+	enum class LoopMarker : uint8_t { NONE, START, END };
+
+	int32_t getLoopLaneY();
+	bool isLoopLane(int32_t yDisplay);
+	void renderLoopLane(int32_t xScroll, uint32_t xZoom, RGB* image, int32_t renderWidth);
+	void loopLanePadAction(int32_t x);
+	void loopLaneStatusPadAction(int32_t y, UI* ui);
+	void loopChanged();
+
+	LoopMarker loopMarkerSelected{LoopMarker::NONE}; // Blinks, waiting to be placed
+	bool loopMarkerBlinkOn{};
+	int8_t loopLaneHeldX{-1};      // The last pad pressed in the loop lane, if that began holding the loop
+	int32_t loopLaneEndSquare{-1}; // Where the lane was last drawn to end
 };
 
 extern ArrangerView arrangerView;

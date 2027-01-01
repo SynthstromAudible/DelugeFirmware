@@ -218,7 +218,8 @@ void PlaybackHandler::playButtonPressed(int32_t buttonPressLatency) {
 		    (accessibility && Buttons::isButtonPressed(deluge::hid::button::CROSS_SCREEN_EDIT))
 		    || (!accessibility && Buttons::isButtonPressed(deluge::hid::button::X_ENC));
 
-		bool isArrangementPadPressed = isArrangerView && isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW);
+		bool isArrangementPadPressed =
+		    isArrangerView && (isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW) || arrangerView.isPlayingFromHeldLoop());
 		// placeholders:
 		// isSongPadPressed = restart playhead in song view
 		// isClipPadPressed = restart playhead in clip view
@@ -349,8 +350,10 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 		                      || (rootUI == &performanceView && currentSong->lastClipInstanceEnteredStartPos != -1)
 		                      || (rootUI == &automationView && automationView.onArrangerView);
 
-		// second priority - if we're holding pad in arranger, play from that pad
-		isArrangementPadPressed = isArrangerView && isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW);
+		// second priority - if we're holding pad in arranger, play from that pad (or from the start of the arranger
+		// loop)
+		isArrangementPadPressed =
+		    isArrangerView && (isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW) || arrangerView.isPlayingFromHeldLoop());
 
 		// if not holding arranger pad, we'll check the scenarios for starting playback from current screen
 		if (!isArrangementPadPressed) {

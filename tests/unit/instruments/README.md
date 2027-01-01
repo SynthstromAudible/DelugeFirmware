@@ -18,9 +18,11 @@ instrument tests, by file:
 | `note_recording_tests.cpp` | Notes recorded from the clip view's audition pads, MIDI input and the keyboard view during playback (forward, in reverse and ping-pong), notes played over the notes a row plays, and doubling the clip they're in |
 | `oled_popup_tests.cpp` | The OLED's popup through a load's loading animation |
 | `warble_load_tests.cpp` | The version a warble LFO saves with, which warbles a file marks as saved before it, and the scaling of an old warble's cable depths |
+| `mod_fx_level_tests.cpp` | How loud each wet mod FX plays, the version a warble or dimension saves with, and the volume of an old one made up for on load: in the sound, its clips and presets, kits, audio tracks and the song; and of a song, a synth and a kit c1.3.0 saved itself (`old_files/`) |
 | `arp_note_off_tests.cpp` | The arpeggiator switching off every note it switched on: bass steps and the as-played note mode releasing the note playing before the last, and a kit row deleted below a held one |
 | `arp_freeze_tests.cpp` | The arp freeze: freezing a clip's arpeggiator into its notes from the arp pattern menu's FREEZE, what it writes, what it refuses, and undo and redo |
 | `menu_hierarchy_tests.cpp` | The menus the sound editor shows in each context, which the website's menu hierarchies page is checked against (`website/scripts/verify-menu-hierarchies.mjs`) |
+| `midi_follow_tests.cpp` | MIDI Follow's default mappings |
 
 The routing tests check which parameter a message reaches. They don't check the value it renders at: that's what the
 value tests are for.
@@ -90,6 +92,7 @@ unnoticed.
 | `AClipDisarmedDuringASongWriteIsntEditedAgain` | A clip which recorded a CC isn't edited again by it, though disarmed by the time it's handled for a kit |
 | `AMidiFollowEchoIgnoredDuringASongWriteIsntTakenForAnEditLater` | A CC MIDI Follow ignored as its feedback's echo stays ignored once the echo's second has passed |
 | `AnEditWaitingForAClipIsMadeBeforeTheClipRecordsDuringASongWrite` | A count-in edit held by a song's write is made before the clip records, so the recording plays back as without a save |
+| `KnobsTurnedDuringACountInAsASongSavesAreTheSameWithTrackLinkOffAndOn` | Knobs on ten parameters of a synth, a kit and an audio output, turned during a count-in and as their clips record while a song saves, play the same as without the save with Track Link off and on; the song saved holds the baselines and the clips which didn't record as the save began, and each recorded curve as it plays |
 | `AnArrangementTakesFirstEditIsntMadeAgainForAKitWhichWaited` | A take's first recorded edit isn't made again when the message is handled for a kit |
 | `AnInstrumentsOwnUseOfACCIsntRepeatedForAnEditWhichWaited` | A synth's use of the mod wheel on its own channel isn't repeated when the CC is handled again for a knob which waited |
 | `MidiFollowsPassToTheInstrumentIsntRepeated` | Nor is MIDI Follow's pass of a CC to the current clip's instrument |
@@ -174,6 +177,9 @@ at each step:
 | `StoppingPlaybackInTheClipViewShowsTheClipValueAgain` | Playback stopped in the clip view: the gold knobs' indicators show the clip value again, not the value last played, for a synth's delay a held note automated over the whole clip |
 | `StoppingPlaybackInAMidiClipsViewShowsTheClipValueAgain` | The same for a MIDI clip's CC |
 | `StartingPlaybackInTheClipViewShowsTheValuePlaying` | Playback started in the clip view on automation covering the whole clip: the gold knobs' indicators show the value playing, though it never changes as it plays |
+| `PlayingWithTrackLinkOnShowsTheTracksValueInTheClipView` | With Track Link on, the clip view's gold knob indicators show the track's value, which a turn edits, not the automation playing, while playing and once stopped |
+| `PlayingAMidiClipWithTrackLinkOnShowsTheTracksValueInTheClipView` | The same for a MIDI clip's CC |
+| `RecordingWithTrackLinkOnShowsTheValuePlayingInTheClipView` | Recording automation with Track Link on, the clip view's gold knob indicators show the value playing, as a turn records; stopped, the track's value again |
 | `UndoInPadSelectionModeShowsTheSelectedPadsValue` | In pad selection mode, an undo or redo of a selected pad's gold knob turn shows the pad's value as it then is, and two selected pads' values, on the display and the gold knobs' indicators |
 
 A test plays back as the audio engine does, which the tests don't build: each tick actioned as it falls due, and the
@@ -190,6 +196,40 @@ song's synth, kit and audio output rows, and undoes and redoes its edits with th
 | `UndoingInsertedTimeMovesEachInstanceBack` | Time inserted at the arranger's start is undone and redone for every instance, also two on a row starting closer together than the time inserted, which stay in order |
 | `ShiftAndAnInstancePressedChangeOnlyThatInstance` | Shift and an instance pressed make it white, and its release deletes nothing, though the last tap deleted an instance |
 | `UndoingADragPastTheStartScrollsToTheStart` | An instance dragged left past the arrangement's start, undone and redone, leaves the arranger at the start, where a pad makes an instance at the start, not before it |
+
+The arranger loop's tests (`ArrangerLoopTests`) also play the arrangement, on the clock's ticks, and read which pad the
+play-head is on and whose instance plays there:
+
+| Test | Shows |
+| --- | --- |
+| `WithTheSettingOffTheresNoLoop` | With the community setting off there's no lane and no looping, and a loop saved with the song stays as it was |
+| `AnUntouchedLoopIsAsLongAsTheArrangement` | An untouched loop ends with the arrangement, and the lane shows it as instances are added, lengthened, dragged or deleted, and after an undo |
+| `AnUntouchedLoopFollowsEditsWhilePlaying` | An instance added or deleted while playing counts the same round |
+| `ATappedMarkerBlinksUntilItsPlaced` | A tapped marker blinks, the next tap places it, and a tap on it leaves it where it is |
+| `AMarkerPutPastTheOtherTakesItAlong` | A past B, or B before A, moves both, the loop keeping its length where there's room |
+| `MarkersSharingAPadTakeTurns` | Zoomed out until A and B share a pad, taps on it choose A, then B, then neither |
+| `PlaybackGoesRoundTheLoop` | Playback goes round from B to A, what's there playing each time, and the clock counts on |
+| `GoingRoundLeavesTheViewAlone` | A tap on an instance as playback goes round still deletes it, and the view's scroll position stays |
+| `AClipFromBeforeAPlaysInItsPlace` | A clip coming in from before A plays from where it would be at A |
+| `ANoteSoundingAtBEnds` | A note sounding at B ends there, though its clip doesn't play at A |
+| `BMayBePastTheLastInstance` | Playback goes on through the silence up to B, and the arranger scrolls that far |
+| `ATapInAnEmptyArrangementPlacesB` | In an empty arrangement a tap places B |
+| `PlaybackStartedPastBRunsToTheEnd` | Started past B, playback runs on to the arrangement's end |
+| `MarkersMoveWhilePlaying` | Markers moved while playing count at once; a B put behind the play-head isn't reached |
+| `BPutOnThePadPlayingIsReached` | A B put a tick ahead of the play-head is reached |
+| `TheMutePadSwitchesLoopingOffAndOn` | The lane's mute pad switches looping off and on, also while playing |
+| `TheMutePadWorksInTheViewsOnTopOfTheArranger` | It does in performance view and arranger automation view too |
+| `PlayWithTheLoopHeldStartsFromA` | Play with a pad inside the loop held starts, or restarts, from A |
+| `PlayWithTheLoopHeldSwitchesFromTheSessionToA` | While session clips play, it switches to the arrangement at A |
+| `NoLoopingWhileRecordingOrExporting` | Recording the arrangement and exporting stems run past B |
+| `RecordingAnArrangementResetsTheMarkers`, `ClearingTheArrangementResetsTheMarkers` | A new or cleared arrangement isn't looped by the old one's markers |
+| `TheLoopGoesTogetherWithLoopSong` | With Loop Song on too, B goes back to A and the arrangement's end to its start |
+| `TheSongsAutomationGoesRoundWithTheLoop` | The song's own automation plays from A again each time |
+| `PlaybackFollowingAnExternalClockGoesRoundTheLoop` | Playback following a MIDI clock goes round too |
+| `TheLanesAuditionPadMakesNoOutput` | The lane's audition pad makes no output, as an empty row's would |
+| `TheLaneIgnoresPadsWhileAnInstanceIsHeld` | With an instance held the lane's pads do nothing |
+| `TheLaneScrollsWithTheOutputs` | The lane stays below the bottom-most output as they scroll |
+| `TheLoopIsSavedWithTheSong`, `AnUntouchedLoopIsntSaved`, `ADamagedLoopLoads` | The loop is saved and loaded, adds nothing to the file while untouched, and loads from a damaged one |
 
 ## Values
 
@@ -222,6 +262,9 @@ recorded.
 | `RelativeCCsRenderAsRecorded` | The same, from a relative controller's steps |
 | `OneNumberIsPortamentoToASoundAndTheModFXRateToAKitOrAudioOutput` | Portamento and the mod FX rate share a number: one CC learned to it on a synth, a kit and an audio output reaches each one's own parameter, renders there, and changes nothing else; each has its own name |
 | `EveryParameterLoadsBackAsSaved` | A song with a synth, a kit with a drum, an audio output and a MIDI clip, every parameter of each set apart, with routes, CCs, expression and automation, saved through `Song::writeToFile()` and loaded through `Song::readFromFile()`, loads back with each value, route and node as it was. A sound's volumes which only routes reach are fixed at 0 and aren't saved; the song's tempo is set as its knob sets it. |
+| `ANewSongsTracksAreCreatedWithTrackLinkOn` | A new song's synth, kit, audio track, MIDI track and CV track, each made as the firmware makes a new one, have Track Link on |
+| `ASongFromBeforeTrackLinkLoadsWithItOn` | A song saved before Track Link, which writes no `trackLink`, loads with every track's Track Link on |
+| `EachTracksTrackLinkLoadsBackAsSaved` | Each track's Track Link, on or off, loads back as saved |
 
 ### Recorded values
 
@@ -281,6 +324,16 @@ clip is a bar of 16ths, its arp going up over 2 octaves (a kit's over 1, its key
 | `AClipArmedToStopStaysArmed` | A playing clip armed to stop stays armed through the freeze, undo and redo |
 | `UndoAfterNewRowsMovedOthersLeavesNoFrozenNotes` | Undo after new rows moved others in memory leaves no frozen notes behind |
 | `AnUnsyncedLockedRandomizerStartsAgainEachPass` | An unsynced arp's locked randomizer starts its sequence again each pass of a ping-pong clip, and is reset once frozen |
+
+## MIDI Follow
+
+`midi_follow_tests.cpp` checks MIDI Follow's own state: its default mappings (`MidiFollow::initDefaultMappings()`).
+Its CCs reaching the current clip, its track channels and its echo filter are with the instrument input tests.
+
+| Test | Shows |
+| --- | --- |
+| `MidiFollowsDefaultMappingsAgreeEachWay` | Each CC's parameter has that CC, and each parameter's CC maps back to it, for the sound's parameters and the global ones |
+| `ASharedParametersGlobalTwinHasItsCCByDefault` | A global parameter with a sound parameter's name in the mapping file has that parameter's CC by default, as reading the file gives it: the arp's parameters, the compressor's threshold, and swap and glide probability among them, so their CCs reach a kit's and an audio clip's own parameters without `MIDIFollow.XML` |
 
 ## How it's built
 

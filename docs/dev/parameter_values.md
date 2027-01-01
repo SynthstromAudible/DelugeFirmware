@@ -145,6 +145,20 @@ Binding preserves the clip value, and recalculates its offset against the new ow
   show it for a rate it took from its synth.
 - Where the source converted a rate the clip's settings wouldn't have, the clip keeps the converted rate, which only
   an unsynced arpeggiator plays.
+- A conversion which depends on the whole owner, such as an old `WARBLE` LFO's depth or the level of an old `WARBLE` or
+  `DIMENSION` mod FX, waits until the file is read. Reading sets a bit in `ModControllableAudio::legacyConversions`,
+  and clears it if the file has the version written since (`modFXVersion`). `Song::convertLegacyParams()` then takes
+  every owner with a bit set, and:
+  1. detaches all its clips' and backed-up parameters from the baseline, so each holds full values again;
+  2. converts each with `convertLegacyParams()`, and the baseline with `convertLegacyPresets()`;
+  3. binds them to the converted baseline again, and clears the bits.
+- The song's own effects convert the same way, but their baseline is only bound at the end of
+  `Song::readFromFile()`, so there's nothing to detach.
+- Converting the baseline alone, and leaving the clips' offsets to follow it, isn't enough for a volume. Its knob is
+  square-law, so the same offset is a different number of dB at another volume: a clip quieter than the baseline would
+  be raised too far, and a fade would no longer reach silence. So `shiftParamVolumeByDB()` moves the clip's value and
+  each node by the same dB. A clip also converts by its own feedback, as the old level depended on it.
+- To add another conversion, take the next bit, set it while reading, and handle it in the same two functions.
 
 ## Editing values
 
@@ -271,8 +285,11 @@ node   := 8 hex digits value           (position, with bit 31 set if interpolate
   input run by the write can't pair one cable's polarity with another's strength.
 - A song writes its route baselines' strengths and polarities from one copy of the baseline table, so MIDI input run
   by the write can't pair a route's old strength with its new polarity.
-- MIDI input which would edit a parameter waits while a song is written, and is handled once it's written as if it
-  had just arrived. See [MIDI input during a song save](#midi-input-during-a-song-save).
+- MIDI input which would edit a parameter waits while a song is written, and is handled once it's written as if it had
+  just arrived. See [MIDI input during a song save](#midi-input-during-a-song-save).
+  - The exception is a knob turned during a record count-in with Track Link on: it changes the track's baseline as the
+    clip starts recording. The song is still written with the baselines as they were when the save began, except for
+    that clip.
 - Live input played into a clip, e.g. a CC a MIDI clip records, still applies at once, as each parameter is written
   from a copy taken before its first write.
 - A route gone by the time it's written, e.g. cleared, is written as a route the clip lost, so the routes
@@ -562,13 +579,40 @@ routine to end.
   made during a count-in comes before the automation recorded once it ends, as without a save: recorded after it, the
   automation is stored from the clip value it set, so setting that later would move the curve. Tested by
   `AnEditWaitingForAClipIsMadeBeforeTheClipRecordsDuringASongWrite`.
+- With Track Link on, a knob turned during the count-in changes the track's baseline as the clip starts recording, as it
+  would without a save. The clip then records its automation against the new baseline.
+  - **The song is saved as it was when the save began.** Before the baseline changes, the save keeps its old value
+    (`Output::SongWrite::keepBaselineBeforeChange()`). It writes that old value for the baseline (`baselineToSave()`),
+    and each clip's value as the old baseline plus the clip's offset (`clipValueToSave()`, from `AutoParamSnapshot`).
+  - **The clip that recorded is the exception**, and so is the take arrangement recording makes of it. Its automation
+    was recorded against the new baseline, so it's saved with the value it plays (`Output::SongWrite::ClipBeingWritten`,
+    set by `Clip::writeToFile()`).
+  - **Limits.** Only a parameter the track already has a baseline for can change this way, and a save keeps at most 32
+    baselines. A turn that would create or clear a route is refused, as before: that turn is lost and an error shown,
+    but the recording still records, creating the route in that clip if it needs one.
+  - **With Track Link off**, the same turn changes only the clip, so it's always made.
+  - Tested by `KnobsTurnedDuringACountInAsASongSavesAreTheSameWithTrackLinkOffAndOn`. It turns knobs on ten parameters
+    of a synth, a kit and an audio output while the writer runs the card routine, then loads the song back.
+- A MIDI clip's baselines can't change while a song is written.
+  - With Track Link on, the gold knobs edit a MIDI track's baselines: in the clip view, and in the automation editor
+    with no pad selected. A gold knob's turn is held while the card routine runs, as it does for the whole save, and
+    made once it ends (`interpretEncoders()`). The automation editor's pads wait the same way.
+  - MIDI input reaches a MIDI clip's CCs only as a live value (`MelodicInstrument::processParamFromInputMIDIChannel()`),
+    through the output's own input channel or MIDI Follow. MIDI Follow's parameter handler
+    (`MidiFollow::handleReceivedCC()`) passes over MIDI and CV clips, and knobs are learned only to audio outputs.
+  - A live value edits only its clip, with Track Link on or off: the clip value of a CC without automation, the curve's
+    value until its next step while it plays, its automation while it records, or a held region.
+  - It edits no baseline, so it doesn't wait: it applies as it arrives, and the clip's CC is written from a copy taken
+    before its first write. The MIDI output's baselines are written as they are.
 - A clip which recorded a message stands for the take arrangement recording made of it in recording it: when the
   message comes back, a learned knob finds the take as its output's active clip, and passes over it. Tested by
   `AnArrangementTakesFirstEditIsntMadeAgainForAKitWhichWaited`.
-- The messages kept take 12 bytes each and the clips their handlers reached 4 bytes each, with a bit each for whether
-  the message's edit in it has been made, 1,024 of each at most: about 16 KB, in one block allocated for the first
-  message kept and freed once they're handled. Past that, or past 16 clips reached by one message, later messages
-  are dropped and reported.
+- What's kept takes one block of about 16 KB, allocated for the first message kept and freed once they're handled:
+  - the messages, 12 bytes each, 1,024 at most;
+  - the clips their handlers reached, 4 bytes each, with a bit each for whether the message's edit in it has been made,
+    1,024 at most;
+  - the baselines changed as clips began recording, 12 bytes each, 32 at most.
+  - Past those, or past 16 clips reached by one message, later messages are dropped and reported.
 - Undo records are taken under the save screen for both: the input which waited (`Output::SongWrite::replaying()`)
   and the edits recorded as their input arrived (`recordingInput()`), which `ActionLogger` otherwise refuses there.
 - `midiCCReceived()`, `pitchBendReceived()` and the dispatch to the parameter handlers are in
@@ -584,8 +628,8 @@ routine to end.
   in the row. Without the row it was looked up among the kit's own parameters, which have no patched set (E411).
 - Up to 1,024 messages are kept, in SDRAM allocated by the first. Past that, later ones are dropped and an error
   shown once the song is written.
-- No other edit reaches a linked baseline while a song is written. One that did would be refused, rather than split
-  the clips.
+- No other edit can change a linked baseline while a song is being saved. The one exception is a knob turned during a
+  record count-in, made as the clip starts recording (above). Any other is refused, rather than splitting the clips.
 - Tested by `MidiInputDuringASongSaveEndsAsAfterIt`: for each scenario earlier designs got wrong, the input changes
   nothing the song saves during the write and ends exactly as the same input sent after it. The XML tests check the
   file, and `AClearSentDuringASongSaveAfterAFailedBindRemovesTheRoute`,
@@ -1263,7 +1307,7 @@ A reset is refused before any value changes:
 
 For users, see [Track Link](../menus/track_link.md).
 
-Sound Actions includes a per-output **Track Link** toggle, off by default. While it's on, normal parameter controls
+Sound Actions includes a per-output **Track Link** toggle, on by default. While it's on, normal parameter controls
 display and edit the output's baseline. Every clip using the output keeps its own offsets and relative curves, so
 its values move with the shared baseline.
 
@@ -1271,6 +1315,8 @@ its values move with the shared baseline.
   clips. Song and expression parameters are unaffected.
 - Live automation recording and explicit automation-region editing stay clip-local.
 - Turning the toggle on or off doesn't change any parameter values.
+- A new output starts with it on (`Output::kTrackLinkByDefault`). A song saved before the toggle existed writes no
+  `trackLink`, so its outputs load with it on too; a song saved since loads with what it saved.
 - The toggle and the edited baselines are saved with the output in the song. Like the track's other settings, the
   toggle is kept when the track's instrument or output is replaced.
 - Toggling it sends MIDI Follow feedback for the layer the next CC will edit.

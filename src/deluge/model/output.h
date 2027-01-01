@@ -48,6 +48,7 @@ class ParamManager;
 class Serializer;
 class Deserializer;
 class PresetSaveValues;
+class ClipParamValue;
 class PatchCableSet;
 class PatchingReservation;
 class ModelStackWithThreeMainThings;
@@ -139,9 +140,19 @@ public:
 	bool inValidState;
 	bool wasCreatedForAutoOverdub;
 	bool armedForRecording;
-	// Output settings are public throughout the existing firmware model.
-	// NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes)
-	bool trackLink{false};
+	/// Whether Track Link is on: the track's knobs and parameter menus edit its shared baselines, which every clip of
+	/// the track follows, rather than the clip value of the clip being edited
+	[[nodiscard]] bool isTrackLinked() const { return trackLink_; }
+	/// Turns Track Link on or off, as its menu does: ending the parameter edit being recorded for undo, so that one
+	/// edit isn't undone across both, and showing the knobs and MIDI Follow's controllers the layer they now edit.
+	/// Does nothing if it's already on, or off.
+	void setTrackLink(bool on);
+	/// Turns Track Link on if it's off, or off if it's on, as setTrackLink() does
+	void toggleTrackLink() { setTrackLink(!trackLink_); }
+	/// Takes the Track Link of the output this one replaces, which goes back to its default. The layer the knobs edit
+	/// stays the same, so nothing is shown here: the caller shows the new output, which refreshes the knobs and MIDI
+	/// Follow's controllers (View::setActiveModControllableTimelineCounter()).
+	void takeTrackLinkFrom(Output& replaced);
 	// offset_shift also moves every value bound to the baseline, for an undo record whose baseline
 	// could not hold the whole of a rebase's difference.
 	Error setPresetParameter(Song* song, ModControllable* owner, deluge::modulation::params::Kind kind, int32_t id,
@@ -174,7 +185,8 @@ public:
 	// While a song is written, MIDI input which would edit a parameter waits until it's written, and is then handled as
 	// if it had just arrived. The write services MIDI input, so an edit applied partway would be saved or not by
 	// whether what it edits was written yet, and the song wouldn't hold the state of any one moment. An edit of a
-	// shared baseline would leave the clips written before it and after it disagreeing. Gold knobs and the other
+	// shared baseline would leave the clips written before it and after it disagreeing: the one which can be made, as a
+	// clip begins recording, leaves the song written with the baseline as it was. Gold knobs and the other
 	// controls already wait for the card routine to end. Waiting as raw messages, the input goes through every check an
 	// edit makes, against the state it then meets, rather than through an imitation of them. Live expression, MIDI thru
 	// and notes don't wait.
@@ -224,6 +236,32 @@ public:
 		static void addArrangementOnlyClip(Song* song, Clip* clip);
 		// MIDI input being handled while a song is written: what acts on it then is an edit recording automation.
 		[[nodiscard]] static bool recordingInput() { return writing() && handling_input_; }
+		// Stores a baseline's old value before a held edit changes it while a song is being saved.
+		// - The case: with Track Link on, a knob turned during a record count-in while a song saves waits until the
+		//   clip starts recording, then edits the track's baseline (makeHeldEditsFor()).
+		// - The song is still saved as it was when the save began: baselineToSave() and clipValueToSave() read the
+		//   value stored here.
+		// - Returns false, refusing the edit, for any other edit during a save, or once 32 baselines are stored.
+		[[nodiscard]] static bool keepBaselineBeforeChange(const int32_t* preset);
+		// The baseline stored at preset as the song is written: as it was when the write began.
+		[[nodiscard]] static int32_t baselineToSave(const int32_t* preset);
+		// The unclamped clip value the song is written with for clip: its offset from its baseline as the write
+		// began. The clip whose held edit changed that baseline as it began recording, or the take arrangement
+		// recording made of it, recorded its curve against the new one, so it's written with the value it plays.
+		[[nodiscard]] static int64_t clipValueToSave(const ClipParamValue& clip);
+		// Names the clip whose parameters are being written, for clipValueToSave(), while it exists.
+		class ClipBeingWritten {
+		public:
+			explicit ClipBeingWritten(Clip const* clip) : outer_(writing_clip) { writing_clip = clip; }
+			~ClipBeingWritten() { writing_clip = outer_; }
+			ClipBeingWritten(const ClipBeingWritten&) = delete;
+			ClipBeingWritten& operator=(const ClipBeingWritten&) = delete;
+			ClipBeingWritten(ClipBeingWritten&&) = delete;
+			ClipBeingWritten& operator=(ClipBeingWritten&&) = delete;
+
+		private:
+			Clip const* outer_;
+		};
 
 	private:
 		// Handles the held message at index again, for only that clip if it's given.
@@ -234,6 +272,7 @@ public:
 		inline static bool wanted_ = false;
 		inline static bool replaying_ = false;
 		inline static bool handling_input_ = false;
+		inline static Clip const* writing_clip = nullptr;
 	};
 	// Makes value the baseline stored at preset and announces it, creating no parameters and recording no undo.
 	Error applyPresetParameter(Song* song, ModControllable* owner, deluge::modulation::params::Kind kind, int32_t id,
@@ -400,7 +439,9 @@ protected:
 	SampleRecorder* recorder{nullptr};
 
 private:
+	static constexpr bool kTrackLinkByDefault = true;
 	uint8_t usbBus_{0};
+	bool trackLink_{kTrackLinkByDefault};
 };
 
 // Handles MIDI input which waited for a song's write (Output::SongWrite) as if it had just arrived, through the

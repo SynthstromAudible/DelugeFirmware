@@ -38,16 +38,7 @@ public:
 	/// Copies live, whose clip value is clip, if it has one. Returns false if there wasn't memory to copy its curve.
 	/// Nothing but the writer reads the copy, so neither taking nor freeing it announces a change: that would make
 	/// every collection, e.g. those of the clips playing while the song saves, resolve its render values again.
-	bool take(AutoParam& live, const ClipParamValue* clip) {
-		UnannouncedParameterChanges unannounced;
-		if (clip != nullptr) {
-			clip_ = *clip;
-			clip_.bindPreset(nullptr);
-			param_.bindClipValue(&clip_);
-		}
-		param_.cloneFrom(&live, true);
-		return param_.nodeCount() == live.nodeCount();
-	}
+	bool take(AutoParam& live, const ClipParamValue* clip);
 	[[nodiscard]] AutoParam& param() { return param_; }
 	[[nodiscard]] int32_t clipValue() const { return clip_.getValue(); }
 
