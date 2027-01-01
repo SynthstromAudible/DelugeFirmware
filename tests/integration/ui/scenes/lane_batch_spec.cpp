@@ -25,6 +25,7 @@
 #include "model/note/row_publication.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "modulation/params/lane_batch.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param_manager.h"
@@ -327,10 +328,50 @@ describe lane_batch("lanes, published to the render in the song batch", ${
 		modulation::publishOperationNow(); // held for its song's next batch
 		spec::SongFixture next = spec::make_synth_song();
 		deluge::test::make_current(next.song); // a load's swap
-		settled(next); // its first batch: what the first song held goes
+		modulation::publishDirtyLanes(true);   // the new song's first job end: its walk holds nothing of the first's
+		settled(next);                         // and its first batch
 		const PatchedParamSet& set = set_of(f);
 		expect(std::tuple{modulation::LanePublication::holding(), set.newest(), played_base(f)})
 		    .to_equal(std::tuple{false, set.played(), before});
+		deluge::test::make_current(nullptr);
+	});
+
+	it("lets a collection play on what it played when a batch holding its newest goes untaken, marked for the next", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		settled_song(f);
+		const std::optional<int32_t> before = played_base(f);
+		write_base(f, 1 << 13);
+		modulation::publishDirtyLanes(true); // held for the next batch, the job's marks settled
+		{
+			const modulation::LaneBatch dropped = modulation::LanePublication::handOver(); // freed untaken
+		}
+		const PatchedParamSet& set = set_of(f);
+		const std::tuple after_drop{modulation::LanePublication::holding(), set.newest(), played_base(f)};
+		const modulation::LaneSnapshot* played = set.played();
+		static_cast<void>(end_job(f));
+		start_window(f);
+		expect(std::tuple{after_drop, played_base(f)})
+		    .to_equal(std::tuple{std::tuple{false, played, before}, std::optional<int32_t>{1 << 13}});
+		deluge::test::make_current(nullptr);
+	});
+
+	it("withdraws a going collection's lanes from the current song's waiting batch after another song's settles", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		(void)spec::add_session_synth(f, "SECOND");
+		spec::SongFixture incoming = spec::make_synth_song(); // as a load's song before its swap
+		settled_song(f);
+		const auto [other, index] = other_clip(f);
+		InstrumentClip& second = *other;
+		const uint32_t dropped = modulation::laneEntriesDropped();
+		write_base(f, 1 << 12);
+		write_clip_base(second, 1 << 12);
+		static_cast<void>(end_job(f)); // both sets' lanes wait in the current song's batch
+		incoming.song->live.rows.settle(*incoming.song); // the loader's arm settles the song not yet current
+		f.song->removeSessionClipLowLevel(&second, index);
+		f.song->deleteClipObject(&second, false, InstrumentRemoval::NONE);
+		start_window(f);
+		expect(std::tuple{modulation::laneEntriesDropped() - dropped, played_base(f)})
+		    .to_equal(std::tuple{uint32_t{1}, std::optional<int32_t>{1 << 12}});
 		deluge::test::make_current(nullptr);
 	});
 

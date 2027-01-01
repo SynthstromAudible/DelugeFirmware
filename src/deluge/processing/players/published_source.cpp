@@ -60,7 +60,9 @@ const modulation::LaneSnapshot* PublishedSource::snapshot() const {
 }
 
 uint32_t PublishedSource::generation() const {
-	// Counted with the snapshot it returns: the render's at each take or swap, the interaction tier's at each build
+	// Counted with the snapshot it returns: the render's at each take or swap, the interaction tier's at each build.
+	// The two counts are apart: a set bound on the interaction tier and followed on the render sees its generation
+	// change once at its first follow, and reads its lanes again then
 	const uint32_t publications =
 	    memory::onRenderTier() ? collection_->publications() : collection_->newestPublications();
 	return (publications << 16) ^ collection_->workingCopyChanges();

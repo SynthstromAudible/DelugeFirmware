@@ -266,9 +266,12 @@ public:
 	/// @brief Which collection this is, of all made since boot: a request made on the render names it by this and its
 	///        address, so a collection made later at the same address is not taken for it.
 	[[nodiscard]] uint32_t serial() const { return serial_; }
-	/// @brief The player bound to this collection's published set, told before the collection goes.
+	/// @brief The player bound to this collection's published set, told before the collection goes. The render reads
+	///        it unheld (a batch's take schedules through it), so it changes only on the render or with the render held
+	///        off, as setBinding() does.
 	[[nodiscard]] deluge::players::Binding* binding() const { return binding_; }
-	/// @brief [interaction] or [render] Record @p binding as the player reading this set (nullptr: none).
+	/// @brief [render], or [interaction] with the render held off (a bind's section): record @p binding as the player
+	///        reading this set (nullptr: none).
 	void setBinding(deluge::players::Binding* binding) {
 		binding_ = binding;
 		playedByPlayers_ = playedByPlayers_ || binding != nullptr;

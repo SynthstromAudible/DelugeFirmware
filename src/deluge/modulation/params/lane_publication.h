@@ -285,7 +285,8 @@ public:
 	/// @throws std::bad_alloc; what is held stays.
 	[[nodiscard]] static LaneBatch handOver();
 	/// @brief [interaction] @p lanes were handed over in a batch the render may not have taken yet: a collection that
-	///        goes withdraws its entries from them.
+	///        goes withdraws its entries from them until they are forgotten. Every song's batch that carries lanes is
+	///        tracked, a song swapped out's among them; one that carries none is not.
 	static void handedOver(LaneBatch& lanes) noexcept;
 	/// @brief [interaction] @p lanes, of a batch for @p song withdrawn untaken or never handed over, held again for the
 	///        next batch: a collection held since keeps its newer snapshot and next repeat. A song no longer current
@@ -298,11 +299,14 @@ public:
 	///        what the render plays, marked for the next walk to build again; a next repeat's take restages it.
 	static void untaken(LaneBatch& lanes) noexcept;
 	/// @brief [interaction] @p lanes are going: they name no waiting batch any more.
-	static void forget(const LaneBatch& lanes) noexcept;
+	static void forget(LaneBatch& lanes) noexcept;
 
 private:
 	friend class DirectInstall;
 
+	/// @brief Drop what is held for a song other than the current one (as untaken()), before holding the current
+	///        song's.
+	static void holdForCurrentSong() noexcept;
 	/// @brief Republish every collection marked changed, as publishDirty().
 	static void walkDirty(bool settle);
 	/// @brief Build @p collection's snapshot, if its lanes differ from its newest, and hold it for the next batch.

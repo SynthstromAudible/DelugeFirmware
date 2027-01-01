@@ -83,8 +83,9 @@ uint32_t g_laneEntriesDropped = 0;
 LaneBatch g_held;
 /// [interaction] The song g_held's entries are of (null while it is empty): a batch for another song drops them.
 const Song* g_heldSong = nullptr;
-/// [interaction] The lanes of the last batch handed over, while it lives: a going collection withdraws its entries
-/// from them until the render takes it.
+/// [interaction] The batches handed over with lanes, while they live, newest first (LaneBatch::nextWaiting_): a going
+/// collection withdraws its entries from each the render has not taken. One per song that hands lanes over: a song's
+/// publish refuses while its last batch is staged, and a song swapped out may leave one the render never takes.
 LaneBatch* g_waiting = nullptr;
 
 /// Whether a collection was marked or made since the last walk of the song (written by either tier).
@@ -350,16 +351,19 @@ uint32_t LanePublication::withdraw(ParamCollection& collection) noexcept {
 		}
 		return true;
 	}));
-	// Waiting: the caller holds the render off, so its take cannot run meanwhile
-	if (g_waiting != nullptr && !g_waiting->taken()) {
-		for (LaneBatch::Lane& lane : g_waiting->lanes) {
+	// Waiting: the caller holds the render off, so no take can run meanwhile
+	for (LaneBatch* waiting = g_waiting; waiting != nullptr; waiting = waiting->nextWaiting_) {
+		if (waiting->taken()) {
+			continue;
+		}
+		for (LaneBatch::Lane& lane : waiting->lanes) {
 			if (lane.collection == &collection) {
 				discardSnapshot(std::exchange(lane.snapshot, nullptr));
 				lane.collection = nullptr;
 				dropped++;
 			}
 		}
-		for (LaneBatch::Repeat& repeat : g_waiting->repeats) {
+		for (LaneBatch::Repeat& repeat : waiting->repeats) {
 			if (repeat.collection == &collection) {
 				if (LaneSnapshot* snapshot = std::exchange(repeat.snapshot, nullptr)) {
 					discardSnapshot(snapshot);
@@ -373,12 +377,17 @@ uint32_t LanePublication::withdraw(ParamCollection& collection) noexcept {
 }
 
 bool LanePublication::waitingNames(const ParamCollection& collection) noexcept {
-	if (g_waiting == nullptr || g_waiting->taken()) {
-		return false;
+	for (const LaneBatch* waiting = g_waiting; waiting != nullptr; waiting = waiting->nextWaiting_) {
+		if (waiting->taken()) {
+			continue;
+		}
+		if (std::ranges::any_of(waiting->lanes, [&](const LaneBatch::Lane& l) { return l.collection == &collection; })
+		    || std::ranges::any_of(waiting->repeats,
+		                           [&](const LaneBatch::Repeat& r) { return r.collection == &collection; })) {
+			return true;
+		}
 	}
-	return std::ranges::any_of(g_waiting->lanes, [&](const LaneBatch::Lane& l) { return l.collection == &collection; })
-	       || std::ranges::any_of(g_waiting->repeats,
-	                              [&](const LaneBatch::Repeat& r) { return r.collection == &collection; });
+	return false;
 }
 
 void LanePublication::newer(ParamCollection& collection, const LaneSnapshot* snapshot) noexcept {
@@ -425,7 +434,7 @@ bool LanePublication::stage(ParamCollection& collection, LaneSource lanes, uint3
 		return false;
 	}
 	const LaneBatch::Repeat repeat{.collection = &collection, .snapshot = staged, .built_for = builtFor};
-	g_heldSong = currentSong; // a job's end stages the current song's takes alone
+	holdForCurrentSong(); // a job's end stages the current song's takes alone
 	const auto held = std::ranges::find(g_held.repeats, &collection, &LaneBatch::Repeat::collection);
 	if (held != g_held.repeats.end()) {
 		if (held->snapshot != nullptr) {
@@ -451,6 +460,7 @@ bool LanePublication::dropRepeat(ParamCollection& collection) {
 		return false;
 	}
 	collection.repeatBuilt_ = false;
+	holdForCurrentSong();
 	const auto held = std::ranges::find(g_held.repeats, &collection, &LaneBatch::Repeat::collection);
 	if (held != g_held.repeats.end()) {
 		if (LaneSnapshot* snapshot = std::exchange(held->snapshot, nullptr)) {
@@ -464,7 +474,6 @@ bool LanePublication::dropRepeat(ParamCollection& collection) {
 	}
 	try {
 		g_held.repeats.push_back({.collection = &collection, .snapshot = nullptr, .built_for = 0});
-		g_heldSong = currentSong;
 	} catch (...) {
 		return false;
 	}
@@ -499,9 +508,18 @@ LaneBatch LanePublication::handOver() {
 }
 
 void LanePublication::handedOver(LaneBatch& lanes) noexcept {
-	// One batch waits at a time: a song's publish refuses while one is staged, and a song swap settles the last
-	deluge::contract::check(g_waiting == nullptr || g_waiting->taken(), "E500"_f);
+	if (lanes.empty()) {
+		return; // names no collection: nothing to withdraw from it
+	}
+	lanes.nextWaiting_ = g_waiting;
 	g_waiting = &lanes;
+}
+
+void LanePublication::holdForCurrentSong() noexcept {
+	if (g_heldSong != nullptr && g_heldSong != currentSong) {
+		untaken(g_held); // built for a song swapped out since: never handed over with the current song's
+	}
+	g_heldSong = currentSong;
 }
 
 void LanePublication::untaken(LaneBatch& lanes) noexcept {
@@ -535,9 +553,13 @@ void LanePublication::dropHeldNotOf(const Song& song) noexcept {
 	g_heldSong = nullptr;
 }
 
-void LanePublication::forget(const LaneBatch& lanes) noexcept {
-	if (g_waiting == &lanes) {
-		g_waiting = nullptr;
+void LanePublication::forget(LaneBatch& lanes) noexcept {
+	for (LaneBatch** link = &g_waiting; *link != nullptr; link = &(*link)->nextWaiting_) {
+		if (*link == &lanes) {
+			*link = lanes.nextWaiting_;
+			lanes.nextWaiting_ = nullptr;
+			return;
+		}
 	}
 }
 
@@ -776,6 +798,7 @@ bool LanePublication::publish(ParamCollection& collection) {
 		return false;
 	}
 	// Held for the next batch, in place of one held since the last: that one never reached the render
+	holdForCurrentSong(); // the walk visits the current song alone
 	const auto held = std::ranges::find(g_held.lanes, &collection, &LaneBatch::Lane::collection);
 	if (held != g_held.lanes.end()) {
 		discardSnapshot(std::exchange(held->snapshot, next));
@@ -788,7 +811,6 @@ bool LanePublication::publish(ParamCollection& collection) {
 			return false;
 		}
 	}
-	g_heldSong = currentSong; // the walk visits the current song alone
 	newer(collection, next);
 	return true;
 }

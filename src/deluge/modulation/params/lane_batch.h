@@ -30,6 +30,8 @@ struct LaneSnapshot;
 
 /// @brief The lanes a batch carries. Built on the interaction tier (LanePublication's held part), immutable once the
 ///        batch is handed over but for take() and a withdrawal made with the render held off.
+class LanePublication;
+
 class LaneBatch {
 public:
 	/// A collection's new snapshot, which the take makes the one it plays.
@@ -67,11 +69,15 @@ public:
 	[[nodiscard]] bool taken() const noexcept { return taken_.load(std::memory_order_acquire); }
 
 private:
+	friend class LanePublication;
 	void release() noexcept;
 	/// What the take displaced: each lane's played snapshot, then each repeat's next repeat, in entry order.
 	mutable std::vector<LaneSnapshot*> displaced_;
 	/// [render] written once the take has finished; [interaction] read, without a hold where no withdrawal follows.
 	mutable std::atomic<bool> taken_{false};
+	/// [interaction] The next older batch handed over with lanes (LanePublication's waiting list); not moved: a batch
+	/// moves only before it is handed over or once it is forgotten.
+	LaneBatch* nextWaiting_ = nullptr;
 };
 
 } // namespace deluge::modulation
