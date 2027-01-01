@@ -21,5 +21,6 @@ export module deluge.dsp.fixed.envelope;
 
 export import :curve;
 export import :expo_decay;
+export import :program;
 export import :stage;
 export import :strike;

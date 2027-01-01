@@ -21,7 +21,6 @@
 
 #include "definitions_cxx.hpp"
 #include "instruments/classic/audio/matrix/matrix_block.h"
-#include "instruments/classic/audio/modulation/envelope.h"
 #include "instruments/classic/audio/modulation/patch_routing.h"
 import deluge.instruments.classic.audio.sources;
 #include "libdeluge/clock.h"
@@ -306,7 +305,8 @@ SoundVoiceHost::Noise& SoundVoiceHost::noise() {
 }
 
 uint32_t SoundVoiceHost::steal_increment() {
-	return kSoftCullIncrement;
+	// Raw: the pool takes the envelope's rate as its word
+	return deluge::instruments::classic::audio::modulation::kSoftCullRate.raw();
 }
 
 deluge::synth::ReleaseInfo SoundVoiceHost::prepare_release(SoundVoice& voice, Context modelStack,

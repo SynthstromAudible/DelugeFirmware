@@ -2025,7 +2025,8 @@ enum class EnvelopeKind : uint8_t {
 	SLEW, ///< an AR's, toward its level
 };
 
-/// @brief A synth voice's `Envelope` rendered once per block, as a voice renders each of its four.
+/// @brief Classic's `Envelope` (deluge.instruments.classic.audio.modulation) rendered once per block, as a voice
+/// renders each of its four.
 /// @details Classic ADSR but for the last two kinds, in one stage for the whole run: at 64 position steps a sample a
 /// stage lasts 131,072 samples, and a run is 8,704. Its cycles per sample divide the block's cost by n, though it works
 /// once per block. The case of 64 is sixteen voices' envelopes, whose state the block walks.
