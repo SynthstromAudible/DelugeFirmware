@@ -23,6 +23,7 @@ add_executable(InstrumentTests
   specific_midi_device_tests.cpp
   voice_note_off_tests.cpp
   warper_controls_tests.cpp
+  new_synth_type_tests.cpp
   warble_load_tests.cpp
   odd_meter_grid_tests.cpp)
 target_compile_options(InstrumentTests PRIVATE -ffunction-sections -fdata-sections)

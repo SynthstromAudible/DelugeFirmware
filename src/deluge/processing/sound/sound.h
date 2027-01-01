@@ -41,7 +41,6 @@
 #include <array>
 #include <bitset>
 #include <memory>
-#include <optional>
 #include <span>
 
 struct CableGroup;
@@ -283,16 +282,15 @@ public:
 	int16_t getMaxOscTranspose(InstrumentClip* clip);
 	int16_t getMinOscTranspose();
 	/// Sets the synth mode and what lives in the sound for it: oscillators, filters and mod knob functions. It changes
-	/// no params or cables. Callers switching a sound a user is editing should use changeSynthMode(), which adds the
-	/// cables the physical mode wants. You must update mod knob levels after calling this
+	/// no params or cables. Callers switching a sound a user is editing should use changeSynthMode(), which sets the
+	/// params the physical mode wants. You must update mod knob levels after calling this
 	void setSynthMode(SynthMode value, Song* song);
 	/// Switches the sound to `value` the way a user's edit does. It calls setSynthMode(), then, for a sound that wasn't
-	/// in SynthMode::PHYSICAL and now is, setupPhysicalPatching() with `modelStack`, or for one that was and now isn't,
-	/// puts back what that set. A null `modelStack` means this sound has no params here, as for a kit drum with no row
-	/// in the clip: only the mode changes.
-	/// Returns why the cables didn't go in, or NONE. The mode changes either way. You must update mod knob levels after
-	/// calling this
-	[[nodiscard]] Error changeSynthMode(SynthMode value, Song* song, ModelStackWithThreeMainThings* modelStack);
+	/// in SynthMode::PHYSICAL and now is, turns the exciters' position off and leaves each resonator undamped at full
+	/// level, or for one that was and now isn't, puts those params back and deletes the velocity cables a new physical
+	/// synth has. A null `modelStack` means this sound has no params here, as for a kit drum with no row in the clip:
+	/// only the mode changes. It adds no cables. You must update mod knob levels after calling this
+	void changeSynthMode(SynthMode value, Song* song, ModelStackWithThreeMainThings* modelStack);
 	[[nodiscard]] SynthMode getSynthMode() const { return synthMode; }
 	/// Sets the sound up as `soundTemplate`, whatever it was before: envelope 1 and 2 modes, curves and params, the
 	/// default expression cables (removed for MPE, where the envelopes do their job), and for SAMPLE the oscillators,
@@ -305,14 +303,6 @@ public:
 	// TOO_MANY_PATCH_CABLES without the cable slots its routes need, and INSUFFICIENT_RAM without the memory.
 	Error templateFits(deluge::SoundTemplate soundTemplate, ModelStackWithThreeMainThings const* modelStack,
 	                   PatchingReservation& reservation) const;
-	/// What a sound gets on switching into SynthMode::PHYSICAL that lives in its params and cables rather than in the
-	/// sound: velocity patched to each exciter's hardness, and to its brightness if it has one, the exciters' position
-	/// off, and each resonator undamped (its modulator's pulse width at the bottom) at full level (its modulator's
-	/// level at 50). setSynthMode() sets up the rest, and changeSynthMode() calls both. The cables all or none: none
-	/// without the slots for them, in this clip or, with Track Link, in any clip sharing the sound, or without the
-	/// memory to rebuild the patching. Returns why none went in (TOO_MANY_PATCH_CABLES, INSUFFICIENT_RAM), for the
-	/// caller to show, or NONE
-	[[nodiscard]] Error setupPhysicalPatching(ModelStackWithThreeMainThings* modelStack);
 
 	virtual bool isDrum() { return false; }
 	void setupAsSample(ParamManagerForTimeline* paramManager);
@@ -328,7 +318,9 @@ public:
 	                            const deluge::note_locks::LockSet* locks = nullptr);
 	bool renderingOscillatorSyncCurrently(ParamManagerForTimeline* paramManager);
 	bool renderingOscillatorSyncEver(ParamManager* paramManager);
-	void setupAsBlankSynth(ParamManager* paramManager, bool is_dx = false);
+	/// Sets up a new sound, whose params aren't in a clip yet, as a synth of `type`. One in a kit gets the Drum
+	/// template
+	void setupAsNewSynthType(deluge::SynthType type, Song* song, ParamManagerForTimeline* paramManager);
 	/// The init patch: a plain saw (oscillator 2 off), the ladder filter fully open, and the ADSR template for the
 	/// rest. For new synths
 	void setupAsNewSynth(ParamManager* paramManager);
@@ -470,9 +462,9 @@ private:
 	bool renderingVoicesInStereo(ModelStackWithSoundFlags* modelStack);
 	void setupDefaultExpressionPatching(ParamManager* paramManager);
 	/// A cable from @p source to @p p at @p userAmount (0 to 50), unless there's one already. False if there wasn't
-	/// the slot for it. Changes polarity for all clips if polarity is passed and they're linked.
-	bool addCableIfMissing(ModelStackWithThreeMainThings* modelStack, PatchSource source, int32_t p, int32_t userAmount,
-	                       std::optional<Polarity> polarity = std::nullopt);
+	/// the slot for it
+	bool addCableIfMissing(ModelStackWithThreeMainThings* modelStack, PatchSource source, int32_t p,
+	                       int32_t userAmount);
 	void pushSwitchActionOnEncoderForParam(int32_t p, bool on, ModelStackWithThreeMainThings* modelStack);
 	ModelStackWithAutoParam* getParamFromModEncoderDeeper(int32_t whichModEncoder,
 	                                                      ModelStackWithThreeMainThings* modelStack,

@@ -1572,6 +1572,9 @@ void AutomationView::handleKitButtonAction(OutputType outputType, bool on) {
 // called by button action if b == SYNTH
 void AutomationView::handleSynthButtonAction(OutputType outputType, bool on) {
 	if (on && (currentUIMode == UI_MODE_NONE || (currentUIMode == UI_MODE_NOTES_PRESSED && padSelectionOn))) {
+		// The synth list takes no input while pads are held, and wouldn't pass on their release
+		endAutomationEditPadPresses();
+
 		// if you're going to create a new instrument or change output type,
 		// reset selection
 		initParameterSelection();

@@ -19,7 +19,6 @@
 #include "gui/menu_item/selection.h"
 #include "gui/ui/sound_editor.h"
 #include "gui/views/view.h"
-#include "hid/display/display.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
@@ -37,12 +36,6 @@ public:
 	bool usesAffectEntire() override { return true; }
 	void writeCurrentValue() override {
 		auto current_value = this->getValue<::SynthMode>();
-		// Sound::changeSynthMode() switches each sound. A sound switched into the physical mode gets the cables and
-		// params it wants there: in this clip, its params and cables being the clip's own, and, with Track Link, in
-		// every clip sharing the sound. Each drum of a kit gets its cables all or none, by itself. The mode switches
-		// either way. Where cables didn't fit, the first reason shows, once
-		Error error = Error::NONE;
-
 		// If affect-entire button held, do whole kit
 		if (currentUIMode == UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR && soundEditor.editingKitRow()) {
 
@@ -62,10 +55,7 @@ public:
 						    clip->getNoteRowForDrum(soundDrum) != nullptr
 						        ? getModelStackFromSoundDrum(modelStackMemory, soundDrum)
 						        : nullptr;
-						const Error drum_error = soundDrum->changeSynthMode(current_value, currentSong, drumStack);
-						if (error == Error::NONE) {
-							error = drum_error;
-						}
+						soundDrum->changeSynthMode(current_value, currentSong, drumStack);
 					}
 				}
 			}
@@ -73,17 +63,11 @@ public:
 		// Or, the normal case of just one sound
 		else {
 			char modelStackMemory[MODEL_STACK_MAX_SIZE];
-			error = soundEditor.currentSound->changeSynthMode(current_value, currentSong,
-			                                                  soundEditor.getCurrentModelStack(modelStackMemory));
-		}
-		cables_refused_ = error != Error::NONE;
-		if (cables_refused_) {
-			display->displayError(error);
+			soundEditor.currentSound->changeSynthMode(current_value, currentSong,
+			                                          soundEditor.getCurrentModelStack(modelStackMemory));
 		}
 		view.setKnobIndicatorLevels();
 	}
-	// So a horizontal menu leaves the error showing, not the mode's name
-	[[nodiscard]] bool lastEditRefused() const override { return cables_refused_; }
 
 	/// One name per SynthMode, in enum order (the option index is the enum value)
 	static constexpr std::array kOptionNames{
@@ -122,8 +106,5 @@ private:
 		return runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::EnablePhysicalEngine)
 		       || (soundEditor.currentSound != nullptr && soundEditor.currentSound->synthMode == ::SynthMode::PHYSICAL);
 	}
-
-	// Whether the last switch into the physical mode left out the cables, showing why
-	bool cables_refused_ = false;
 };
 } // namespace deluge::gui::menu_item

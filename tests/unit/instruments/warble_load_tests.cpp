@@ -101,7 +101,7 @@ SoundInstrument* addSynthWithoutAClip(Instruments& world) {
 	ParamManagerForTimeline manager;
 	auto* synth = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &manager));
 	CHECK(synth != nullptr);
-	synth->setupAsBlankSynth(&manager);
+	synth->setupAsNewSynth(&manager);
 	CHECK(synth->name.set("NO CLIP") == Error::NONE);
 	addWarble(*synth, manager);
 	world.song->addOutput(synth);

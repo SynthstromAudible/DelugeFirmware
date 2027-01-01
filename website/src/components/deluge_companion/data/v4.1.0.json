@@ -6581,12 +6581,28 @@
             "control": 11
           }
         ]
+      },
+      {
+        "action": 2,
+        "control": 34
+      },
+      {
+        "action": 0,
+        "control": 34
       }
     ],
     "views": [9],
-    "firmware": [0],
-    "paragraphs": [],
-    "description": "Hold the Shift button, press the Synth button."
+    "firmware": [0, 1],
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "Opens a list of synth modes: turn Select to highlight one and press Select to create the synth, or press Back to cancel. In a kit, hold a row's audition pad as well to put the new synth on that row."
+          }
+        ]
+      }
+    ],
+    "description": "Hold the Shift button, press the Synth button. Turn the Select (Settings) encoder. Press the Select (Settings) encoder."
   },
   {
     "name": "View synth preset browser",

@@ -262,7 +262,7 @@ public:
 	void setLedStates();
 	uint32_t getSquareWidth(int32_t square, int32_t effectiveLength);
 	void drawNoteCode(uint8_t yDisplay);
-	bool createNewInstrument(OutputType instrumentType, bool is_fm = false);
+	bool createNewInstrument(OutputType instrumentType, deluge::SynthType synthType = {});
 	bool changeOutputType(OutputType newOutputType);
 	Sound* getSoundForNoteRow(NoteRow* noteRow, ParamManagerForTimeline** getParamManager);
 	void someAuditioningHasEnded(bool recalculateLastAuditionedNoteOnScreen);
@@ -397,6 +397,9 @@ public:
 	/// browser or the audio recorder opens. False if it couldn't
 	bool setUpDrumCreator(ModelStackWithNoteRow* modelStack, bool doRecording = false);
 
+	/// Puts a new synth in the kit row at this y, a new row if there's none
+	void createSynthForKitRow(int32_t yDisplay, deluge::SynthType synthType);
+
 	ModControllableAudio* getModControllableAudioOrNone() override;
 
 private:
@@ -470,6 +473,10 @@ private:
 	NoteRow* getOrCreateEmptyNoteRowForKit(ModelStackWithTimelineCounter* modelStack, int32_t yDisplay,
 	                                       int32_t* getIndex = nullptr);
 	void createDrumForAuditionedNoteRow(DrumType drumType);
+	void selectSynthTypeForAuditionedNoteRow();
+	/// Makes a new sound drum and puts it in the row: a blank sample, or a synth if given a type. Null if it couldn't
+	SoundDrum* createSoundDrum(ModelStackWithNoteRow* modelStack, char const* namePrefix,
+	                           std::optional<deluge::SynthType> synthType = std::nullopt);
 	bool isRowAuditionedByInstrument(int32_t yDisplay);
 
 	// TEMPO encoder commands

@@ -72,6 +72,7 @@
 #include <array>
 #include <bits/ranges_algo.h>
 #include <limits>
+#include <optional>
 #include <ranges>
 
 namespace params = deluge::modulation::params;
@@ -111,7 +112,7 @@ std::array<ParamValue, 7> sampleRowParams() {
 	}};
 }
 
-/// The params a new DX7 synth gets (setupAsBlankSynth), which the DX7 template puts back
+/// The params a new DX7 synth gets (setupAsNewSynthType), which the DX7 template puts back
 std::array<ParamValue, 7> dxSynthParams() {
 	return {{
 	    {params::LOCAL_OSC_B_VOLUME, std::numeric_limits<int32_t>::min()},
@@ -124,9 +125,23 @@ std::array<ParamValue, 7> dxSynthParams() {
 	}};
 }
 
-// A new synth (setupAsNewSynth)
-constexpr int8_t kNewSynthVelocityCable = 50; // user value
-// Switching into the physical mode (setupPhysicalPatching): velocity to each exciter's hardness and brightness
+// A new synth's volume (setupAsNewSynth), as a user value: 4 notes at velocity 127 (C, E, G, C) peak at about -9 dBFS
+// in each mode
+constexpr int32_t newSynthVolume(SynthMode mode) {
+	switch (mode) {
+	case SynthMode::FM:
+		return 19;
+	case SynthMode::VIRTUAL_ANALOG:
+		return 26;
+	case SynthMode::PHYSICAL:
+		return 35;
+	default:
+		return 32;
+	}
+}
+constexpr int8_t kNewDxSynthVolume = 30;      // user value. Its init patch is much quieter than the ones loaded into it
+constexpr int8_t kNewSynthVelocityCable = 25; // user value
+// A new physical synth (setupAsNewSynth): velocity to each exciter's hardness and brightness
 constexpr int8_t kPhysicalVelocityCable = 12; // user value
 
 // Sound templates, as user values (0 to 50)
@@ -293,6 +308,8 @@ void Sound::setupAsNewSynth(ParamManager* paramManager) {
 	sources[0].oscType = OscType::SAW;
 
 	PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
+	patchedParams->params[params::GLOBAL_VOLUME_POST_FX].setCurrentValueBasicForSetup(
+	    getParamFromUserValue(params::GLOBAL_VOLUME_POST_FX, newSynthVolume(synthMode)));
 	patchedParams->params[params::LOCAL_OSC_B_VOLUME].setCurrentValueBasicForSetup(std::numeric_limits<int32_t>::min());
 	patchedParams->params[params::LOCAL_LPF_FREQ].setCurrentValueBasicForSetup(std::numeric_limits<int32_t>::max());
 	patchedParams->params[params::LOCAL_LPF_RESONANCE].setCurrentValueBasicForSetup(
@@ -303,10 +320,19 @@ void Sound::setupAsNewSynth(ParamManager* paramManager) {
 		patchedParams->params[p].setCurrentValueBasicForSetup(value);
 	}
 	PatchCableSet* patchCableSet = paramManager->getPatchCableSet();
-	patchCableSet->numPatchCables = 1;
-	patchCableSet->patchCables[0].setup(PatchSource::VELOCITY, params::LOCAL_VOLUME,
-	                                    getParamFromUserValue(params::PATCH_CABLE, kNewSynthVelocityCable));
-	patchCableSet->markUnipolarAsLegacy(0); // converted along with the expression cables
+	patchCableSet->numPatchCables = 0;
+	auto addVelocityCable = [&](int32_t p, int8_t userAmount) {
+		PatchCable& cable = patchCableSet->patchCables[patchCableSet->numPatchCables++];
+		cable.setup(PatchSource::VELOCITY, p, getParamFromUserValue(params::PATCH_CABLE, userAmount));
+		cable.polarity = Polarity::UNIPOLAR;
+	};
+	addVelocityCable(params::LOCAL_VOLUME, kNewSynthVelocityCable);
+	if (synthMode == SynthMode::PHYSICAL) {
+		// To how hard each exciter strikes, and to how bright the pluck is (the strike's hardness is its brightness)
+		addVelocityCable(params::LOCAL_OSC_A_PHASE_WIDTH, kPhysicalVelocityCable);
+		addVelocityCable(params::LOCAL_OSC_B_PHASE_WIDTH, kPhysicalVelocityCable);
+		addVelocityCable(params::LOCAL_OSC_A_WAVE_INDEX, kPhysicalVelocityCable);
+	}
 	setupDefaultExpressionPatching(paramManager);
 
 	doneReadingFromFile();
@@ -339,26 +365,6 @@ void Sound::setupDefaultExpressionPatching(ParamManager* paramManager) {
 	// The amounts are in the old maths: pressure to volume at 33 sounds the same as it always has at the default level
 	patchCableSet->markUnipolarAsLegacy(firstNewCable);
 	patchCableSet->convertLegacyUnipolarCables(*paramManager, kMaxSequenceLength);
-}
-
-void Sound::setupAsBlankSynth(ParamManager* paramManager, bool is_dx) {
-	if (!is_dx) {
-		setupAsNewSynth(paramManager);
-		return;
-	}
-
-	PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
-	for (auto [p, value] : dxSynthParams()) {
-		patchedParams->params[p].setCurrentValueBasicForSetup(value);
-	}
-	sources[0].oscType = OscType::DX7;
-	sources[0].ensureDxPatch(); // initializes DX engine if this is the first dx7patch
-	// velocity is forwarded to dx7 engine, don't do master volume
-	paramManager->getPatchCableSet()->numPatchCables = 0;
-
-	setupDefaultExpressionPatching(paramManager);
-
-	doneReadingFromFile();
 }
 
 ModFXType Sound::getModFXType() {
@@ -3654,7 +3660,7 @@ bool Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 		break;
 
 	case SoundTemplate::DX7:
-		// What a new DX7 synth gets (see setupAsBlankSynth): the DX7 engine on oscillator 1 makes the sound, and
+		// What a new DX7 synth gets (see setupAsNewSynthType): the DX7 engine on oscillator 1 makes the sound, and
 		// takes velocity itself, so the only cables are the expression ones
 		if (synthMode != SynthMode::SUBTRACTIVE) {
 			setSynthMode(SynthMode::SUBTRACTIVE, modelStack->song);
@@ -3708,7 +3714,7 @@ bool Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 }
 
 bool Sound::addCableIfMissing(ModelStackWithThreeMainThings* modelStack, PatchSource source, int32_t p,
-                              int32_t userAmount, std::optional<Polarity> polarity) {
+                              int32_t userAmount) {
 	PatchCableSet* patchCableSet = modelStack->paramManager->getPatchCableSet();
 	ParamDescriptor destination;
 	destination.setToHaveParamOnly(p);
@@ -3720,7 +3726,7 @@ bool Sound::addCableIfMissing(ModelStackWithThreeMainThings* modelStack, PatchSo
 	int32_t amount = getParamFromUserValue(params::PATCH_CABLE, static_cast<int8_t>(userAmount));
 	// The amounts are in the old maths: convert them if the new cable comes out unipolar, as a new cable takes its
 	// source's default polarity
-	if (!polarity && PatchCable::getDefaultPolarity(source) == Polarity::UNIPOLAR && source != PatchSource::X
+	if (PatchCable::getDefaultPolarity(source) == Polarity::UNIPOLAR && source != PatchSource::X
 	    && source != PatchSource::Y) {
 		amount = PatchCableSet::convertLegacyUnipolarAmount(p, amount,
 		                                                    modelStack->paramManager->getPatchedValueForRender(p));
@@ -3730,11 +3736,6 @@ bool Sound::addCableIfMissing(ModelStackWithThreeMainThings* modelStack, PatchSo
 	    modelStack->addParamCollectionSummary(modelStack->paramManager->getPatchCableSetSummary())
 	        ->addParamId(static_cast<int32_t>(cable.data));
 	if (Output::linkedEditCreatesRoute(model_stack_with_id, false)) {
-		// The routes it makes in every clip take the polarity asked for
-		std::optional<Output::CreatedRoutePolarity> chosen;
-		if (polarity) {
-			chosen.emplace(*polarity);
-		}
 		patchCableSet->setValueFromControl(amount, model_stack_with_id);
 		return true;
 	}
@@ -3742,134 +3743,93 @@ bool Sound::addCableIfMissing(ModelStackWithThreeMainThings* modelStack, PatchSo
 	if (model_stack_with_param->autoParam == nullptr) {
 		return false;
 	}
-	if (polarity && PatchCable::hasPolarity(source)) {
-		const uint8_t c = patchCableSet->getPatchCableIndex(source, destination);
-		if (c != 255) {
-			patchCableSet->patchCables[c].polarity = *polarity;
-		}
-	}
 	patchCableSet->setValueFromControl(amount, model_stack_with_param);
 	return true;
 }
 
-Error Sound::setupPhysicalPatching(ModelStackWithThreeMainThings* modelStack) {
-	// Position off: struck at the end, the plainest sound, and the cheapest (no comb). It's the virtual analog mode's
-	// shape and FM's carrier feedback too, which a sound switched in from there would otherwise bring along. Each
-	// resonator undamped, its modulator's pulse width at its menu's bottom, so a note rings as long as it can, and at
-	// full level (1), its modulator's level at 50 in its menu. Each through its control, as the menu sets it: with
-	// Track Link in every clip sharing the sound
+void Sound::changeSynthMode(SynthMode value, Song* song, ModelStackWithThreeMainThings* modelStack) {
+	const bool was_physical = synthMode == SynthMode::PHYSICAL;
+	const bool is_physical = value == SynthMode::PHYSICAL;
+	setSynthMode(value, song);
+	if (was_physical == is_physical || modelStack == nullptr) {
+		return;
+	}
+
+	// In the physical mode, position starts off: struck at the end, the plainest sound, and the cheapest (no comb).
+	// It's the virtual analog mode's shape and FM's carrier feedback too, which a sound switched in from there would
+	// otherwise bring along. Each resonator starts undamped, its modulator's pulse width at its menu's bottom, so a
+	// note rings as long as it can, and at full level (1), its modulator's level at 50 in its menu. Leaving the mode
+	// puts back a new sound's (initParams()). Each through its control, as the menu sets it: with Track Link in every
+	// clip sharing the sound
+	constexpr int32_t kBottom = std::numeric_limits<int32_t>::min();
+	constexpr int32_t kTop = std::numeric_limits<int32_t>::max();
 	struct ParamSetting {
 		int32_t p;
-		int32_t value;
+		int32_t physical;
+		int32_t otherwise;
 	};
-	const std::array<ParamSetting, 6> settings{{
-	    {params::LOCAL_CARRIER_0_FEEDBACK, std::numeric_limits<int32_t>::min()},
-	    {params::LOCAL_CARRIER_1_FEEDBACK, std::numeric_limits<int32_t>::min()},
-	    {params::LOCAL_MODULATOR_0_PHASE_WIDTH, std::numeric_limits<int32_t>::min()},
-	    {params::LOCAL_MODULATOR_1_PHASE_WIDTH, std::numeric_limits<int32_t>::min()},
-	    {params::LOCAL_MODULATOR_0_VOLUME, std::numeric_limits<int32_t>::max()},
-	    {params::LOCAL_MODULATOR_1_VOLUME, std::numeric_limits<int32_t>::max()},
+	constexpr std::array<ParamSetting, 6> kSettings{{
+	    {params::LOCAL_CARRIER_0_FEEDBACK, kBottom, kBottom},
+	    {params::LOCAL_CARRIER_1_FEEDBACK, kBottom, kBottom},
+	    {params::LOCAL_MODULATOR_0_PHASE_WIDTH, kBottom, 0},
+	    {params::LOCAL_MODULATOR_1_PHASE_WIDTH, kBottom, 0},
+	    {params::LOCAL_MODULATOR_0_VOLUME, kTop, kBottom},
+	    {params::LOCAL_MODULATOR_1_VOLUME, kTop, kBottom},
 	}};
-	for (const auto [p, value] : settings) {
-		ModelStackWithAutoParam* modelStackWithParam = modelStack->getPatchedAutoParamFromId(p);
-		if (modelStackWithParam->autoParam != nullptr) {
-			modelStackWithParam->paramCollection->setValueFromControl(value, modelStackWithParam);
+	for (const auto [p, physical, otherwise] : kSettings) {
+		ModelStackWithAutoParam* param = modelStack->getPatchedAutoParamFromId(p);
+		if (param->autoParam != nullptr) {
+			param->paramCollection->setValueFromControl(is_physical ? physical : otherwise, param);
 		}
+	}
+	if (is_physical) {
+		return;
 	}
 
-	// Velocity to how hard each exciter strikes, and to how bright, for those that have a brightness (a strike has
-	// none: its hardness is its brightness)
-	struct VelocityCable {
-		int32_t p;
-		bool wanted;
-	};
-	const std::array<VelocityCable, 4> cables{{
-	    {params::LOCAL_OSC_A_PHASE_WIDTH, true},
-	    {params::LOCAL_OSC_B_PHASE_WIDTH, true},
-	    {params::LOCAL_OSC_A_WAVE_INDEX, sources[0].oscType != OscType::SINE},
-	    {params::LOCAL_OSC_B_WAVE_INDEX, sources[1].oscType != OscType::SINE},
-	}};
-	PatchCableSet* patchCableSet = modelStack->paramManager->getPatchCableSet();
-	std::array<int32_t, 4> missing{}; // the ids of the routes this clip lacks
-	size_t count = 0;
-	for (const auto [p, wanted] : cables) {
-		ParamDescriptor destination;
-		destination.setToHaveParamOnly(p);
-		if (wanted && patchCableSet->getPatchCableIndex(PatchSource::VELOCITY, destination) == 255) {
-			ParamDescriptor route;
-			route.setToHaveParamAndSource(p, PatchSource::VELOCITY);
-			missing.at(count++) = static_cast<int32_t>(route.data);
+	// A new physical synth's velocity cables (setupAsNewSynth()) go
+	for (const int32_t p : {params::LOCAL_OSC_A_PHASE_WIDTH, params::LOCAL_OSC_B_PHASE_WIDTH,
+	                        params::LOCAL_OSC_A_WAVE_INDEX, params::LOCAL_OSC_B_WAVE_INDEX}) {
+		ParamDescriptor cable;
+		cable.setToHaveParamAndSource(p, PatchSource::VELOCITY);
+		ModelStackWithAutoParam* param = modelStack->getPatchCableAutoParamFromId(static_cast<int32_t>(cable.data));
+		if (param->autoParam != nullptr) {
+			param->paramCollection->setValueFromControl(0, param);
+			// Without Track Link, one the preset has stays at 0
+			modelStack->paramManager->getPatchCableSet()->deleteRoute(param, static_cast<int32_t>(cable.data));
 		}
 	}
-	if (count == 0) {
-		return Error::NONE;
-	}
-	// As for a template (deluge::soundTemplateFits()): a slot in this clip for each route, memory for rebuilding its
-	// patching, and with Track Link, where adding a route creates it in every clip sharing the sound, room in each of
-	// those. Reserved until the cables are added
-	PatchingReservation reservation;
-	Error error = Error::NONE;
-	if (patchCableSet->numPatchCables + static_cast<int32_t>(count) > kMaxNumPatchCables) {
-		error = Error::TOO_MANY_PATCH_CABLES;
-	}
-	else if (!reservation.add(patchCableSet)) {
-		error = Error::INSUFFICIENT_RAM;
-	}
-	else {
-		error = Output::linkedRoutesFit(modelStack, std::span(missing).first(count), nullptr, reservation);
-	}
-	if (error != Error::NONE) {
-		return error;
-	}
-	for (const auto [p, wanted] : cables) {
-		if (wanted) {
-			addCableIfMissing(modelStack, PatchSource::VELOCITY, p, kPhysicalVelocityCable, Polarity::UNIPOLAR);
-		}
-	}
-	return Error::NONE;
 }
 
-Error Sound::changeSynthMode(SynthMode value, Song* song, ModelStackWithThreeMainThings* modelStack) {
-	// Read before setSynthMode() changes it: a sound already in the physical mode keeps the cables it has
-	const bool entering = value == SynthMode::PHYSICAL && synthMode != SynthMode::PHYSICAL;
-	const bool leaving = value != SynthMode::PHYSICAL && synthMode == SynthMode::PHYSICAL;
-	setSynthMode(value, song);
-	if (entering && modelStack != nullptr) {
-		return setupPhysicalPatching(modelStack);
-	}
-	if (leaving && modelStack != nullptr) {
-		// What setupPhysicalPatching() set goes back to a new sound's (initParams()), and its cables go
-		constexpr int32_t off = std::numeric_limits<int32_t>::min();
-		for (const auto [p, reset] : std::initializer_list<std::pair<int32_t, int32_t>>{
-		         {params::LOCAL_CARRIER_0_FEEDBACK, off},
-		         {params::LOCAL_CARRIER_1_FEEDBACK, off},
-		         {params::LOCAL_MODULATOR_0_PHASE_WIDTH, 0},
-		         {params::LOCAL_MODULATOR_1_PHASE_WIDTH, 0},
-		         {params::LOCAL_MODULATOR_0_VOLUME, off},
-		         {params::LOCAL_MODULATOR_1_VOLUME, off},
-		     }) {
-			ModelStackWithAutoParam* param = modelStack->getPatchedAutoParamFromId(p);
-			if (param->autoParam != nullptr) {
-				param->paramCollection->setValueFromControl(reset, param);
-			}
+void Sound::setupAsNewSynthType(deluge::SynthType type, Song* song, ParamManagerForTimeline* paramManager) {
+	// No clip yet, so nothing here is recorded as automation or linked to other clips
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	ModelStackWithThreeMainThings* modelStack =
+	    setupModelStackWithThreeMainThingsButNoNoteRow(memory.data(), song, this, nullptr, paramManager);
+	changeSynthMode(type.mode, song, modelStack);
+	if (type.is_dx) {
+		PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
+		patchedParams->params[params::GLOBAL_VOLUME_POST_FX].setCurrentValueBasicForSetup(
+		    getParamFromUserValue(params::GLOBAL_VOLUME_POST_FX, kNewDxSynthVolume));
+		for (auto [p, value] : dxSynthParams()) {
+			patchedParams->params[p].setCurrentValueBasicForSetup(value);
 		}
-		for (const int32_t p : {params::LOCAL_OSC_A_PHASE_WIDTH, params::LOCAL_OSC_B_PHASE_WIDTH,
-		                        params::LOCAL_OSC_A_WAVE_INDEX, params::LOCAL_OSC_B_WAVE_INDEX}) {
-			ParamDescriptor cable;
-			cable.setToHaveParamAndSource(p, PatchSource::VELOCITY);
-			ModelStackWithAutoParam* param = modelStack->getPatchCableAutoParamFromId(static_cast<int32_t>(cable.data));
-			if (param->autoParam != nullptr) {
-				param->paramCollection->setValueFromControl(0, param);
-				// Without Track Link, one the preset has stays at 0
-				modelStack->paramManager->getPatchCableSet()->deleteRoute(param, static_cast<int32_t>(cable.data));
-			}
-		}
+		sources[0].oscType = OscType::DX7;
+		sources[0].ensureDxPatch(); // initializes DX engine if this is the first dx7patch
+		// velocity is forwarded to dx7 engine, don't do master volume
+		paramManager->getPatchCableSet()->numPatchCables = 0;
+		setupDefaultExpressionPatching(paramManager);
+		doneReadingFromFile();
 	}
-	return Error::NONE;
+	else {
+		setupAsNewSynth(paramManager);
+	}
+	if (isDrum()) {
+		applyTemplate(deluge::SoundTemplate::DRUM, modelStack);
+	}
 }
 
 // May change mod knob functions. You must update mod knob levels after calling this. A user's edit goes through
-// changeSynthMode(), which also adds the physical mode's cables
+// changeSynthMode(), which also sets the physical mode's params
 void Sound::setSynthMode(SynthMode value, Song* song) {
 
 	killAllVoices(); // This saves a lot of potential problems, to do with samples playing. E002 was being caused

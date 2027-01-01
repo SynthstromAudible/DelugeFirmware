@@ -38,6 +38,12 @@ enum class SoundTemplate : uint8_t {
 	DX7,    ///< What a new DX7 synth gets: the DX7 engine on oscillator 1
 };
 
+/// What a new synth starts as: its synth mode, and whether it's the DX7 engine (in SynthMode::SUBTRACTIVE)
+struct SynthType {
+	SynthMode mode = SynthMode::SUBTRACTIVE;
+	bool is_dx = false;
+};
+
 struct CableDefault {
 	PatchSource source;
 	int32_t param;

@@ -153,7 +153,14 @@ void InstrumentClipMinder::drawMIDIControlNumber(int32_t controlNumber, bool aut
 	}
 }
 #pragma GCC pop
-bool InstrumentClipMinder::createNewInstrument(OutputType newOutputType, bool is_dx) {
+bool InstrumentClipMinder::mayChangeOutputTypeTo(OutputType newOutputType) {
+	OutputType oldOutputType = getCurrentOutputType();
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	return oldOutputType == newOutputType || (oldOutputType != OutputType::KIT && newOutputType != OutputType::KIT)
+	       || (clip->isEmpty() && clip->output->isEmpty());
+}
+
+bool InstrumentClipMinder::createNewInstrument(OutputType newOutputType, deluge::SynthType synthType) {
 	Error error;
 
 	OutputType oldOutputType = getCurrentOutputType();
@@ -162,8 +169,7 @@ bool InstrumentClipMinder::createNewInstrument(OutputType newOutputType, bool is
 
 	// don't allow clip type change if clip is not empty
 	// only impose this restriction if switching to/from kit clip
-	if ((oldOutputType != newOutputType) && ((oldOutputType == OutputType::KIT) || (newOutputType == OutputType::KIT))
-	    && (!clip->isEmpty() || !clip->output->isEmpty())) {
+	if (!mayChangeOutputTypeTo(newOutputType)) {
 		return false;
 	}
 
@@ -204,6 +210,10 @@ gotError:
 		goto gotError;
 	}
 
+	if (newOutputType == OutputType::SYNTH) {
+		static_cast<SoundInstrument*>(newInstrument)->setupAsNewSynthType(synthType, currentSong, &newParamManager);
+	}
+
 	actionLogger.deleteAllLogs(); // Can't undo past this!
 
 	currentSong->ensureAllInstrumentsHaveAClipOrBackedUpParamManager("E059", "H059");
@@ -214,16 +224,12 @@ gotError:
 		display->consoleText(deluge::l10n::get(deluge::l10n::String::STRING_FOR_NEW_KIT_CREATED));
 	}
 	else {
-		if (is_dx) {
+		if (synthType.is_dx) {
 			display->consoleText(deluge::l10n::get(deluge::l10n::String::STRING_FOR_NEW_FM_SYNTH_CREATED));
 		}
 		else {
 			display->consoleText(deluge::l10n::get(deluge::l10n::String::STRING_FOR_NEW_SYNTH_CREATED));
 		}
-	}
-
-	if (newOutputType == OutputType::SYNTH) {
-		((SoundInstrument*)newInstrument)->setupAsBlankSynth(&newParamManager, is_dx);
 	}
 
 	char modelStackMemory[MODEL_STACK_MAX_SIZE];
@@ -271,7 +277,7 @@ gotError:
 
 	newInstrument->name.set(&newName);
 
-	if (is_dx) {
+	if (synthType.is_dx) {
 		soundEditor.setup(getCurrentInstrumentClip(), &dxMenu, 0);
 		openUI(&soundEditor);
 	}
@@ -494,21 +500,7 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on, 
 		}
 	}
 
-	// Which-instrument-type buttons
-	else if (b == SYNTH) {
-		if (on && currentUIMode == UI_MODE_NONE) {
-			if (Buttons::isButtonPressed(MOD7)) { // FM
-				createNewInstrument(OutputType::SYNTH, true);
-			}
-			else if (Buttons::isShiftButtonPressed()) {
-				createNewInstrument(OutputType::SYNTH);
-			}
-			else {
-				changeOutputType(OutputType::SYNTH);
-			}
-		}
-	}
-
+	// Which-instrument-type buttons. The clip views handle KIT and SYNTH
 	else if (b == MIDI) {
 		if (on && currentUIMode == UI_MODE_NONE) {
 			changeOutputType(OutputType::MIDI_OUT);
