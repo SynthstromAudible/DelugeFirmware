@@ -47,16 +47,37 @@ SLOW_UPPER = [
 ]
 
 
+# A stand-in decoder that answers between the link's two waits for it: 70 ms after each read, after the first wait
+# (50 ms) and before the second ends.
+LATE_UPPER = [
+    sys.executable,
+    "-u",
+    "-c",
+    (
+        "import sys, time\nfor b in iter(lambda: sys.stdin.buffer.read1(4096), b''):\n"
+        "    time.sleep(0.07); sys.stdout.buffer.write(b.upper()); sys.stdout.buffer.flush()"
+    ),
+]
+
+
 class FakeSocket:
+    """A socket that gives @p chunks, then times out as a quiet one does. A b"" chunk is its end, and as a real socket's
+    it lasts: every recv after it reads b"" too."""
+
     def __init__(self, chunks):
         self.chunks = list(chunks)
         self.sent = []
         self.closed = False
+        self.ended = False
 
     def recv(self, _n):
+        if self.ended:
+            return b""
         if not self.chunks:
             raise TimeoutError
-        return self.chunks.pop(0)
+        chunk = self.chunks.pop(0)
+        self.ended = not chunk
+        return chunk
 
     def sendall(self, data):
         self.sent.append(data)
@@ -139,7 +160,11 @@ class DecodingLinkTest(unittest.TestCase):
     def test_the_sockets_end_keeps_the_decoder(self):
         # Order, not timing: a decoder slower than the link's wait for it gives its output after the socket's end is
         # reported, on a later recv. Either way nothing is lost and the reattached stream follows.
-        for name, argv in (("prompt", UPPER), ("slow", SLOW_UPPER)):
+        for name, argv in (
+            ("prompt", UPPER),
+            ("late", LATE_UPPER),
+            ("slow", SLOW_UPPER),
+        ):
             with self.subTest(decoder=name):
                 link = deluge_events.DecodingLink(
                     FakeSocket([b"one\n", b""]), "x.elf", argv=argv
