@@ -16,6 +16,8 @@ import tomllib
 
 RECORD = Path("tests") / "reach.toml"
 CPP_SUFFIXES = (".c", ".cc", ".cpp", ".cppm", ".h", ".hpp", ".inc")
+# A translation unit's own file: an object depends on one of these, its source; every other dependency is included.
+SOURCE_SUFFIXES = (".c", ".cc", ".cpp", ".cppm")
 
 
 def recordable(entries: list) -> list:
@@ -92,7 +94,8 @@ class Objects:
         cls, deps_text: str, ddis: list[dict], root: Path, tree: Path
     ) -> "Objects":
         """From build tree `tree`'s `ninja -t deps` output and its parsed .ddi files. An object's source is its first
-        dependency."""
+        dependency. ValueError for an object built from more than one repository source (a unity batch): coverage
+        can't say which of them a gate needs, and crediting them all with the first one's reach is a guess."""
         objects = cls()
         current = None
         for line in deps_text.splitlines():
@@ -108,6 +111,12 @@ class Objects:
                     objects.sources[current] = rel
                 if rel is not None:
                     objects.deps[current].append(rel)
+        for obj, deps in objects.deps.items():
+            if len(own := [d for d in deps if d.endswith(SOURCE_SUFFIXES)]) > 1:
+                raise ValueError(
+                    f"{obj} is built from {len(own)} sources ({', '.join(own)}): reach needs one source an object, "
+                    "so the coverage tree must build without unity batches"
+                )
         for ddi in ddis:
             for rule in ddi.get("rules", []):
                 out = rule["primary-output"]

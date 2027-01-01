@@ -200,6 +200,29 @@ class ObjectsTest(unittest.TestCase):
         self.assertIn("src/music/core/pitch.cppm", got)
         self.assertNotIn("src/model/song.h", got)
 
+    def test_an_object_built_from_two_repository_sources_is_refused(self):
+        # A unity batch compiles several .cpp files as one object: its coverage can't say which of them a gate's run
+        # needs, so the record would credit every one with the first's gates.
+        deps = """ui/CMakeFiles/ui.dir/Unity/unity_0_cxx.cxx.o: #deps 4, deps mtime 1 (VALID)
+    /r/build/coverage/host-app/ui/CMakeFiles/ui.dir/Unity/unity_0_cxx.cxx
+    /r/src/ui/menus/a.cpp
+    /r/include/libdeluge/menu.h
+    /r/src/ui/menus/b.cpp
+"""
+        with self.assertRaisesRegex(ValueError, r"unity_0_cxx\.cxx\.o.*a\.cpp.*b\.cpp"):
+            reach.Objects.parse(deps, [], ROOT, TREE)
+
+    def test_a_source_that_includes_a_header_or_an_inc_is_one_source(self):
+        deps = """app/CMakeFiles/app.dir/a.cpp.o: #deps 3, deps mtime 1 (VALID)
+    /r/src/ui/menus/a.cpp
+    /r/src/ui/menus/a.h
+    /r/src/ui/menus/table.inc
+"""
+        objects = reach.Objects.parse(deps, [], ROOT, TREE)
+        self.assertEqual(
+            objects.sources["app/CMakeFiles/app.dir/a.cpp.o"], "src/ui/menus/a.cpp"
+        )
+
 
 class CppTest(unittest.TestCase):
     def test_the_repository_holds_no_c_or_cpp_file_under_another_suffix(self):
