@@ -29,17 +29,19 @@ decides whether a change is recorded. A menu that edits makes Edits like any oth
 - Then a step can never take in the wrong take's changes: a launch's next take, a pad note after a launch, a finish
   noted after a close.
 
-**What a take began is a take record (P5-5 L2-b).** A take's, an overdub's and playback's start, and a launch
-handed from a clip to the one replacing it, are records of the song's take store (`project::TakeRecords`,
+**What a take began is a take record (P5-5 L2-b).** A take's, an overdub's and playback's start, and a launch handed
+from a clip to the one replacing it, are records of the song's take store (`project::TakeRecords`,
 `src/project/takes.cppm`), never saved. A pass's records reach its step through the pass's records-behind run
 (`model::pass_run`, made by `commands::History::begin_run_behind` on the interaction tier, ended by the drain that
-closes the pass); `edits::apply_in_pass` commits into it from inside the take's commit. An overdub's or linear take's
-listing is claimed there (`edits::ClaimListing`): its hand-in listed it unrecorded. On undo and redo the store's
-follower (`edits::TakeFollower`) acts once every other record of the step is back, through the actions the playback
-installs (`edits::TakeActions`, `playback/take_handler.cpp`): undone, it hands each launch back, stops playback,
-stops each overdub (handing its launch to its output's other clip when it was on) and aborts each take; redone, the
-other way round. A pair whose way back puts a lower serial back, or no record, is an undo (`project::takes_back`).
-An aborted take whose record is all its step holds drops the step and puts the record's old version back.
+closes the pass); `edits::apply_in_pass` commits into it from inside the take's commit, and the recorded lanes' commit
+(`commitWorkingCopies`, through `edits::LaneCapture` on the run) commits the working copies' lane pairs into it. An
+overdub's or linear take's listing is claimed there (`edits::ClaimListing`): its hand-in listed it unrecorded. On undo
+and redo the store's follower (`edits::TakeFollower`) acts once every other record of the step is back, through the
+actions the playback installs (`edits::TakeActions`, `playback/take_handler.cpp`): undone, it hands each launch back,
+stops playback, stops each overdub (handing its launch to its output's other clip when it was on) and aborts each take;
+redone, the other way round. A pair whose way back puts a lower serial back, or no record, is an undo
+(`project::takes_back`). An aborted take whose record is all its step holds drops the step and puts the record's old
+version back.
 
 **Every record is by id and every inverse is model-shaped.** Inverses name clips, rows and lanes by id and hold values
 shaped like the records they restore, never engine pointers. The render records nothing: it notes what it changed on a

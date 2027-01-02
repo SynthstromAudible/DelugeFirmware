@@ -30,8 +30,8 @@
 #include "base/function_ref.h"
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
-#include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/action/history.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/model_stack.h"
@@ -324,14 +324,14 @@ void commitWorkingCopies() {
 		if (currentSong != nullptr) {
 			catchUpArrangementTakes(*currentSong);
 		}
-		// The take's step holds each lane committed as a pair: its before is the lane before the render wrote anything,
-		// the render writing only its copies until a commit. A take with no step of its own (an arrangement record's)
-		// lands in the newest step. A commit an undo makes (releasing the copies) lands in none: the step reverting
-		// is the take's
+		// The pass's step holds each lane committed as a pair, through the pass's records-behind run: its before is
+		// the lane before the render wrote anything, the render writing only its copies until a commit. A record that
+		// opens no step (an arrangement record's) lands in the newest step. A commit an undo makes (releasing the
+		// copies) lands in none: the step reverting is the take's
 		std::optional<edits::LaneCapture> capture;
 		if (currentSong != nullptr && !actionLogger.reverting()) {
-			if (Action* step = actionLogger.open_step_of(playback::current_pass())) {
-				capture.emplace(*step, *currentSong);
+			if (actionLogger.may_open_step(ActionType::RECORD)) {
+				capture.emplace(model::pass_run(playback::current_pass()), *currentSong);
 			}
 			else {
 				capture.emplace(*currentSong);
