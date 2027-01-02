@@ -87,6 +87,7 @@ Error SoundInstrument::readFromFile(Deserializer& reader, Song* song, Clip* clip
 
 void SoundInstrument::cutAllSound() {
 	sustainPedalDown = false;
+	heldBackNoteOffs_.clear();
 	Sound::killAllVoices();
 }
 
@@ -103,7 +104,23 @@ void SoundInstrument::ccReceivedFromInputMIDIChannel(int32_t cc, int32_t value,
 		return;
 	}
 	sustainPedalDown = down;
-	if (down || !modelStack || !modelStack->song) {
+	if (down) {
+		return;
+	}
+
+	// The notes being recorded which the pedal held on past their keys' release end now, if still recording
+	if (!heldBackNoteOffs_.empty()) {
+		if (modelStack && modelStack->song) {
+			const bool shouldRecordNotes =
+			    playbackHandler.shouldRecordNotesNow() && modelStack->song->isOutputActiveInArrangement(this);
+			for (auto [note, info] : heldBackNoteOffs_) {
+				recordNoteOffIntoActiveClip(modelStack, note, info.velocity, shouldRecordNotes);
+			}
+		}
+		heldBackNoteOffs_.clear();
+	}
+
+	if (!modelStack || !modelStack->song) {
 		return;
 	}
 
@@ -117,6 +134,25 @@ void SoundInstrument::ccReceivedFromInputMIDIChannel(int32_t cc, int32_t value,
 			voice->noteOff(soundStack); // Normal envelope release, not a forced voice kill
 		}
 	}
+}
+
+bool SoundInstrument::holdBackRecordedNoteOff(int32_t note, int32_t velocity) {
+	if (!sustainPedalDown) {
+		return false;
+	}
+	heldBackNoteOffs_[static_cast<int16_t>(note)] = {.velocity = static_cast<uint8_t>(velocity)};
+	return true;
+}
+
+void SoundInstrument::recordHeldBackNoteOff(ModelStackWithNoteRow* modelStack) {
+	auto held = heldBackNoteOffs_.find(static_cast<int16_t>(modelStack->getNoteRow()->y));
+	if (held == heldBackNoteOffs_.end()) {
+		return;
+	}
+	const int32_t velocity = held->second.velocity;
+	heldBackNoteOffs_.erase(held);
+	// The pedal is still down, so not through recordNoteOff(), which would hold it back again
+	static_cast<InstrumentClip*>(modelStack->getTimelineCounter())->recordNoteOffNow(modelStack, velocity);
 }
 
 void SoundInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSample> output, int32_t* reverbBuffer,

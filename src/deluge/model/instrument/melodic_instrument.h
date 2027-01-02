@@ -100,6 +100,16 @@ public:
 	                                                bool affectEntire, bool useMenuStack,
 	                                                bool allowCreation = false) override;
 
+protected:
+	/// Ends the note being recorded on note's row of the active clip, as its key's release does, if notes are being
+	/// recorded into it now. modelStack's TimelineCounter is the active clip.
+	void recordNoteOffIntoActiveClip(ModelStackWithTimelineCounter* modelStack, int32_t note, int32_t velocity,
+	                                 bool shouldRecordNotes);
+
 private:
+	/// Whether notes received are recorded into clip: shouldRecordNotes, as worked out for the MIDI input, and clip the
+	/// one recorded into, playing or, recording the arrangement, an arrangement-only clip.
+	static bool recordsNotesInto(InstrumentClip* clip, bool shouldRecordNotes);
+	void recordNoteOff(ModelStackWithNoteRow* modelStack, int32_t velocity);
 	void possiblyRefreshAutomationEditorGrid(int32_t ccNumber);
 };
