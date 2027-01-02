@@ -22,10 +22,13 @@ using namespace deluge::modulation;
 using enum l10n::String;
 
 constexpr int global = 0, follow = 1, transpose = 2, sections = 3, firstTrack = 4;
-constexpr std::array commands{STRING_FOR_RESTART,   STRING_FOR_PLAY,           STRING_FOR_RECORD,
-                              STRING_FOR_TAP_TEMPO, STRING_FOR_LOOP,           STRING_FOR_LAYERING_LOOP,
-                              STRING_FOR_UNDO,      STRING_FOR_REDO,           STRING_FOR_FILL,
-                              STRING_FOR_TRANSPOSE, STRING_FOR_SONG_LOAD_NEXT, STRING_FOR_SHIFT};
+constexpr std::array commands{STRING_FOR_RESTART,        STRING_FOR_PLAY,
+                              STRING_FOR_RECORD,         STRING_FOR_TAP_TEMPO,
+                              STRING_FOR_LOOP,           STRING_FOR_LAYERING_LOOP,
+                              STRING_FOR_UNDO,           STRING_FOR_REDO,
+                              STRING_FOR_FILL,           STRING_FOR_TRANSPOSE,
+                              STRING_FOR_SONG_LOAD_NEXT, STRING_FOR_SHIFT,
+                              STRING_FOR_LOOP_TAKE,      STRING_FOR_LAYERING_LOOP_TAKE};
 static_assert(std::size(commands) == util::to_underlying(GlobalMIDICommand::LAST));
 
 // Use the same * placeholder as formatted menu titles, also allowing named clips and drums.

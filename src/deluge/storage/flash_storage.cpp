@@ -230,6 +230,10 @@ enum Entries {
 200: USB audio output source (usb_audio::OutputSource)
 201-202: gold encoder acceleration cap in hundredths, little endian
 203-204: black encoder acceleration cap in hundredths, little endian
+205-206: GlobalMIDICommand::LOOP_TAKE channel + 1 / noteCode + 1
+207-210: GlobalMIDICommand::LOOP_TAKE product / vendor ids
+211-212: GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING_TAKE channel + 1 / noteCode + 1
+213-216: GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING_TAKE product / vendor ids
 */
 
 uint8_t defaultScale;
@@ -504,6 +508,14 @@ void readSettings() {
 	midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::NEXT_SONG)].noteOrCC = buffer[180] - 1;
 	midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::SHIFT)].channelOrZone = buffer[190] - 1;
 	midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::SHIFT)].noteOrCC = buffer[191] - 1;
+	midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING_TAKE)].channelOrZone =
+	    buffer[211] - 1;
+	midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING_TAKE)].noteOrCC =
+	    buffer[212] - 1;
+	MIDIDeviceManager::readDeviceReferenceFromFlash(GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING_TAKE, &buffer[213]);
+	midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::LOOP_TAKE)].channelOrZone = buffer[205] - 1;
+	midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::LOOP_TAKE)].noteOrCC = buffer[206] - 1;
+	MIDIDeviceManager::readDeviceReferenceFromFlash(GlobalMIDICommand::LOOP_TAKE, &buffer[207]);
 
 	MIDIDeviceManager::readDeviceReferenceFromFlash(GlobalMIDICommand::PLAYBACK_RESTART, &buffer[80]);
 	/* buffer[81]  \
@@ -1011,6 +1023,16 @@ void writeSettings() {
 	buffer[180] = midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::NEXT_SONG)].noteOrCC + 1;
 	buffer[190] = midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::SHIFT)].channelOrZone + 1;
 	buffer[191] = midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::SHIFT)].noteOrCC + 1;
+	buffer[211] = midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING_TAKE)]
+	                  .channelOrZone
+	              + 1;
+	buffer[212] =
+	    midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING_TAKE)].noteOrCC
+	    + 1;
+	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING_TAKE, &buffer[213]);
+	buffer[205] = midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::LOOP_TAKE)].channelOrZone + 1;
+	buffer[206] = midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::LOOP_TAKE)].noteOrCC + 1;
+	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::LOOP_TAKE, &buffer[207]);
 
 	/* Global MIDI command device references - these occupy 4 bytes each */
 	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::PLAYBACK_RESTART, &buffer[80]);

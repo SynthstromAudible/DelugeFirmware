@@ -1363,6 +1363,9 @@ midi::Command undoMidiCommand{STRING_FOR_UNDO, GlobalMIDICommand::UNDO};
 midi::Command redoMidiCommand{STRING_FOR_REDO, GlobalMIDICommand::REDO};
 midi::Command loopMidiCommand{STRING_FOR_LOOP, GlobalMIDICommand::LOOP};
 midi::Command loopContinuousLayeringMidiCommand{STRING_FOR_LAYERING_LOOP, GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING};
+midi::Command loopTakeMidiCommand{STRING_FOR_LOOP_TAKE, GlobalMIDICommand::LOOP_TAKE};
+midi::Command loopContinuousLayeringTakeMidiCommand{STRING_FOR_LAYERING_LOOP_TAKE,
+                                                    GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING_TAKE};
 midi::Command fillMidiCommand{STRING_FOR_FILL, GlobalMIDICommand::FILL};
 midi::Command nextSongMidiCommand{STRING_FOR_SONG_LOAD_NEXT, GlobalMIDICommand::NEXT_SONG};
 midi::Command shiftMidiCommand{STRING_FOR_SHIFT, GlobalMIDICommand::SHIFT};
@@ -1370,8 +1373,8 @@ midi::Command shiftMidiCommand{STRING_FOR_SHIFT, GlobalMIDICommand::SHIFT};
 Submenu midiCommandsMenu{
     STRING_FOR_COMMANDS,
     {&playMidiCommand, &playbackRestartMidiCommand, &recordMidiCommand, &tapMidiCommand, &undoMidiCommand,
-     &redoMidiCommand, &loopMidiCommand, &loopContinuousLayeringMidiCommand, &fillMidiCommand, &nextSongMidiCommand,
-     &shiftMidiCommand},
+     &redoMidiCommand, &loopMidiCommand, &loopContinuousLayeringMidiCommand, &loopTakeMidiCommand,
+     &loopContinuousLayeringTakeMidiCommand, &fillMidiCommand, &nextSongMidiCommand, &shiftMidiCommand},
 };
 
 // MIDI device submenu - for after we've selected which device we want it for

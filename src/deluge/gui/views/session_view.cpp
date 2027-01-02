@@ -799,10 +799,6 @@ holdingRecord:
 								playbackHandler.finishTempolessRecording(true, kInternalButtonPressLatency, false);
 							}
 						}
-						else if (currentSong->anyClipsSoloing) {
-							display->displayPopup(deluge::l10n::get(
-							    deluge::l10n::String::STRING_FOR_CANT_CREATE_OVERDUB_WHILE_CLIPS_SOLOING));
-						}
 					}
 				}
 
