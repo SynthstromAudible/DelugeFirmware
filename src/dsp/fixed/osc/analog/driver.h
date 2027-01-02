@@ -402,6 +402,8 @@ struct StreamedRamp {
 	requires(std::is_same_v<T, float>)
 	    : StreamedRamp{Argon<float>{ends.GetLane<0>()},
 	                   (Argon<float>{ends.GetLane<1>()} - Argon<float>{ends.GetLane<0>()}) * per_n} {}
+	// An integer ramp's signed lanes wrap on purpose, here and in next(): it may be a phase.
+	// TODO: We know they're technically undefined because of int wrapping not being defined.
 	/// From its value before the block and its step a sample, each in every lane
 	StreamedRamp(Argon<T> start, Argon<T> per_sample)
 	    : lanes{start.MultiplyAdd(Argon<T>{T{1}, T{2}, T{3}, T{4}}, per_sample)} {
@@ -658,6 +660,8 @@ template <OscillatorCore C, bool kAdd, class Source>
 		}
 		Q q = (samples * samples_level).template ConvertTo<int32_t>();
 		if constexpr (kAdd) {
+			// These signed lanes wrap on purpose past full scale, as NEON's add does.
+			// TODO: We know they're technically undefined because of int wrapping not being defined.
 			q = q + Q::Load(added + i);
 		}
 		q.StoreTo(out + i);
