@@ -1724,7 +1724,8 @@ void AudioFileManager::backgroundWaveformScan() {
 
 void AudioFileManager::growTakePeaks() {
 	// Ten seconds of room past the capture: the card routine folds behind it, and a fold past the room is dropped.
-	for (SampleRecorder* recorder = AudioEngine::firstRecorder; recorder != nullptr; recorder = recorder->next) {
+	for (SampleRecorder* recorder = AudioEngine::recorders.roster(); recorder != nullptr;
+	     recorder = recorder->links.rosterNext) {
 		Sample* sample = recorder->sample;
 		if (sample == nullptr || sample->peaks() == nullptr || sample->isLengthKnown()) {
 			continue;

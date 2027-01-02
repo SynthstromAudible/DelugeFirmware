@@ -103,7 +103,8 @@ bool takes(const std::vector<instruments::classic::state::SourceRange>& now,
 } // namespace
 
 ::Sample* residentSample(std::string_view path) {
-	for (SampleRecorder* recorder = AudioEngine::firstRecorder; recorder != nullptr; recorder = recorder->next) {
+	for (SampleRecorder* recorder = AudioEngine::recorders.roster(); recorder != nullptr;
+	     recorder = recorder->links.rosterNext) {
 		if (recorder->sample != nullptr && equal_paths(recorder->sample->filePath, path)) {
 			return recorder->sample;
 		}

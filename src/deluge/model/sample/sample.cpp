@@ -62,17 +62,17 @@ using deluge::sample::sample_log;
 
 namespace {
 // While a Sample's length is still unknown (mid-recording), its cluster count is the number of clusters
-// the recorder has captured so far. Mirrors the unsynchronized recorder walk in
-// deluge::sample::advance_peak_scan (waveform_scan.cpp).
+// the recorder has captured so far. Walks the recorders alive as deluge::sample::advance_peak_scan does
+// (waveform_scan.cpp).
 //
-// PRECONDITION: this unsynchronized list walk is safe only because num_clusters() reaches it just for
-// still-recording samples (isLengthKnown() == false), which are never consumed by the preemptive
-// streaming/region-port playback path (a recording target never opens a read stream). Its callers run
-// in the same cooperative/UI/diagnostic context as firstRecorder's structural mutation. If a future
-// change lets num_clusters() run on a recording sample from a truly preemptive context, this walk would
-// need synchronization against the card-routine add/remove.
+// PRECONDITION: the roster is the interaction tier's (AudioEngine::RecorderLists), so this walk is safe only
+// because num_clusters() reaches it just for still-recording samples (isLengthKnown() == false), which are never
+// consumed by the preemptive streaming/region-port playback path (a recording target never opens a read stream).
+// Its callers run on the interaction tier, which builds and frees the recorders. If a future change lets
+// num_clusters() run on a recording sample from another tier, that tier needs its own view of the recorders.
 size_t liveRecorderClusterCount(const Sample& sample) {
-	for (SampleRecorder* recorder = AudioEngine::firstRecorder; recorder != nullptr; recorder = recorder->next) {
+	for (SampleRecorder* recorder = AudioEngine::recorders.roster(); recorder != nullptr;
+	     recorder = recorder->links.rosterNext) {
 		if (recorder->sample == &sample) {
 			int32_t index = recorder->currentRecordClusterIndex.load(std::memory_order_acquire);
 			return index < 0 ? 0 : static_cast<size_t>(index);

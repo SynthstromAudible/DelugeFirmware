@@ -40,6 +40,12 @@ target_include_directories(row_record_stress PRIVATE
 target_link_libraries(row_record_stress PRIVATE etl::etl Threads::Threads deluge_base_numeric
   deluge_base_containers deluge_base_concurrency)
 list(APPEND _stress row_record_stress)
+# The real RecorderLists: recorders attached, detached and freed by the interaction tier while the render takes the
+# requests and feeds what it has attached.
+add_executable(recorder_lists_stress recorder_lists_stress.cpp)
+target_include_directories(recorder_lists_stress PRIVATE ${DELUGE_REPO_ROOT}/src/deluge)
+target_link_libraries(recorder_lists_stress PRIVATE Threads::Threads deluge_base_concurrency)
+list(APPEND _stress recorder_lists_stress)
 foreach(name IN LISTS _stress)
   add_test(NAME ${name} COMMAND ${name})
   set_tests_properties(${name} PROPERTIES ENVIRONMENT TSAN_OPTIONS=halt_on_error=1)
