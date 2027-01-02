@@ -27,6 +27,7 @@ open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::renderAudio\(u
 open	src/deluge/playback/playback_handler.cpp	^PlaybackHandler::setupPlayback\(int, int, bool, bool, int\)$	audio×interaction	state: global 'playbackHandler'
 open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::renderReverb\(unsigned long\)$	audio×interaction	state: global 'AudioEngine::mustUpdateReverbParamsBeforeNextRender'
 open	src/deluge/deluge.cpp	^deleteOldSongBeforeLoadingNew\(\)$	audio×interaction	state: global 'currentSong'
+open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::renderAppBlock\(DelugeStereoSample const\*, DelugeStereoSample\*, unsigned int, unsigned int\)$	audio×interaction	state: global 'currentSong', read at the block's top to take its batch (the race above, from this frame); W3a: the render takes the song from its batch
 open	src/deluge/processing/recording/foreground_recording.cpp	^deluge::recording::beginOutputRecording\(AudioRecordingFolder, AudioInputChannel, bool, bool\)$	audio×interaction	state: global 'AudioEngine::bypassCulling'
 open	src/deluge/model/output.cpp	^Output::setActiveClip\(ModelStackWithTimelineCounter\*, PgmChangeSend\)$	audio×interaction	state: global 'deluge_rust::services::HOST_INTERNAL'
 open	src/deluge/playback/playback_handler.cpp	^PlaybackHandler::doSongSwap\(bool\)$	audio×interaction	state: global 'AudioEngine::bypassCulling'
