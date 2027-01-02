@@ -1,15 +1,12 @@
-#include "ui/views/grid/note_grid.h"
-
-#include "ui/widgets/grid/accidental_rows.h"
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/rows.h"
-#include "ui/widgets/grid/selection_pulse.h"
-
+module deluge.ui.views.grid.note_grid;
 import std.compat;
-
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.grid.accidental_rows;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.rows;
+import deluge.ui.widgets.grid.selection_pulse;
 
 namespace deluge::ui::views::grid {
 

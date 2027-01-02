@@ -21,11 +21,6 @@
 #include "processing/sound/sound.h"
 #include "storage/audio/audio_file_holder.h"
 #include "storage/multi_range/multi_range.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 
 #include "support/menu_engine.h"
 #include "support/song_fixture.h"
@@ -37,6 +32,11 @@
 #include "support/spec_main.h"
 
 import deluge.serialization.value;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

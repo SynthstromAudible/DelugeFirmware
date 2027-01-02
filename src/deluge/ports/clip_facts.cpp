@@ -24,7 +24,6 @@
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/midi_learn.h"
-#include "ui/shell/gesture.h"
 #include "util/sound_menu_open.h"
 
 import std.compat;
@@ -32,6 +31,7 @@ import std.compat;
 import deluge.music.core;
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.ui.shell.gesture;
 
 using deluge::ui::gfx::Color;
 

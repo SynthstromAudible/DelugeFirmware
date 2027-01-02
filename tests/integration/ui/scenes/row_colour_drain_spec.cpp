@@ -36,15 +36,14 @@
 #include <cstdint>
 #include <optional>
 
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
-
 #include "definitions_cxx.hpp"
 #include "project/note_params.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
 
 namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;

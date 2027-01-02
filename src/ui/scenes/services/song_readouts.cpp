@@ -1,7 +1,7 @@
 #include "ui/scenes/services/song_readouts.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::services {
 

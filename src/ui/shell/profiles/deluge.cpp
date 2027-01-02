@@ -1,10 +1,12 @@
-#include "deluge.h"
+module;
 #include "libdeluge/board.h"
 #include "libdeluge/signals.h"
-#include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/style.h"
+
+module deluge.ui.shell.profiles.deluge;
 import std.compat;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.style;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::shell {
 

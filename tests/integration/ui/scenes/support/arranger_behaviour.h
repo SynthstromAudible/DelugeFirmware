@@ -10,8 +10,6 @@
 #include "model/topology/topology_snapshot.h"
 #include "support/arranger_rig.h"
 #include "support/scene_steps.h"
-#include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -20,6 +18,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::test::arranger_behaviour {
 

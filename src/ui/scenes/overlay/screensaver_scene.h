@@ -6,12 +6,12 @@
 ///
 /// Ports the **drawing** half of legacy's `hid::display::Screensaver`
 /// (`origin/main:src/deluge/hid/display/screensaver.h`). The *policy* half -- when to show it and when to wake --
-/// already shipped as `shell::Screensaver` (`ui/shell/screensaver.h`), which pushes this scene by
+/// already shipped as `shell::Screensaver` (`ui/shell/shell/screensaver.cppm`), which pushes this scene by
 /// kind; this scene is what that service finds.
 ///
-/// The two animations live in `ui/widgets/oled/rainfall.h` and `ui/widgets/oled/starfield.h`, because
+/// The two animations live in `ui/widgets/oled/rainfall.cppm` and `ui/widgets/oled/starfield.cppm`, because
 /// `src/ui/scenes/**` may include neither `gui/` nor `hid/` (`scripts/layers.toml`'s `scenes-includes-gui` rule).
-/// Legacy's `Screensaver` draws the same two objects; see `ui/widgets/oled/rainfall.h`'s file doc.
+/// Legacy's `Screensaver` draws the same two objects; see `ui/widgets/oled/rainfall.cppm`'s file doc.
 ///
 /// @par What chooses the mode, and where legacy chooses it
 ///
@@ -62,17 +62,16 @@
 /// registry slot for it (`Shell::Shell`), precisely so an application can register this.
 ///
 /// @warning **Must not raise `Action::Kind::LockInput`**, and does not -- see the warning on
-///          `Action` in `ui/shell/scene.h`. `handle()` is unreachable (`input_transparent()` is true).
+///          `Action` in `ui/shell/scene.cppm`. `handle()` is unreachable (`input_transparent()` is true).
 
 #include "project/device_settings.h"
 #include "ui/scenes/bind/ports/device_settings.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-
-#include "ui/widgets/oled/rainfall.h"
-#include "ui/widgets/oled/starfield.h"
 
 import std.compat;
+import deluge.ui.widgets.oled.rainfall;
+import deluge.ui.widgets.oled.starfield;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::overlay {
 
@@ -150,7 +149,7 @@ public:
 	/// `main` alone (`origin/main:src/deluge/hid/display/oled.cpp`) -- no other panel is touched. Opaque on `Main`
 	/// is therefore what "replaces the panel" means, and it is also what makes waking cheap: the
 	/// scene beneath was never overwritten, so popping this scene is the whole of the wake
-	/// (`ui/shell/screensaver.cpp`, `origin/main:src/deluge/hid/display/screensaver.h`).
+	/// (`ui/shell/shell/screensaver.cpp`, `origin/main:src/deluge/hid/display/screensaver.h`).
 	bool oled_transparent(deluge::ui::shell::SurfaceRole role) const override {
 		return role != deluge::ui::shell::SurfaceRole::Main;
 	}

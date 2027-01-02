@@ -1,13 +1,10 @@
-#include "ui/views/oled/detail/layout.h"
-
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/list.h"
-#include "ui/widgets/oled/text.h"
-
+module deluge.ui.views.oled.detail.layout;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.list;
+import deluge.ui.widgets.oled.text;
 
 namespace deluge::ui::views::oled::detail {
 

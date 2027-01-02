@@ -77,7 +77,7 @@ scene          state, input, ports, clocks, repaint gates
 * **Present members** are `const` members of the scene defined in `<scene>/present.cpp`. They take the `Style` and the
   surface's bounds where the picture depends on them, never a frame, and write nothing; scene state derived from the
   panel or from drawn pixels is `render_*`'s.
-* **Views** are `views/oled/<scene>.{h,cpp}` and `views/grid/<screen>.{h,cpp}` (the libraries' READMEs hold their
+* **Views** are `views/oled/<scene>.{cppm,cpp}` and `views/grid/<screen>.{cppm,cpp}` (the libraries' READMEs hold their
   rules). A view's struct holds values and `std::string_view`s only.
 * **Input** is split by what it changes (the views' READMEs hold the rule): a view claims UI-state input (a cursor,
   a focused column, a select press, held select, pads) and returns it as a `Response` the scene interprets; `render_*`
@@ -110,7 +110,7 @@ The menu is on views too, through free present functions over its context and st
 `present_sync_level` and `present_columns` (whose whole-page members present through `Node::page_present`), over the
 `views::oled::menu_*` views; `present_overlay` over `views::grid::pads` and `present_blinks` over `views::grid::blink`.
 Its value turns follow the input rule: `MenuScene::draw_screen` reads and applies a leaf's turn (`apply_value_turn`, over
-`ui/widgets/oled/value_steps.h`) and a horizontal page's (`apply_column_turn`, with its acceleration) before present;
+`ui/widgets/oled/value_steps.cppm`) and a horizontal page's (`apply_column_turn`, with its acceleration) before present;
 the views claim the cursor and the press. The patch-cable items (`nodes/patch_cables.cpp`) are on present members and views: the cable list and the source picker through `views::oled::menu_list`, the strength page through `views::oled::menu_cable_strength`, its SELECT-held turn staging the polarity that `CustomItem::commit_pending` writes from `after_render`. The DX7 items (`nodes/dx.cpp`) are too: the browse row, the two parameter lists, the engine version and the cartridge through `views::oled::menu_list` / `menu_title`, the parameter page through `views::oled::menu_dx_param`; an engine or param turn stages the whole patch, a cartridge move the program, and their `commit_pending` writes it, the pages (and the parameter page's pad blink) reading the staged patch until then. The MIDI, MPE, CV and gate items are too: the CV, gate and MPE selectors through `views::oled::menu_enum` (each turn applied before present), the device list through `menu_list`, the member-channel page through `menu_int`, LINKED through `menu_title`, and a global command's page through `views::oled::menu_midi_command`; none writes the model from its draw. The rest are too: the five title-only items through `menu_title`, the perform editor through `menu_enum`, the scale list through `menu_list`, the firmware and battery pages through `views::oled::menu_readout`, the audio track's record source through `views::oled::menu_output_source`, and the range picker through `menu_list`, its edge steps, inserts and default range staged and written by its `commit_pending`, its rows reading the ranges with the staged edit applied (`shown_top_notes`). Every `CustomItem` now draws through a present member and a view.
 
 ## Layer rules
@@ -221,7 +221,7 @@ per-`Submenu` `current_item_` does (`origin/main:src/deluge/gui/menu_item/submen
 `reset_process_state()` forgets them, as a boot does.
 
 **Where things happen.** The toolkit's rule is that a widget draws and consumes its input in the same
-call (`ui/widgets/core/frame_context.h`, rule 2: *reading is claiming*), so `render_oled` is where input is
+call (`ui/widgets/core/frame_context.cppm`, rule 2: *reading is claiming*), so `render_oled` is where input is
 observed, and it may not touch the model. `after_render()` turns a widget's `Response` into
 navigation or a write; `handle()` gets what no widget can claim — a pad (positional, never masked)
 and a button nothing owned. `owns(event)` tells the shell, before the render, which widget-owned
@@ -1017,7 +1017,7 @@ use the firmware's (`deluge::ports::auditions()`).
 keeps the shell driveable by a fake surface set with no model linked. The `Service` interface is the
 shell's; every model-aware implementation is here, as with `Scene`.
 
-* **Router order is top scene → `mod_knobs` → `global_controls` → `midi_learn`** (`ui/shell/router.h`):
+* **Router order is top scene → `mod_knobs` → `global_controls` → `midi_learn`** (`ui/shell/router.cppm`):
   legacy is current UI first and `View` as the base-class fallback, so a scene that wants a mod
   event (the menu's MIDI-learn interception) sees it before the service. `MidiLearn` is last so its
   flash composes over `GlobalControls`' LEDs.
@@ -1055,7 +1055,7 @@ A scene's context holds one `bind::Ports`: a pointer per port, null where the ho
 changes outside its frames; `MidiDevices` for the per-device settings; `DeviceSettings` (`device`) for the device's
 own settings, by DEVICE row, read and written outside any song and its undo; and `controls::Facts` for live param
 values. Their vocabulary is `project::` addresses, `plugin::` ids, `instruments::classic::`, `effects::`, `controls::`, `midi::`
-and `views::waveform::` words (`ui/views/waveform/peaks.h` only), never a legacy type; a MIDI device is a `midi::DeviceId`,
+and `views::waveform::` words (`ui/views/waveform/peaks.cppm` only), never a legacy type; a MIDI device is a `midi::DeviceId`,
 which the host's registry (`io/midi/device_registry.h`) maps to its cable.
 
 * **`Transport`** answers whether playback is on, whether a clock drives it, what it records into
@@ -1272,8 +1272,8 @@ What a user can see differ from `main` today, beyond the features below that the
 | A notification's 2000 ms starts when a consumer pops it, not when it was raised, and its title and value are fitted into 46 bytes value-first, where `OLED::displayNotification` measures the untruncated title. | `Notices::drain`, `notice_notification` |
 | Shift + a horizontal turn on the DX7 parameter page at the pitch envelope's first rate, every operator off: legacy hangs, the port stays on the param. | `tests/integration/ui/scenes/dx_pages_spec.cpp` |
 | The DX7 shortcut fallback tests the pad's source on this sound, where legacy tests the source the previous menu left. | `tests/integration/ui/scenes/menu_entry_spec.cpp`, `dx_pages_spec.cpp` |
-| The marker editor draws the h/m unit letters beside their digits; legacy draws them at a fixed `x = 6`, over the digits, past a minute. | `ui/widgets/oled/sample_position.h` |
-| Toolkit features with no legacy counterpart — `GestureEvent::Hold`, the widened `SecondPad`, `ui/widgets/oled/popup.h`'s progress bar, `ui/widgets/oled/misc.h`'s `vu`/`adsr` — have no caller here, so they ship no UX; each becomes a divergence the moment a scene calls it. | this row |
+| The marker editor draws the h/m unit letters beside their digits; legacy draws them at a fixed `x = 6`, over the digits, past a minute. | `ui/widgets/oled/sample_position.cppm` |
+| Toolkit features with no legacy counterpart — `GestureEvent::Hold`, the widened `SecondPad`, `ui/widgets/oled/popup.cppm`'s progress bar, `ui/widgets/oled/misc.cppm`'s `vu`/`adsr` — have no caller here, so they ship no UX; each becomes a divergence the moment a scene calls it. | this row |
 
 ## Features `main` has that the scenes do not
 

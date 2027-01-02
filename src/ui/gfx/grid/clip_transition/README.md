@@ -4,7 +4,7 @@ The frames of a clip's transitions to and from session and arranger: `explode_ma
 destination's image with the rows just off the screen, and `clip_collapse`, an instrument clip's rows collapsing into
 (or expanding out of) its session row. Each is a pure function of a `MarginedImage` and its parameters; the caller owns
 timing. The interface is `src/ui/gfx/grid/clip_transition.cppm`, its implementation `src/ui/gfx/grid/clip_transition.cpp` beside it.
-The waveform's own collapse and explode are pad widgets (`ui/widgets/grid/waveform_collapse.h`).
+The waveform's own collapse and explode are pad widgets (`ui/widgets/grid/waveform_collapse.cppm`).
 
 Rules (enforced by `scripts/check_layers.py`, as the `ui-gfx-grid-clip-transition` library in `scripts/layers.toml`):
 - May import only `deluge.ui.gfx.grid.pad_grid`, `deluge.ui.gfx.grid.tween` (for `draw_square`), `deluge.ui.gfx.color`,

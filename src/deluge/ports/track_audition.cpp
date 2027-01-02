@@ -22,12 +22,12 @@
 #include "processing/sound/sound_drum.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/track_audition.h"
-#include "ui/shell/gesture.h"
 
 import std.compat;
 import deluge.base.text.ascii;
 import deluge.music.core;
 import deluge.base.numeric.divide;
+import deluge.ui.shell.gesture;
 
 namespace deluge::ports {
 

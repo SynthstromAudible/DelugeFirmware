@@ -20,7 +20,8 @@ deluge_specs_driver(sample_reader_specs TREES host NEON
   LIBRARIES
     deluge_rust_rs_sim
     deluge_storage_sample_convert_cc
-    deluge_ui_gfx_oled # definitions_cxx.hpp imports deluge.ui.gfx.oled.font (ui/widgets/core/metrics.h)
+    deluge_ui_gfx_oled # definitions_cxx.hpp imports deluge.ui.gfx.oled.metrics,
+    deluge_ui_widgets_core # deluge.ui.widgets.core.metrics
     deluge_instruments_classic_public # and deluge.instruments.classic.types
     pthread dl m  # the Rust std staticlib's system libraries
   INCLUDES

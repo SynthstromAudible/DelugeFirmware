@@ -1,17 +1,14 @@
-#include "ui/widgets/oled/list.h"
-
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/core/style.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/scroll_text.h"
-#include "ui/widgets/oled/text.h"
-
+module deluge.ui.widgets.oled.list;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.scroll_text;
+import deluge.ui.widgets.oled.text;
 
 namespace deluge::ui::widgets::oled {
 
@@ -141,7 +138,7 @@ core::Response list(OledFrame& f, Rect rect, core::ListState& state, std::span<c
 	resp.entered = f.select_pressed() && rows[cursor].selectable;
 
 	const gfx::oled::FontId font = f.style.row_font;
-	const int32_t row_h = f.style.row_height;                             // kTextSpacingY, per style.h
+	const int32_t row_h = f.style.row_height;                             // kTextSpacingY, per style.cppm
 	const int32_t label_x = rect.x + f.style.inset_x;                     // menu_item.cpp's kTextSpacingX
 	const int32_t icon_x = rect.right() - core::kSubmenuIconSpacingX - 3; // menu_item.h
 

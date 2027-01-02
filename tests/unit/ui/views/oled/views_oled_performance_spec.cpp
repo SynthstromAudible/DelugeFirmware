@@ -2,8 +2,6 @@
 /// @brief The performance view's OLED (`views::oled::performance_display`): the view display, the editing modes' and
 ///        an FX column's, from literal structs, on both panels.
 
-#include "ui/views/oled/performance.h"
-
 #include "unit/ui/widgets/support/frames.h"
 
 #include <array>
@@ -13,6 +11,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+import deluge.ui.views.oled.performance;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

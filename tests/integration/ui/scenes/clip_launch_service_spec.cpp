@@ -11,8 +11,6 @@
 #include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/services/clip_launch.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 #include <cstdint>
 #include <optional>
@@ -20,12 +18,13 @@
 #include <utility>
 #include <vector>
 
-#include "ui/widgets/core/input.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
 import deluge.ui.l10n;
+import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 using deluge::project::ClipAddress;
 using deluge::project::TrackId;

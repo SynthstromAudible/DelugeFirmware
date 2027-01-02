@@ -1,7 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/grid/keyboard.h"
 
 #include "support/printers/color_printer.h"
 #include <cstdint>
@@ -14,6 +11,9 @@
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.grid.keyboard;
 
 using deluge::ui::gfx::Color;
 

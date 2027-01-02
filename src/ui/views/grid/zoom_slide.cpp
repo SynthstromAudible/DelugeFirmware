@@ -1,6 +1,6 @@
-#include "ui/views/grid/zoom_slide.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/zoom_transition.h"
+module deluge.ui.views.grid.zoom_slide;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.zoom_transition;
 
 namespace deluge::ui::views::grid {
 

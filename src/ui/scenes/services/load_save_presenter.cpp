@@ -2,12 +2,12 @@
 
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
-#include "ui/shell/notices.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
 
 import deluge.base.text.number_format;
+import deluge.ui.shell.notices;
 
 namespace deluge::ui::scenes::services {
 

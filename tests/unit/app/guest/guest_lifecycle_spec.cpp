@@ -2,16 +2,16 @@
 #include "libdeluge/control_surface.h"
 #include "support/fake_guest_ports.h"
 #include "support/guest_rig.h"
-#include "ui/shell/profile.h"
 
 #include "ui/scenes/context_menu/context_menu_scene.h"
-#include "ui/shell/scene.h"
 #include <cstddef>
 #include <cstdint>
 #include <span>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 using namespace guest_rig;
 

@@ -31,7 +31,6 @@
 
 #include "support/song_fixture.h"
 
-#include "ui/shell/gesture.h"
 #include "util/misc.h"
 
 #include <cstdint>
@@ -43,6 +42,7 @@
 
 import deluge.host.midi.control;
 import deluge.midi.protocol;
+import deluge.ui.shell.gesture;
 
 using namespace CppSpec;
 

@@ -1,4 +1,4 @@
-#include "ui/widgets/grid/launch_countdown.h"
+module deluge.ui.widgets.grid.launch_countdown;
 import std.compat;
 
 namespace deluge::ui::widgets::grid {

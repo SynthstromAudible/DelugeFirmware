@@ -1,5 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/grid/row_blink.h"
 
 #include "support/printers/color_printer.h"
 
@@ -8,6 +7,7 @@
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.grid.row_blink;
 
 using deluge::ui::gfx::Color;
 

@@ -16,11 +16,11 @@
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 
 import deluge.base.numeric.bits;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::arranger {
 

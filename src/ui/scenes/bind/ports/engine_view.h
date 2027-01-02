@@ -23,7 +23,7 @@ struct DrawingRequest {
 };
 
 /// @brief One drawing's data, in plain numbers; which fields mean what follows @ref kind (the wiring maps it onto
-/// the views' structs, src/ui/views/oled/engines.h).
+/// the views' structs, src/ui/views/oled/engines.cppm).
 struct EngineDrawing {
 	DrawingKind kind = DrawingKind::None; ///< What to draw; None draws nothing.
 	std::array<float, 128> a{};           ///< The solid cycle (cycles: about ±1), or a string's displacement.

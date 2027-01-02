@@ -58,7 +58,6 @@
 #include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "ui/shell/profile.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -67,6 +66,7 @@
 #include <vector>
 
 import deluge.base.text.ascii;
+import deluge.ui.shell.profile;
 
 // The headers above reach `third_party/printf/printf.h`, which soft-aliases `printf` to the embedded `printf_`. That
 // implementation emits through `putchar_`, which the Rust BSP builds do not define -- this harness links the Rust BSP

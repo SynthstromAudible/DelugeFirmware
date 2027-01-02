@@ -19,12 +19,12 @@
 #include "ui/scenes/registry.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/scenes/session/session_scene.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/scene_stack.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.scene_stack;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::shell::Result;

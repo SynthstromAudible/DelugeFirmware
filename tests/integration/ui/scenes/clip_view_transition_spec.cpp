@@ -27,7 +27,6 @@
 
 #include "support/note_edit_rig.h"
 #include "support/scene_steps.h"
-#include "ui/shell/profile.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -40,6 +39,7 @@
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.ui.gfx.color;
+import deluge.ui.shell.profile;
 
 using deluge::ui::gfx::Color;
 

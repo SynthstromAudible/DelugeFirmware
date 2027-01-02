@@ -3,7 +3,7 @@
 /// @brief A session macro as a macros column draws it (`View::renderMacros`), from what the macros port says of it.
 
 #include "ui/scenes/bind/ports/session_macros.h"
-#include "ui/widgets/grid/columns.h"
+import deluge.ui.widgets.grid.columns;
 
 namespace deluge::ui::scenes::services {
 

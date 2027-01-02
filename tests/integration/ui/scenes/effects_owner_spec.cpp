@@ -49,10 +49,9 @@
 #include "model/mod_controllable/filters/filter_config.h"
 #include "support/printers/effect_states_printer.h"
 
-#include "ui/shell/gesture.h"
-
 #include "cppspec.hpp"
 import deluge.dsp.core;
+import deluge.ui.shell.gesture;
 
 using deluge::effects::HpfMode;
 using deluge::effects::LpfMode;

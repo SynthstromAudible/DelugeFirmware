@@ -1,8 +1,6 @@
 #include "ui/scenes/profile.h"
 
 #include "ui/scenes/l10n_bridge.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
 
 #include "support/matchers/address_of.h"
 
@@ -14,6 +12,8 @@
 #include "support/spec_main.h"
 
 import deluge.ui.l10n.id;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
 
 using namespace deluge;
 

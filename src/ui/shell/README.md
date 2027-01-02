@@ -7,14 +7,19 @@ legacy UIs: scenes (`src/ui/scenes`) supply the behaviour, and a host -- on the 
 its guest (`src/app`) -- calls `Shell::tick`. Namespace `deluge::ui::shell`; no allocation on the tick
 path, no mutable globals, `snake_case` members, `PascalCase` types, `k` constants.
 
+Each `.cppm` is its own module, imported as `deluge.ui.shell.<name>`; the board profiles are
+`deluge.ui.shell.profiles.deluge` and `.test_board`. `Mirror` and `Screensaver` are partitions of
+`deluge.ui.shell.shell` (`shell/mirror.cppm`, `shell/screensaver.cppm`), which re-exports them.
+
 ## Layer rules
 
-Over `src/ui/shell/**`, `scripts/layers.toml` holds the include rule (checked by `scripts/check_layers.py`) and
+Over `src/ui/shell/**`, `scripts/layers.toml` holds the include rule (checked by `scripts/check_layers.py`, which
+reads an import as an include of the file that declares its module) and
 `scripts/check_layer_rules.py` the others:
 
 | row | rule |
 |---|---|
-| `shell-includes-outside` | include only `ui/shell/`, `ui/`, `ui/gfx/`, `base/`, `libdeluge/` and the standard library -- never `model/`, `gui/`, `hid/`, `io/`, `storage/`, `definitions*`, `board_config.h` |
+| `shell-includes-outside` | include or import only `ui/shell/`, `ui/widgets/`, `ui/gfx/`, `base/`, `libdeluge/`, `midi/` and the standard library -- never `model/`, `gui/`, `hid/`, `io/`, `storage/`, `definitions*`, `board_config.h` |
 | `shell-no-clock` | no clock of its own: every deadline runs off the `now_ms` the caller passes, so a spec drives the shell with a fake clock |
 | `scenes-no-root-ui` | no legacy root-UI globals (`soundEditor`, `sessionView`, ...) or UI-stack calls (`openUI`, ...) |
 | `services-no-oled-timer-claim` | no `Service` claims the OLED in `timer_repaints()` (see Services) |
@@ -22,7 +27,7 @@ Over `src/ui/shell/**`, `scripts/layers.toml` holds the include rule (checked by
 By convention `board_surfaces.cpp` is the only `.cpp` that includes `libdeluge/display.h` or
 `libdeluge/control_surface.h`; the ratchet does not check that.
 
-## Board profile (`ui/shell/profile.h`, `profiles/`)
+## Board profile (`ui/shell/profile.cppm`, `profiles/`)
 
 `BoardProfile` is a view over board-owned tables: button matrix, `led_by_button`, encoder roles and
 kinds (indexed by `ui::EncoderRole`), OLED roles and per-surface `Style` (indexed by `ui::Style`),
@@ -35,7 +40,7 @@ The Deluge profile numbers `LedId` the same as `ButtonId`, so the Play LED is
 `static_cast<LedId>(ButtonId::Play)` and one table serves both. That is the profile's choice, not a
 shell requirement.
 
-## Surfaces (`surfaces.h`, `board_surfaces.h`)
+## Surfaces (`surfaces.cppm`, `board_surfaces.cppm`)
 
 `SurfaceSet` holds up to `kMaxOled` (4) `OledSurface`s, one `GridSurface` and one `LedSurface` in a
 fixed pool sized by `build()`. Each surface has a `RepaintGate`; every OLED surface the shell
@@ -52,7 +57,7 @@ renders needs a non-null `style`. The sinks (`blit`, `oled_busy`, `send_columns`
 `BoardProfile::sidebar_cols`, and `GridSurface::pairs` counts column pairs across both (9 on the
 Deluge).
 
-## Input (`input_lowering.h`, `router.h`)
+## Input (`input_lowering.cppm`, `router.cppm`)
 
 **Lowering.** `InputLowering` owns all input state (held buttons and pads, press times, used-up
 presses, the sticky-shift latch, partial detents). `begin_tick`
@@ -103,7 +108,7 @@ refusal. Each `Result` is `apply()`d as it returns; the first `handled` stops th
 step uses `SceneStack::input_top()`, the topmost scene that is not `input_transparent()`, so a
 popup, console line or working animation never takes the input of what it is drawn over.
 
-## Scenes and the stack (`scene.h`, `scene_stack.h`)
+## Scenes and the stack (`scene.cppm`, `scene_stack.cppm`)
 
 Scenes are long-lived singletons the application registers once in a `SceneRegistry` indexed by
 `SceneKind`; the stack holds pointers, at most `kStackDepth` (8). Kinds `Null` to `Notification` are
@@ -127,14 +132,14 @@ not, and no lifecycle hook calls back into the stack.
 A scene closing **itself** uses `Remove` with its own kind: a notice overlay may be pushed above it
 between render and apply, and `Pop` would take that overlay down too.
 
-Lifecycle (table in `scene_stack.h`): `on_enter` may refuse, rolling the operation back.
+Lifecycle (table in `scene_stack.cppm`): `on_enter` may refuse, rolling the operation back.
 `on_resume` fires only when `input_top()` changes hands, so a passive layer coming or going
 notifies nobody (legacy's `focusRegained`). `replace_root` saves and restores `SceneState` (256
 bytes per `SceneKind`, keyed by kind not `arg`, unversioned); `remove` saves but never restores;
 `pop` and `replace_top` do neither. `changed_since_last_query()` is set by any operation that ran a
 lifecycle hook, and by none that touched nothing.
 
-## Services (`service.h`, `notices.h`, `ui/shell/screensaver.h`)
+## Services (`service.cppm`, `notices.cppm`, `shell/screensaver.cppm`)
 
 A `Service` is scene-shaped but never pushed and has no surface: `handle`, `leds`, `tick`,
 `next_timer`, `timer_repaints`, all defaulting to nothing. `Services` holds the three routed slots
@@ -160,7 +165,7 @@ wake it, as in legacy.
 `ConsoleScene`, the working animation to `WorkingScene`, notifications to `NotificationScene`. Popup and banner share one slot and displace each other, as in legacy. Cancels
 use `remove`, so a scene pushed above a popup survives it.
 
-## The tick (`shell.h`)
+## The tick (`shell.cppm`)
 
 `Shell::tick(now_ms)` is the whole UI once, in place of legacy's `doAnyPendingUIRendering`,
 `uiTimerManager.routine` (`origin/main:src/deluge/gui/ui_timer_manager.h`), the UI half of `readButtonsAndPadsOnce` and `GRAPHICS_ROUTINE`. Step
@@ -216,7 +221,7 @@ scene, past anything stacked between (the song menu's MIDI LEARN and SONG MACROS
 the menu that opened them); a host whose root view is not a scene hands them to that view.
 
 **A scene reads any one input in at most one render pass per tick.** Reading through a frame *is*
-claiming it (`ui/widgets/core/frame_context.h`, rule 2), and a scene on two surfaces builds two
+claiming it (`ui/widgets/core/frame_context.cppm`, rule 2), and a scene on two surfaces builds two
 `FrameInput`s, so reading `f.turn()` in both `render_oled` and `render_grid` trips
 `InputClaims::double_claim`. Read it in the pass that owns it and draw the resulting state on the
 other; a scene that needs the raw event on both does not own it and reacts in `handle()`.
@@ -242,7 +247,7 @@ other; a scene that needs the raw event on both does not own it and reacts in `h
   the grid. Claim the OLED only if its content changes on the timer: the grid flush diffs against
   `last_sent`, an OLED surface is blitted whenever it rendered. Zero means "next tick".
 
-## Flush and LEDs (`shell.h`, `leds.h`, `mirror.h`)
+## Flush and LEDs (`shell.cppm`, `leds.cppm`, `shell/mirror.cppm`)
 
 `Shell::flush` runs once per tick after the LEDs are derived:
 

@@ -10,11 +10,11 @@
 /// and repaints only when the count moved.
 
 #include "ui/scenes/bind/ports/audio_facts.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::overlay {
 

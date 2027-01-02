@@ -19,7 +19,6 @@
 #include "ports/session_edits.h"
 #include "support/session_song.h"
 #include "ui/scenes/bind/ports/session_edits.h"
-#include "ui/shell/profile.h"
 #include "util/outcome.h"
 
 #include <cstdint>
@@ -31,6 +30,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.l10n;
+import deluge.ui.shell.profile;
 
 namespace ss = deluge::ui::test::session;
 using deluge::project::ClipAddress;

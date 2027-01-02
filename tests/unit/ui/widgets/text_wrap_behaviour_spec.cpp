@@ -1,4 +1,3 @@
-#include "ui/widgets/core/text_wrap.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -10,6 +9,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.oled.font;
+import deluge.ui.widgets.core.text_wrap;
 
 using deluge::ui::gfx::oled::FontId;
 using deluge::ui::widgets::core::kWrapMaxLines;

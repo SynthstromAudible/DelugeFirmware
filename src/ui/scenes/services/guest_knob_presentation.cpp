@@ -32,12 +32,12 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "ui/scenes/services/mod_target.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
 import deluge.instruments.classic.patch;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::services {
 

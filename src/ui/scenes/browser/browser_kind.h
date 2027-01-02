@@ -3,9 +3,8 @@
 /// @file
 /// @brief The sample browser's scene kind, for scenes that name it without opening it.
 
-#include "ui/shell/scene.h"
-
 import std.compat;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::browser {
 

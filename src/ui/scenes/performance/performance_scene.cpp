@@ -10,24 +10,23 @@
 #include "ui/scenes/performance/performance_state.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/scenes/session/session_scene.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/views/grid/performance.h"
-#include "ui/views/oled/performance.h"
-#include "ui/views/oled/session_main.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/state.h"
-
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/effects.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.effects;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.grid.performance;
+import deluge.ui.views.oled.performance;
+import deluge.ui.views.oled.session_main;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::performance {
 

@@ -49,12 +49,6 @@
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
-
 #include "io/midi/device_registry.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -73,8 +67,6 @@
 #include "processing/engines/audio_engine.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/style.h"
 #include "util/menu_entry.h"
 
 #include "support/host_flash.h"
@@ -113,6 +105,13 @@
 
 import deluge.midi.device_id;
 import deluge.ui.l10n;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.style;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::l10n::TextId;
@@ -190,7 +189,7 @@ struct Rig {
 
 	/// @brief Tear the stack down, so every scene's `on_exit` always runs.
 	///
-	/// `MenuScene` is a process singleton (`ui/shell/scene.h`'s `SceneState` cache): an example that
+	/// `MenuScene` is a process singleton (`ui/shell/scene.cppm`'s `SceneState` cache): an example that
 	/// left it -- or anything pushed above it -- on the stack would make the NEXT example's
 	/// `on_enter` see stale state instead of a fresh one, the cross-contamination
 	/// `support/recorder_scene_fixtures.h`'s `~Rig` was written to stop (a leaked recorder there makes the next
@@ -1728,7 +1727,7 @@ describe tables_3_pixels("scenes::menu settings and other roots tables: pixels",
 	//
 	// The rows land on legacy's literal *canvas* rows 20 / 29 / 38 on both panels, which the port
 	// reaches through two corrections rather than one literal (`nodes/midi_command.cpp`'s
-	// `command_row0_y`, and `ui/widgets/core/metrics.h`): the frame origin already carries the panel's own
+	// `command_row0_y`, and `ui/widgets/core/metrics.cppm`): the frame origin already carries the panel's own
 	// `visible_top`, which is 5 on the 48-row board and **0** on the 64-row one -- hence
 	// `kMidiCommandRowY48` = 15 and `kMidiCommandRowY64` = 20, a pair, not a constant -- drawn in
 	// `FontId::Apple7`, the Apple face in legacy's own 7-row line. A single 48-row-derived

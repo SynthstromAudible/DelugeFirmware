@@ -22,13 +22,12 @@
 #include <optional>
 #include <string>
 
-#include "ui/views/oled/menu_midi.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
 import deluge.midi.device_id;
 import deluge.ui.l10n.id;
+import deluge.ui.views.oled.menu_midi;
 
 using deluge::project::GlobalCommand;
 using deluge::ui::scenes::bind::LearnedBinding;

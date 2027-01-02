@@ -2,10 +2,10 @@
 
 #include "ui/scenes/automation/value_scale.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
-#include "ui/widgets/grid/row_colour.h"
 import std.compat;
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.grid.row_colour;
 
 namespace deluge::ui::scenes::automation {
 

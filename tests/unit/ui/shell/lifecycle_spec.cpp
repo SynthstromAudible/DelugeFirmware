@@ -2,11 +2,6 @@
 #include "base/notify/notice_queue.h"
 #include "libdeluge/control_surface.h"
 #include "support/mocks/fake_surfaces.h"
-#include "ui/shell/loading_scene.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 
 #include <array>
 #include <cstddef>
@@ -15,11 +10,15 @@
 #include <span>
 #include <string_view>
 
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/style.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.style;
+import deluge.ui.shell.loading_scene;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 using namespace deluge::ui::shell;
 using deluge::base::notify::Dirty;
 
@@ -199,7 +198,7 @@ describe shell_lifecycle("shell::Shell lifecycle", $ {
 	});
 
 	it("the idle deadline arriving while the working animation runs pushes no screensaver", _ {
-		// `shell::Screensaver::tick` (`src/ui/shell/screensaver.cpp`) mirrors `Screensaver::timerEvent`
+		// `shell::Screensaver::tick` (`src/ui/shell/shell/screensaver.cpp`) mirrors `Screensaver::timerEvent`
 		// (`origin/main:src/deluge/hid/display/screensaver.cpp`): the working animation inhibits it, and each inhibited check re-arms the full
 		// timeout from then.
 		deluge::base::notify::dirty().drain();
@@ -372,7 +371,7 @@ describe shell_lifecycle("shell::Shell lifecycle", $ {
 		deluge::base::notify::dirty().drain();
 		// **The state an application actually starts in**, and the reason this setter exists: a host
 		// built at static-init cannot read flash, so its `ShellConfig` carries the 0 default and the
-		// screensaver can never show however the two settings are set (`ui/shell/shell.h`'s
+		// screensaver can never show however the two settings are set (`ui/shell/shell.cppm`'s
 		// `screensaver_idle_ms`). Driven from that state rather than from a rig already armed, so
 		// the arm below cannot be one the constructor made.
 		Rig r{ShellConfig{.seed = 7}};

@@ -28,9 +28,8 @@
 
 #include "support/current_song.h"
 
-#include "ui/shell/gesture.h"
-
 #include "cppspec.hpp"
+import deluge.ui.shell.gesture;
 
 using namespace deluge::ui::scenes;
 namespace params = deluge::modulation::params;

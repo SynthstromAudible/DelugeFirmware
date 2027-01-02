@@ -38,7 +38,6 @@
 #include "support/session_rig.h"
 #include "support/session_song.h"
 #include "ui/scenes/bind/ports/root_views.h"
-#include "ui/shell/surfaces.h"
 
 #include <array>
 #include <cstddef>
@@ -55,6 +54,7 @@
 
 import deluge.base.text.hex;
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.shell.surfaces;
 
 namespace {
 

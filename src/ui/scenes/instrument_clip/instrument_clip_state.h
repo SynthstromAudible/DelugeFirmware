@@ -6,11 +6,11 @@
 
 #include "project/note_address.h"
 #include "project/topology/ids.h"
-#include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/pad_colour.h"
 #include "ui/scenes/services/note_edit_session.h"
-#include "ui/widgets/grid/row_collapse.h"
 
 import std.compat;
+import deluge.ui.widgets.grid.row_collapse;
 
 namespace deluge::ui::scenes::instrument_clip {
 

@@ -115,8 +115,6 @@
 #include "storage/load/song_loader.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/registry.h"
-#include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
 #include "util/menu_entry.h"
 
 #include <algorithm>
@@ -131,6 +129,8 @@
 #include <unistd.h>
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
 
 using deluge::storage::load::songLoader;
 using deluge::ui::gfx::Color;

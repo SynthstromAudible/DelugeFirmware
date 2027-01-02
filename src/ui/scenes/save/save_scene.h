@@ -19,22 +19,21 @@
 #include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/browser/naming.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/grid/effects.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/keyboard.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/text_edit.h"
-
-#include "ui/views/grid/keyboard.h"
 
 import std.compat;
 
 import deluge.ui.gfx.oled.canvas;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.grid.effects;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.keyboard;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.text_edit;
+import deluge.ui.views.grid.keyboard;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::save {
 

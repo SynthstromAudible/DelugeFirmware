@@ -2,7 +2,7 @@
 
 /// @file
 /// @brief The menu's present step: for the focused page, the plain struct its OLED view draws
-///        (`ui/views/oled/menu.h`), read from the context and the staged value and never written back.
+///        (`ui/views/oled/menu.cppm`), read from the context and the staged value and never written back.
 ///
 /// Free functions over the context and state, both `const`, given no frame. The words they produce go into a
 /// `MenuText` the scene owns, which outlives the view call; `ui/scenes/menu/present.h` stays the node-text and row-icon
@@ -12,15 +12,15 @@
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/present.h"
-#include "ui/shell/profile.h"
-#include "ui/views/grid/blink.h"
-#include "ui/views/oled/menu.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/oled/columns.h"
-#include "ui/widgets/oled/list.h"
-#include "ui/widgets/oled/values.h"
 
 import std.compat;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.oled.columns;
+import deluge.ui.widgets.oled.list;
+import deluge.ui.widgets.oled.values;
+import deluge.ui.views.grid.blink;
+import deluge.ui.views.oled.menu;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::menu {
 

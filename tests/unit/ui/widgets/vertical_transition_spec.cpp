@@ -1,5 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/grid/vertical_transition.h"
 
 #include "support/printers/color_printer.h"
 #include <array>
@@ -10,6 +9,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.widgets.grid.vertical_transition;
 
 using deluge::ui::gfx::Color;
 

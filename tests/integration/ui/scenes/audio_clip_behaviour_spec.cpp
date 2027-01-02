@@ -32,7 +32,6 @@
 #include <vector>
 
 #include "ui/scenes/root_kinds.h"
-#include "ui/widgets/core/input.h"
 
 #include "support/popup_capture.h"
 
@@ -43,6 +42,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.l10n;
+import deluge.ui.widgets.core.input;
 
 using deluge::ui::widgets::core::EncoderRole;
 

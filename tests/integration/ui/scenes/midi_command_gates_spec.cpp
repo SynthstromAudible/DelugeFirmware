@@ -9,10 +9,6 @@
 #include "project/device_settings.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/services/global_controls.h"
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/scene_stack.h"
 
 #include <cstdint>
 #include <vector>
@@ -21,6 +17,10 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.scene_stack;
 
 namespace bind = deluge::ui::scenes::bind;
 using deluge::project::GlobalCommand;

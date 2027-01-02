@@ -11,12 +11,12 @@
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/scene_stack.h"
-#include "ui/widgets/core/input.h"
 
 import std.compat;
+import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.scene_stack;
 
 namespace deluge::project {
 class Song;

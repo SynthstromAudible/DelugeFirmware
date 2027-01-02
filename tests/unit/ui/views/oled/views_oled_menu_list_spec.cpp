@@ -2,11 +2,6 @@
 /// @brief The menu's vertical page view (`views::oled::menu_list`): its title and rows from a literal struct, the
 ///        cursor walked by the select turn and a press reported as `entered`.
 
-#include "ui/views/oled/menu.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/oled/list.h"
-
 #include "unit/ui/widgets/support/frames.h"
 
 #include <array>
@@ -15,6 +10,10 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.oled.list;
+import deluge.ui.views.oled.menu;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

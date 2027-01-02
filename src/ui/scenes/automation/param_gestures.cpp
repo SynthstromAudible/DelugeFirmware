@@ -36,15 +36,15 @@
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/row_edit_notices.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/views/grid/automation.h"
-#include "ui/widgets/core/input.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
 
 import deluge.music.core;
+import deluge.ui.widgets.core.input;
+import deluge.ui.views.grid.automation;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::automation {
 

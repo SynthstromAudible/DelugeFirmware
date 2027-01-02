@@ -20,7 +20,7 @@
 ///        ports.
 ///
 /// **Where each thing happens, and why.** The toolkit's rule is that a widget draws and consumes
-/// its inputs in the same call (`ui/widgets/core/frame_context.h`, rule 2: *reading is claiming*), so
+/// its inputs in the same call (`ui/widgets/core/frame_context.cppm`, rule 2: *reading is claiming*), so
 /// `render_oled` is where input is observed -- but it may not touch the model. `after_render()`
 /// is therefore where a `Response` becomes navigation or a `bindings::write`, and `handle()` is
 /// left with only the two things a widget can never claim: a pad press (positional, never masked
@@ -75,7 +75,6 @@
 
 #include "base/notify/notice_queue.h"
 #include "instruments/classic/cables.h"
-#include "ui/shell/input_lowering.h" // claim_covers -- MenuScene::owns
 
 #include "base/notify/dirty_set.h"
 #include "plugin/types/param_mapping.h"
@@ -83,23 +82,24 @@
 #include "ui/scenes/menu/chains.h"
 #include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/menu/walk.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/views/grid/pad_image.h"
-#include "ui/views/oled/menu.h"
-#include "ui/widgets/core/encoder_acceleration.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/grid/effects.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/value_steps.h"
-#include "ui/widgets/oled/values.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
 
 import deluge.base.text.number_format;
+import deluge.ui.widgets.core.encoder_acceleration;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.grid.effects;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.value_steps;
+import deluge.ui.widgets.oled.values;
+import deluge.ui.views.grid.pad_image;
+import deluge.ui.views.oled.menu;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::menu {
 
@@ -1555,7 +1555,7 @@ Result MenuScene::after_render_navigation() {
 		// The write raises its own `notify::Dirty` facts (`bindings.cpp`), which repaint the
 		// surfaces those name; `RepaintAll` covers what a commit changed *off* this surface (a
 		// mod-knob indicator, the automation grid). Never `Action{Repaint, SurfaceRole::None}`,
-		// which is a documented no-op (`Action::Kind::Repaint`'s doc in `ui/shell/scene.h`).
+		// which is a documented no-op (`Action::Kind::Repaint`'s doc in `ui/shell/scene.cppm`).
 		repaint = true;
 	}
 

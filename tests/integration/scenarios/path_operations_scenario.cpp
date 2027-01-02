@@ -61,7 +61,6 @@
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/save/save_scene.h"
-#include "ui/shell/scene.h"
 
 #include "definitions_cxx.hpp"
 #include "ui/scenes/bind/ports/lister.h"
@@ -80,6 +79,7 @@
 #include <vector>
 
 import deluge.base.text.ascii;
+import deluge.ui.shell.scene;
 
 // The headers above reach `third_party/printf/printf.h`, which soft-aliases `printf` to the embedded `printf_`.
 // That implementation emits through `putchar_`, which the Rust BSP builds do not define -- this harness

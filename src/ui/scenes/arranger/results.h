@@ -3,7 +3,7 @@
 /// @file
 /// @brief The arranger scene's own: the results its handlers answer with. Not for other scenes.
 
-#include "ui/shell/scene.h"
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::arranger::detail {
 

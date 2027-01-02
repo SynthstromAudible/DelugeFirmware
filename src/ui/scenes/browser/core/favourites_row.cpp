@@ -4,12 +4,12 @@
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 #include "ui/scenes/bind/ports/favourites.h"
-#include "ui/views/grid/favourites.h"
-#include "ui/widgets/grid/favourites.h"
-#include "ui/widgets/grid/frame.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
+import deluge.ui.widgets.grid.favourites;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.views.grid.favourites;
 
 namespace deluge::ui::scenes::browser {
 

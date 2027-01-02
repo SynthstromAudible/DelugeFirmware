@@ -20,11 +20,6 @@
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
 #include "model/lane_owner.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 
 #include "support/song_fixture.h"
 
@@ -39,6 +34,11 @@
 import deluge.instruments.classic.types;
 
 import deluge.serialization.value;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 using namespace deluge::ui::scenes;
 using deluge::instruments::classic::PolyphonyMode;
 using deluge::ui::scenes::menu::MenuContext;

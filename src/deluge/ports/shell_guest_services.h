@@ -18,11 +18,11 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "ui/shell/profile.h"
 
 import std.compat;
 import deluge.midi.device;
 import deluge.midi.wire;
+import deluge.ui.shell.profile;
 
 /// @file
 /// @brief The legacy side of the UI's services: what they borrow from legacy, read again on each wiring.

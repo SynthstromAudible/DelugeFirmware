@@ -28,9 +28,6 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/setting_group.h"
 #include "storage/multi_range/multi_range.h"
-#include "ui/shell/profile.h"
-#include "ui/views/oled/menu.h"
-#include "ui/widgets/oled/value_steps.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "support/printers/doc_clip_printer.h"
@@ -50,6 +47,9 @@
 #include "support/spec_main.h"
 
 import deluge.serialization.value;
+import deluge.ui.widgets.oled.value_steps;
+import deluge.ui.views.oled.menu;
+import deluge.ui.shell.profile;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

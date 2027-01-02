@@ -18,18 +18,6 @@
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/services/waveform_paint.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/scene.h"
-#include "ui/views/grid/audio_clip.h"
-#include "ui/views/grid/pad_image.h"
-#include "ui/views/grid/playhead.h"
-#include "ui/views/oled/clip_name.h"
-#include "ui/views/waveform/peaks.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/waveform.h"
 
 #include "fakes.h"
 #include "support/printers/color_printer.h"
@@ -50,6 +38,18 @@
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.l10n.id;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.waveform;
+import deluge.ui.views.grid.audio_clip;
+import deluge.ui.views.grid.pad_image;
+import deluge.ui.views.grid.playhead;
+import deluge.ui.views.waveform.peaks;
+import deluge.ui.views.oled.clip_name;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.scene;
 
 using deluge::ui::gfx::Color;
 

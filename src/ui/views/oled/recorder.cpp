@@ -1,11 +1,9 @@
-#include "ui/views/oled/recorder.h"
-
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/text.h"
-#include "ui/widgets/oled/threshold_meter.h"
-
+module deluge.ui.views.oled.recorder;
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.text;
+import deluge.ui.widgets.oled.threshold_meter;
 
 namespace deluge::ui::views::oled {
 

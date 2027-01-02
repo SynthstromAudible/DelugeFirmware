@@ -2,8 +2,6 @@
 #include "ui/scenes/performance/performance_scene.h"
 
 #include "ui/scenes/performance/performance_state.h"
-#include "ui/views/grid/performance.h"
-#include "ui/views/oled/performance.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
@@ -11,6 +9,8 @@ import deluge.ui.l10n.id;
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
 import deluge.base.text.number_format;
+import deluge.ui.views.grid.performance;
+import deluge.ui.views.oled.performance;
 
 namespace deluge::ui::scenes::performance {
 

@@ -1,5 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/grid/row_collapse.h"
 
 #include "support/printers/color_printer.h"
 #include <algorithm>
@@ -14,6 +13,7 @@
 import deluge.base.numeric.bits;
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.grid.row_collapse;
 
 using deluge::ui::gfx::Color;
 

@@ -42,7 +42,6 @@
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
-#include "ui/shell/profile.h"
 
 #include "support/board_input.h"
 #include "support/main_numbering.h"
@@ -73,6 +72,7 @@
 
 import deluge.ui.l10n;
 import deluge.note_devices.arp.params;
+import deluge.ui.shell.profile;
 
 namespace {
 

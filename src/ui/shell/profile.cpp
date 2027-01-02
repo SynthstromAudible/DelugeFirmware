@@ -1,4 +1,4 @@
-#include "ui/shell/profile.h"
+module deluge.ui.shell.profile;
 import std.compat;
 
 namespace deluge::ui::shell {

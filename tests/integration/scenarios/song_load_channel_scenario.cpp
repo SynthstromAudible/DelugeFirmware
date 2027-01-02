@@ -88,13 +88,13 @@
 #include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/song_load.h"
 #include "ui/scenes/song_load/song_load_scene.h"
-#include "ui/shell/gesture.h"
 #include "util/notify.h"
 #include <cstdint>
 #include <cstdio>
 #include <expected>
 #include <optional>
 #include <string>
+import deluge.ui.shell.gesture;
 
 using deluge::storage::load::recordLastOpened;
 using deluge::storage::load::songLoader;

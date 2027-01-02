@@ -15,8 +15,6 @@
 #include "support/fake_guest_ports.h"
 
 #include "app/guest.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
 
 #include <array>
 #include <cstddef>
@@ -24,11 +22,12 @@
 #include <optional>
 #include <span>
 
-#include "ui/shell/scene.h"
-#include "ui/widgets/oled/frame.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.scene;
 
 using deluge::app::Guest;
 using namespace deluge::ui::shell;

@@ -1,7 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/sample_position.h"
-#include "ui/widgets/oled/text.h"
 
 #include <cstdint>
 #include <cstring>
@@ -13,6 +10,9 @@
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.gfx.oled.icons;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.sample_position;
+import deluge.ui.widgets.oled.text;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;

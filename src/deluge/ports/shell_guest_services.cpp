@@ -29,8 +29,6 @@
 #include "ports/view.h"
 #include "processing/stem_export/stem_export.h"
 #include "ui/scenes/root_kinds.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
 #include "util/notify.h"
 
 #include "board_config.h"
@@ -97,8 +95,6 @@
 #include "ui/scenes/services/view_state.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/scenes/slicing/slicer_scene.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 #include "util/menu_entry.h"
 #include "util/sample_preview_open.h"
 #include "util/sound_menu_open.h"
@@ -116,6 +112,10 @@ import deluge.midi.device_id;
 import deluge.midi.wire;
 import deluge.ui.l10n;
 import deluge.host.midi.control;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using deluge::storage::load::songLoader;
 

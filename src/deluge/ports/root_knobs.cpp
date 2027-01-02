@@ -39,13 +39,13 @@
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/scenes/services/mod_target.h"
-#include "ui/shell/profile.h"
 
 import std.compat;
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
 import deluge.base.numeric.int_limits;
+import deluge.ui.shell.profile;
 
 using deluge::storage::load::songLoader;
 using deluge::ui::gfx::Color;

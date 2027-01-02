@@ -17,19 +17,6 @@
 #include "libdeluge/control_surface.h"
 #include "project/device_settings.h"
 #include "ui/scenes/services/waveform_paint.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
-#include "ui/views/grid/blink.h"
-#include "ui/views/grid/favourites.h"
-#include "ui/views/grid/keyboard.h"
-#include "ui/views/oled/browser.h"
-#include "ui/views/waveform/peaks.h"
-#include "ui/widgets/core/style.h"
-#include "ui/widgets/grid/favourites.h"
-#include "ui/widgets/grid/keyboard.h"
-#include "ui/widgets/grid/shortcut_blink.h"
 
 #include "fakes.h"
 #include "support/mocks/fake_surfaces.h"
@@ -47,6 +34,19 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.grid.favourites;
+import deluge.ui.widgets.grid.keyboard;
+import deluge.ui.widgets.grid.shortcut_blink;
+import deluge.ui.views.grid.blink;
+import deluge.ui.views.grid.favourites;
+import deluge.ui.views.grid.keyboard;
+import deluge.ui.views.waveform.peaks;
+import deluge.ui.views.oled.browser;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using deluge::ui::scenes::browser::browser_scene;
 using deluge::ui::scenes::browser::BrowserId;

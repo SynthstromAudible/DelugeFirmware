@@ -21,15 +21,15 @@
 #include "ui/scenes/menu/nodes/context_menu_items.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_state.h"
-#include "ui/shell/scene.h"
-#include "ui/views/oled/menu.h"
 
 #include "ui/scenes/context_menu/context_menu_scene.h" // on_focus opens this
 
-#include "ui/shell/profile.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/oled/frame.h"
 import std.compat;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.oled.menu;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::menu::nodes {
 

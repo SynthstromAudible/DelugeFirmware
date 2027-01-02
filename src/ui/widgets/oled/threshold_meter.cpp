@@ -1,14 +1,12 @@
 /// @file
-/// @brief The audio recorder's threshold-take screen. See `threshold_meter.h`.
+/// @brief The audio recorder's threshold-take screen. See `threshold_meter.cppm`.
 
-#include "ui/widgets/oled/threshold_meter.h"
-
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/text.h"
-
+module deluge.ui.widgets.oled.threshold_meter;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.text;
+import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::ui::widgets::oled {
 

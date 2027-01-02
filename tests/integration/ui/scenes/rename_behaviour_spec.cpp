@@ -10,7 +10,6 @@
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/rename/rename_scene.h"
-#include "ui/shell/scene.h"
 
 #include <cstdint>
 #include <optional>
@@ -18,6 +17,7 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.shell.scene;
 
 namespace {
 

@@ -3,9 +3,8 @@
 /// @file
 /// @brief When a waveform view whose last read left columns pending draws again.
 
-#include "ui/views/waveform/peaks.h"
-
 import std.compat;
+import deluge.ui.views.waveform.peaks;
 
 namespace deluge::ui::scenes::services {
 

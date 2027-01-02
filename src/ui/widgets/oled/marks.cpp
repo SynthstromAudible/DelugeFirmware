@@ -1,8 +1,6 @@
-#include "ui/widgets/oled/marks.h"
-
-#include "ui/widgets/oled/frame.h"
-
+module deluge.ui.widgets.oled.marks;
 import std.compat;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::widgets::oled {
 

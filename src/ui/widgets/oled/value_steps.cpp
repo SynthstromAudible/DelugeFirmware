@@ -1,8 +1,7 @@
 /// @file
-/// @brief The value editors' turn arithmetic. See `ui/widgets/oled/value_steps.h`.
+/// @brief The value editors' turn arithmetic. See `ui/widgets/oled/value_steps.cppm`.
 
-#include "ui/widgets/oled/value_steps.h"
-
+module deluge.ui.widgets.oled.value_steps;
 import std.compat;
 
 namespace deluge::ui::widgets::oled {

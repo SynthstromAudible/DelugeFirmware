@@ -1,10 +1,8 @@
-#include "ui/widgets/grid/param_shortcut_overview.h"
-
-#include "ui/widgets/grid/frame.h"
+module deluge.ui.widgets.grid.param_shortcut_overview;
 import std.compat;
-
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.grid.frame;
 
 namespace deluge::ui::widgets::grid {
 

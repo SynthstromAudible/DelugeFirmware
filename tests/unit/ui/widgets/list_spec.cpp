@@ -1,10 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/core/style.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/list.h"
 
 #include <cstdint>
 
@@ -15,6 +9,12 @@
 
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.list;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;
@@ -259,7 +259,7 @@ describe list_w("ui::widgets::oled::list", $ {
 		}
 	});
 
-	it("does not latch select_pressed: the caller supplies edges (ui/widgets/core/input.h)", _ {
+	it("does not latch select_pressed: the caller supplies edges (ui/widgets/core/input.cppm)", _ {
 		// `select_pressed` is an *edge* -- true only on the tick the button went down -- and the
 		// widget deliberately does no de-duplication of its own. Two consecutive ticks with the
 		// flag still set therefore report `entered` twice. That is the contract, not a bug: a

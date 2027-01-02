@@ -7,16 +7,16 @@
 #include "definitions_cxx.hpp" // USE_DEFAULT_VELOCITY
 #include "libdeluge/board.h"
 #include "project/while_recording.h"
-#include "ui/shell/board_surfaces.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/scene_stack.h"
-#include "ui/shell/shell.h"
 
 import std.compat;
 
 import deluge.midi.device;
+import deluge.ui.shell.board_surfaces;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.scene_stack;
+import deluge.ui.shell.shell;
 
 namespace deluge::app {
 

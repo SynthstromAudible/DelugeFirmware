@@ -45,14 +45,6 @@
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/root_kinds.h"
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/notices.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/service.h"
-#include "ui/shell/shell.h"
 #include "unit/ui/gfx/support/pbm.h"
 
 #include <algorithm>
@@ -68,6 +60,14 @@
 
 import deluge.music.core;
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.notices;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.service;
+import deluge.ui.shell.shell;
 
 namespace deluge::ui::test::keyboard {
 
@@ -379,8 +379,8 @@ private:
 	static constexpr uint32_t kSamplesPerMs = 44;
 	[[nodiscard]] deluge::ui::shell::UiContext ui_context(uint32_t at_ms) const {
 		return deluge::ui::shell::UiContext{
-		    lowering_->held(),    lowering_->held_pads(), lowering_->shift(), lowering_->sticky(), at_ms,
-		    lowering_->profile(), lowering_.get()};
+		    lowering_->held(),    lowering_->held_pads(), lowering_->shift(),       lowering_->sticky(), at_ms,
+		    lowering_->profile(), lowering_->presses(),   lowering_->hold_time_ms()};
 	}
 	/// @brief The scene, then each service in the router's order until one handles @p e.
 	void route(const deluge::ui::shell::UiEvent& e, uint32_t at_ms) {

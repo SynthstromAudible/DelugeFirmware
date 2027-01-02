@@ -16,13 +16,12 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/source_resources.h"
 #include "storage/multi_range/multisample_range.h"
-#include "ui/views/waveform/peaks.h"
 
 #include "definitions_cxx.hpp"
 #include "project/clip_address.h"
 #include "project/instrument_slot.h"
-#include "ui/views/waveform/peaks.h"
 import std.compat;
+import deluge.ui.views.waveform.peaks;
 
 namespace deluge::ports {
 

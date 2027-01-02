@@ -2,10 +2,6 @@
 /// @brief The menu's MIDI command page (`views::oled::menu_midi_command`): each case from a literal struct, never the
 ///        binding, and a press reported as `entered`.
 
-#include "ui/views/oled/menu_midi.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/core/state.h"
-
 #include "unit/ui/widgets/support/frames.h"
 
 #include <array>
@@ -18,6 +14,9 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.core.state;
+import deluge.ui.views.oled.menu_midi;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

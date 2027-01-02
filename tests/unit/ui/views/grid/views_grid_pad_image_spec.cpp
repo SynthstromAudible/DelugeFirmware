@@ -1,5 +1,3 @@
-#include "ui/views/grid/pad_image.h"
-#include "ui/widgets/grid/frame.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "support/printers/color_printer.h"
@@ -11,6 +9,8 @@
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.views.grid.pad_image;
 
 using deluge::ui::gfx::Color;
 

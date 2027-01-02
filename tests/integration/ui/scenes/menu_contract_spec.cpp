@@ -27,11 +27,6 @@
 #include "ui/scenes/slicing/slicer_scene.h"
 
 #include "base/notify/notice_queue.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 
 #include "io/midi/device_registry.h"
 #include "io/midi/midi_device_manager.h"
@@ -46,8 +41,6 @@
 #include "support/mocks/fake_surfaces.h"
 #include "support/printers/mapping_printer.h"
 #include "support/printers/param_id_printer.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/input.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include <array>
@@ -67,6 +60,13 @@
 
 import deluge.midi.device_id;
 import deluge.ui.l10n;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;
