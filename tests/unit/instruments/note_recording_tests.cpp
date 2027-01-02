@@ -2,6 +2,7 @@
 // (InstrumentClipView::auditionPadAction()) through to the clip's and its row's (InstrumentClip::recordNoteOn() and
 // recordNoteOff(), NoteRow::recordNoteOff()), and what doubling the clip then makes of the row's notes.
 #include "CppUTest/TestHarness.h"
+#include "clock.h"
 #include "firmware_host.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/ui.h"
@@ -108,34 +109,8 @@ public:
 	Recording(Recording&&) = delete;
 	Recording& operator=(Recording&&) = delete;
 
-	// Plays on for some ticks of the song's tempo, as the audio engine does: each of the clock's ticks actioned as it
-	// falls due (AudioEngine::tickSongFinalizeWindows(), which the tests don't build).
-	static void play(int32_t ticks) {
-		const uint32_t end = AudioEngine::audioSampleTimer + (static_cast<uint32_t>(ticks) * kSamplesPerTick);
-		while (true) {
-			auto next = static_cast<uint32_t>(playbackHandler.timeNextTimerTickBig >> 32);
-			bool swung = false;
-			if (playbackHandler.swungTickScheduled
-			    && static_cast<int32_t>(playbackHandler.scheduledSwungTickTime - next) < 0) {
-				next = playbackHandler.scheduledSwungTickTime;
-				swung = true;
-			}
-			if (static_cast<int32_t>(next - AudioEngine::audioSampleTimer) <= 0) {
-				if (swung) {
-					playbackHandler.actionSwungTick();
-					playbackHandler.scheduleSwungTick();
-				}
-				else {
-					playbackHandler.actionTimerTick();
-				}
-				continue;
-			}
-			if (static_cast<int32_t>(end - AudioEngine::audioSampleTimer) <= 0) {
-				break;
-			}
-			AudioEngine::audioSampleTimer += std::min(next, end) - AudioEngine::audioSampleTimer;
-		}
-	}
+	// Plays on for some ticks of the song's tempo, as the audio engine does (clock.h).
+	static void play(int32_t ticks) { clock_ticks::play(ticks); }
 
 private:
 	bool midi_clock_;
