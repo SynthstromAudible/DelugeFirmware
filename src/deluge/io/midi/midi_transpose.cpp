@@ -58,8 +58,9 @@ void doTranspose(bool on, int32_t newNoteOrCC) {
 			doRender = true;
 		}
 		if (doRender) {
+			// No UI is open while a song loads or swaps in (nullifyUIs()), and transpose notes can play then
 			RootUI* rootUI = getRootUI();
-			if (rootUI->getUIContextType() == UIType::INSTRUMENT_CLIP) {
+			if (rootUI != nullptr && rootUI->getUIContextType() == UIType::INSTRUMENT_CLIP) {
 				switch (rootUI->getUIType()) {
 				case UIType::KEYBOARD_SCREEN:
 					uiNeedsRendering(rootUI, 0xFFFFFFFF, 0);
