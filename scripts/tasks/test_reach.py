@@ -135,7 +135,7 @@ class ObjectsTest(unittest.TestCase):
     def setUp(self):
         self.objects = reach.Objects.parse(DEPS, DDIS, ROOT, TREE)
 
-    def test_an_object_s_source_is_its_first_dependency(self):
+    def test_an_object_s_source_is_its_one_source_file(self):
         self.assertEqual(
             self.objects.sources["ui/CMakeFiles/ui.dir/menus/a.cpp.o"],
             "src/ui/menus/a.cpp",
@@ -199,6 +199,83 @@ class ObjectsTest(unittest.TestCase):
         self.assertIn("src/dsp/x.h", got)
         self.assertIn("src/music/core/pitch.cppm", got)
         self.assertNotIn("src/model/song.h", got)
+
+    def test_an_object_built_from_two_repository_sources_is_refused(self):
+        # A unity batch compiles several .cpp files as one object: its coverage can't say which of them a gate's run
+        # needs, so the record would credit every one with the first's gates.
+        deps = """ui/CMakeFiles/ui.dir/Unity/unity_0_cxx.cxx.o: #deps 4, deps mtime 1 (VALID)
+    /r/build/coverage/host-app/ui/CMakeFiles/ui.dir/Unity/unity_0_cxx.cxx
+    /r/src/ui/menus/a.cpp
+    /r/include/libdeluge/menu.h
+    /r/src/ui/menus/b.cpp
+"""
+        with self.assertRaisesRegex(ValueError, r"unity_0_cxx\.cxx\.o.*a\.cpp.*b\.cpp"):
+            reach.Objects.parse(deps, [], ROOT, TREE)
+
+    def test_a_source_that_includes_a_header_or_an_inc_is_one_source(self):
+        deps = """app/CMakeFiles/app.dir/a.cpp.o: #deps 3, deps mtime 1 (VALID)
+    /r/src/ui/menus/a.cpp
+    /r/src/ui/menus/a.h
+    /r/src/ui/menus/table.inc
+"""
+        objects = reach.Objects.parse(deps, [], ROOT, TREE)
+        self.assertEqual(
+            objects.sources["app/CMakeFiles/app.dir/a.cpp.o"], "src/ui/menus/a.cpp"
+        )
+
+    def test_a_header_before_the_source_never_stands_as_the_source(self):
+        # A forced include (-include) comes before the source in the object's dependencies.
+        deps = """app/CMakeFiles/app.dir/a.cpp.o: #deps 3, deps mtime 1 (VALID)
+    /r/src/prelude.h
+    /r/src/ui/menus/a.cpp
+    /r/src/ui/menus/a.h
+
+app/CMakeFiles/app.dir/h.o: #deps 1, deps mtime 1 (VALID)
+    /r/src/ui/menus/a.h
+"""
+        objects = reach.Objects.parse(deps, [], ROOT, TREE)
+        self.assertEqual(
+            objects.sources["app/CMakeFiles/app.dir/a.cpp.o"], "src/ui/menus/a.cpp"
+        )
+        self.assertNotIn("app/CMakeFiles/app.dir/h.o", objects.sources)
+        self.assertEqual(
+            objects.deps["app/CMakeFiles/app.dir/h.o"], ["src/ui/menus/a.h"]
+        )
+
+    def test_a_source_named_twice_is_still_one_source(self):
+        deps = """app/CMakeFiles/app.dir/a.cpp.o: #deps 3, deps mtime 1 (VALID)
+    /r/src/ui/menus/a.cpp
+    /r/src/ui/menus/a.h
+    ../../../src/ui/menus/a.cpp
+"""
+        objects = reach.Objects.parse(deps, [], ROOT, TREE)
+        self.assertEqual(
+            objects.sources["app/CMakeFiles/app.dir/a.cpp.o"], "src/ui/menus/a.cpp"
+        )
+
+    def test_a_c_object_s_source_is_its_c_file(self):
+        deps = """fat/CMakeFiles/fat.dir/ff.c.o: #deps 2, deps mtime 1 (VALID)
+    /r/src/storage/fat/ff.c
+    /r/src/storage/fat/ff.h
+"""
+        objects = reach.Objects.parse(deps, [], ROOT, TREE)
+        self.assertEqual(
+            objects.sources["fat/CMakeFiles/fat.dir/ff.c.o"], "src/storage/fat/ff.c"
+        )
+
+    def test_an_implementation_unit_s_compiled_modules_are_not_sources(self):
+        # The module interfaces it imports come in as BMIs from the build tree, beside its own .cpp.
+        deps = """music/CMakeFiles/music.dir/core/pitch.cpp.o: #deps 4, deps mtime 1 (VALID)
+    /r/build/coverage/host-app/music/CMakeFiles/music.dir/deluge.music.core.pcm
+    /r/build/coverage/host-app/std_module/std.pcm
+    /r/src/music/core/pitch.cpp
+    /r/src/music/tables.h
+"""
+        objects = reach.Objects.parse(deps, [], ROOT, TREE)
+        self.assertEqual(
+            objects.sources["music/CMakeFiles/music.dir/core/pitch.cpp.o"],
+            "src/music/core/pitch.cpp",
+        )
 
 
 class CppTest(unittest.TestCase):

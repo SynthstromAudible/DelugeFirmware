@@ -31,6 +31,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts/tasks"))
 
 import coverage_profiles
+from test_builds import COVERAGE_TREE
 
 # A profile's scope: each repo-relative file reported, with None for every function of it, else the prefixes of the
 # demangled names of the functions reported.
@@ -51,6 +52,11 @@ def load_profile(name: str) -> ModuleType:
     return importlib.import_module(f"coverage_profiles.{name}")
 
 
+def _without_file(name: str) -> str:
+    """@p name, a demangled function name, without the source file a static function's name carries ("sample.cpp:")."""
+    return re.sub(r"^[^ (]*\.(c|cc|cpp|cppm|cxx):", "", name)
+
+
 def _short(name: str) -> str:
     """@p name without its parameters; a lambda keeps the name of the function it is in."""
     name = name.replace("(anonymous namespace)::", "")
@@ -66,8 +72,10 @@ def _selected(scope: Scope, path: str, name: str) -> bool:
 
 
 def _repo_path(path: str) -> str:
-    """@p path, an absolute source path from the coverage mapping, relative to the repository."""
-    return str(Path(path).resolve().relative_to(ROOT))
+    """@p path, a source path from the coverage mapping, relative to the repository; ValueError outside it. A relative
+    path is read from the coverage tree, as the compile cache's relative-path launcher leaves it, never from the working
+    directory."""
+    return str((ROOT / COVERAGE_TREE / path).resolve().relative_to(ROOT))
 
 
 def _shown(show: Path):
@@ -113,8 +121,7 @@ def report(scope: Scope, export: Path) -> int:
             path = _repo_path(function["filenames"][0])
         except ValueError:
             continue
-        # A static function's name carries its translation unit ("unity_0_cxx.cxx:"); the unity build is not a source.
-        name = re.sub(r"^[^ (]*\.cxx:", "", name)
+        name = _without_file(name)
         if not _selected(scope, path, name) or (path, name) in seen:
             continue
         seen.add((path, name))

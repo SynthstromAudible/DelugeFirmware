@@ -532,6 +532,8 @@ link_flags = ["-r", "-nostdlib"]
 use = ["strict", "common_warnings"]
 flags = ["-fno-lto", "-finline-functions"]
 unity = 8
+# As the CMake coverage tree (DELUGE_UNITY_BUILD=OFF): each source by itself, as tests/reach.toml needs.
+when.app-cov.unity = 0
 when.debug.public.defines = ["IN_HARDWARE_DEBUG=1"]
 when.dev.public.defines = ["IN_HARDWARE_DEBUG=1"]
 when.spec.public.defines = ["IN_HARDWARE_DEBUG=1"]
