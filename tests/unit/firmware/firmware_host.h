@@ -64,6 +64,9 @@ std::string& popupTextShown();
 // Whether a USB host has started a multitrack session (usb_audio::multitrackActive()). None has, as no host is
 // connected, unless a test says so.
 bool& usbMultitrackSession();
+// Whether a note may start its voice at once, as in a render with time to spare. Not until a test says so: no codec
+// is connected, so no render runs, and a note waits for one (DeferredNoteOns).
+bool& voicesStart();
 
 // Collects what the firmware schedules to run once (addOnceTask()) for as long as this lives, for the test to run when
 // it says so. Without one, scheduling fails the test, as the scheduler isn't built (unbuilt_scheduler.cpp).
