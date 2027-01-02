@@ -52,6 +52,11 @@ def load_profile(name: str) -> ModuleType:
     return importlib.import_module(f"coverage_profiles.{name}")
 
 
+def _without_file(name: str) -> str:
+    """@p name, a demangled function name, without the source file a static function's name carries ("sample.cpp:")."""
+    return re.sub(r"^[^ (]*\.(c|cc|cpp|cppm|cxx):", "", name)
+
+
 def _short(name: str) -> str:
     """@p name without its parameters; a lambda keeps the name of the function it is in."""
     name = name.replace("(anonymous namespace)::", "")
@@ -116,8 +121,7 @@ def report(scope: Scope, export: Path) -> int:
             path = _repo_path(function["filenames"][0])
         except ValueError:
             continue
-        # A static function's name carries its translation unit ("unity_0_cxx.cxx:"); the unity build is not a source.
-        name = re.sub(r"^[^ (]*\.cxx:", "", name)
+        name = _without_file(name)
         if not _selected(scope, path, name) or (path, name) in seen:
             continue
         seen.add((path, name))
