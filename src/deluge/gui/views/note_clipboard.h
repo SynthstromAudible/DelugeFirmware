@@ -112,9 +112,9 @@ private:
 	bool sourceStillMatches();
 	bool isSourceNote(int32_t rowId, int32_t pos) const;
 	static int32_t shownScreenWidth();
-	bool scaling() const { return pasteScreenWidth_ != copiedScreenWidth_; }
-	int64_t scaledOffset(int64_t ticks) const;
-	int32_t scaledLength(const Entry& entry) const;
+	[[nodiscard]] bool scaling() const { return pasteScreenWidth_ != copiedScreenWidth_; }
+	[[nodiscard]] int64_t scaledOffset(int64_t ticks) const;
+	[[nodiscard]] int32_t scaledLength(const Entry& entry) const;
 	bool destination(const Entry& entry, int32_t& rowId, int32_t& pos);
 	PasteCheck checkPaste();
 	bool canPaste() { return checkPaste() == PasteCheck::OK; }

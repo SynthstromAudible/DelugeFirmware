@@ -385,7 +385,7 @@ int32_t NoteClipboard::pastedLength(const Entry& entry, int32_t rowId, int32_t p
 	}
 	auto* clip = getCurrentInstrumentClip();
 	auto* row = findRow(clip, rowId);
-	if (!row) {
+	if (row == nullptr) {
 		return length;
 	}
 	char memory[MODEL_STACK_MAX_SIZE];
@@ -429,9 +429,9 @@ NoteClipboard::PasteCheck NoteClipboard::checkPaste() {
 			return PasteCheck::DOESNT_FIT;
 		}
 		auto* row = findRow(clip, rowId);
-		int32_t length = row ? stack->addNoteRow(rowId, row)->getLoopLength() : clip->loopLength;
-		int32_t scaled = scaledLength(*entry);
-		if (!notePasteFits(pos, scaled, length)) {
+		int32_t loop = row != nullptr ? stack->addNoteRow(rowId, row)->getLoopLength() : clip->loopLength;
+		int32_t length = scaledLength(*entry);
+		if (!notePasteFits(pos, length, loop)) {
 			return PasteCheck::DOESNT_FIT;
 		}
 		// An accidental keeps its semitone offset from the in-scale row it lands on, so it can land on the same pitch
@@ -445,13 +445,13 @@ NoteClipboard::PasteCheck NoteClipboard::checkPaste() {
 			int32_t otherRowId, otherPos;
 			if (destination(*other, otherRowId, otherPos) && otherRowId == rowId
 			    && pos < static_cast<int64_t>(otherPos) + scaledLength(*other)
-			    && otherPos < static_cast<int64_t>(pos) + scaled) {
+			    && otherPos < static_cast<int64_t>(pos) + length) {
 				return PasteCheck::DOESNT_FIT;
 			}
 		}
 		int32_t addedLength = pastedLength(*entry, rowId, pos);
 		// A cut must move the complete selection, never discard a blocked source note.
-		if (cut_ && addedLength != scaled) {
+		if (cut_ && addedLength != length) {
 			return PasteCheck::DOESNT_FIT;
 		}
 		anyFits |= addedLength > 0;

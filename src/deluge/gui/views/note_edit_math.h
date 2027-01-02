@@ -127,7 +127,7 @@ inline int64_t scaleNotePasteOffset(int64_t offset, int32_t copiedWidth, int32_t
 inline int32_t scaleNotePasteLength(int64_t offset, int32_t length, int32_t copiedWidth, int32_t pasteWidth) {
 	int64_t scaled = scaleNotePasteOffset(offset + length, copiedWidth, pasteWidth)
 	                 - scaleNotePasteOffset(offset, copiedWidth, pasteWidth);
-	return std::clamp<int64_t>(scaled, 1, INT32_MAX);
+	return static_cast<int32_t>(std::clamp<int64_t>(scaled, 1, INT32_MAX));
 }
 
 inline int32_t noteLengthAfterPasteClear(int32_t position, int32_t length, int32_t loopLength, int32_t clearStart,

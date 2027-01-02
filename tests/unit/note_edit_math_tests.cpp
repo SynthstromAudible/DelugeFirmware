@@ -223,9 +223,10 @@ TEST(NoteEditMath, FirmPasteClearsHeadsAndTrimsTailsWithinItsFootprint) {
 static constexpr int32_t kQuartersWide = 16 * 96;
 static constexpr int32_t kSixteenthsWide = 16 * 24;
 
+// NOLINTBEGIN(cppcoreguidelines-owning-memory,bugprone-throwing-static-initialization,readability-function-cognitive-complexity)
 TEST(NoteEditMath, PasteZoomedInKeepsCopiedNotesOnTheirSquares) {
 	// Issue 5598: 4th notes copied zoomed out to 4th notes, pasted at 16th notes, land on the first four 16ths.
-	for (int32_t step = 0; step < 4; ++step) {
+	for (int64_t step = 0; step < 4; ++step) {
 		CHECK_EQUAL(step * 24, scaleNotePasteOffset(step * 96, kQuartersWide, kSixteenthsWide));
 		CHECK_EQUAL(24, scaleNotePasteLength(step * 96, 96, kQuartersWide, kSixteenthsWide));
 	}
@@ -279,6 +280,7 @@ TEST(NoteEditMath, PasteScalingCannotOverflow) {
 	CHECK_EQUAL(int64_t{INT32_MAX} * 2, scaleNotePasteOffset(INT32_MAX, 1, 2));
 	CHECK_EQUAL(INT32_MAX, scaleNotePasteLength(0, INT32_MAX, 1, INT32_MAX));
 }
+// NOLINTEND(cppcoreguidelines-owning-memory,bugprone-throwing-static-initialization,readability-function-cognitive-complexity)
 
 TEST(NoteEditMath, GentlePasteAddsOnlyUnoccupiedTicksWithoutChangingExistingNotes) {
 	for (int loop = 1; loop <= 16; ++loop) {
