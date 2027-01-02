@@ -152,6 +152,12 @@ The `LOOP` and `LAYERING LOOP` global commands are normally sent from a MIDI foo
 
 Each press does exactly what the MIDI command would do next, such as closing the first loop or stopping recording, and whether the overdubs go into new clips or the same clip depends on the audio track's output mode, as above. See [Recording and Looping in Grid View](/features/recording_looping_in_grid_view) for the details.
 
+<Badge text="c1.4" variant="tip" /> Hold :key[Shift] and the two pads turn
+orange and cyan: they then trigger `LOOP TAKE` and `LAYERING LOOP TAKE`, which
+record each new clip in an unused section of the selected clip's track. See
+[Record successive takes on one
+track](/features/recording_looping_in_grid_view#record-successive-takes-on-one-track).
+
 ## More recording workflows
 
 The procedures on this page cover the basics. [Recording and Looping in Session Row View](/features/recording_looping_in_row_view) explains every combination of the three settings that decide what happens when you record an audio clip in song row view:

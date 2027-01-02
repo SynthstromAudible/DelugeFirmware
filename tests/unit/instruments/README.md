@@ -342,7 +342,8 @@ Its CCs reaching the current clip, its track channels and its echo filter are wi
 
 `global_midi_command_tests.cpp` learns the four loop commands to notes and sends them from the tests' controller as
 the MIDI engine hands notes over (`PlaybackHandler::noteMessageReceived()`), with a clip selected in the song view and
-the song playing on the internal clock, moved on tick by tick (`clock.h`). What's checked is the clips the commands
+the song playing on the internal clock, moved on tick by tick (`clock.h`); and presses the grid view's loop pads,
+which trigger the same commands. What's checked is the clips the commands
 create, where they go and when they launch and record.
 
 | Test | Shows |
@@ -355,6 +356,7 @@ create, where they go and when they launch and record.
 | `AnAudioTracksTakeStaysOnTheTrack` | An audio track's take stays on the track, in its lowest free section, where LOOP's overdub would launch on a copy of the track |
 | `ALooperTracksTakeIsANewClip` | On an audio looper track, LOOP overdubs the selected clip itself and a take is still a new clip, in the track's lowest free section |
 | `ATakeLaunchedByHandWithRecordOnStartsNoMoreTakes` | A take left by LAYERING LOOP TAKE, launched by hand with record on, records without starting a new chain of takes |
+| `ShiftTurnsTheGridViewLoopPadsToTheTakeCommands` | In grid view with the loop pads on, the red and magenta pads trigger LOOP and LAYERING LOOP; with shift held they turn orange and cyan and trigger LOOP TAKE and LAYERING LOOP TAKE |
 
 The audio tests stop at the clip the command creates: no audio can be recorded (`../firmware/unbuilt_audio.cpp`), so an
 audio take never launches. Nor does any test record tempolessly, as the first audio clip of a new song does, where

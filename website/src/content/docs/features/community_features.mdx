@@ -251,7 +251,7 @@ Here is a list of general improvements that have been made, ordered from newest 
 
 - (#2810) <Badge text="c1.3" variant="tip" /> Added new learnable global command `LOAD NEXT SONG` (which can be quickly learned holding `LEARN` and `LOAD` and sending a MIDI note or CC message). When the Deluge receives this command while it is playing, it will queue to load the next song within the folder of the current song (wraps around when reaching the end of the folder).
 
-- <Badge text="c1.4" variant="tip" /> Added new learnable global commands `LOOP TAKE` and `LAYERING LOOP TAKE` in `SETTINGS > MIDI > LEARN > COMMANDS`. They work like `LOOP` and `LAYERING LOOP`, but record each new clip in the lowest unused section of the selected track instead of creating a new track. See [Recording and Looping in Session Grid View](/features/recording_looping_in_grid_view#record-successive-takes-on-one-track).
+- <Badge text="c1.4" variant="tip" /> Added new learnable global commands `LOOP TAKE` and `LAYERING LOOP TAKE` in `SETTINGS > MIDI > LEARN > COMMANDS`. They work like `LOOP` and `LAYERING LOOP`, but record each new clip in the lowest unused section of the selected track instead of creating a new track. With `Grid View Loop Pads (LOOP)` on, hold :key[Shift] in `GRID VIEW` to trigger them from the loop pads. See [Recording and Looping in Session Grid View](/features/recording_looping_in_grid_view#record-successive-takes-on-one-track).
 
 ### 3.4 - Tempo & Swing
 
@@ -1711,6 +1711,11 @@ Note: these settings are saved to `SETTINGS/CommunityFeatures.XML` on your SD ca
   - See [Playback Start (Restart) Behaviour](/features/playback_start_restart_behaviour) for how this interacts with Arranger Cross Screen mode and the accessibility shortcuts.
 - `Grid View Loop Pads (LOOP)` <Badge text="c1.2" variant="tip" />
   - When On, two pads (Red and Magenta) in the `GRID VIEW` sidebar will be illuminated and enable you to trigger the `LOOP` (Red) and `LAYERING LOOP` (Magenta) global MIDI commands to make it easier for you to loop in `GRID VIEW` without a MIDI controller.
+  - <Badge text="c1.4" variant="tip" /> While :key[Shift] is held, the two pads
+    turn Orange and Cyan and trigger the `LOOP TAKE` (Orange) and `LAYERING LOOP
+    TAKE` (Cyan) global MIDI commands instead, which record new clips in unused
+    sections of the selected track. See [Recording and Looping in Session Grid
+    View](/features/recording_looping_in_grid_view#record-successive-takes-on-one-track).
 - `Loop Song (LPSG)` <Badge text="c1.3" variant="tip" />
   - When On, Loop Song is available in the Song menu and repeats the song in Session Grid and Arranger Views when enabled for that song. Turning this Off hides the menu item and disables looping without changing the saved per-song setting.
 - `Arranger Loop (ARLO)` <Badge text="c1.4" variant="tip" />

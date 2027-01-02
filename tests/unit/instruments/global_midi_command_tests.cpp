@@ -6,10 +6,15 @@
 #include "CppUTest/TestHarness.h"
 #include "clock.h"
 #include "firmware_host.h"
+#include "gui/colour/palette.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_view.h"
+#include "hid/button.h"
+#include "hid/buttons.h"
 #include "instruments.h"
 #include "model/note/note.h"
+#include "model/settings/runtime_feature_settings.h"
+#include <array>
 #include <cstdlib>
 #include <utility>
 
@@ -224,6 +229,51 @@ AudioOverdub audioOverdub(uint8_t command, bool looper) {
 	world.song->deletePendingOverdubs();
 	return result;
 }
+
+// What a grid view loop pad shows and does, pressed with the synth clip selected, shift held or not.
+struct GridLoopPad {
+	RGB colour;
+	int32_t section = -1;
+	OverDubType nature = OverDubType::Normal;
+};
+
+GridLoopPad gridLoopPad(GridMode pad, bool shift) {
+	Instruments world;
+	world.song->sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
+	const uint32_t loop_pads = runtimeFeatureSettings.get(RuntimeFeatureSettingType::EnableGridViewLoopPads);
+	runtimeFeatureSettings.set(RuntimeFeatureSettingType::EnableGridViewLoopPads, RuntimeFeatureStateToggle::On);
+	PlayingInSongView playing(world, world.synth_clip);
+	if (shift) {
+		Buttons::buttonAction(deluge::hid::button::SHIFT, true, false);
+	}
+
+	GridLoopPad result;
+	std::array<std::array<RGB, kDisplayWidth + kSideBarWidth>, kDisplayHeight> image{};
+	std::array<std::array<uint8_t, kDisplayWidth + kSideBarWidth>, kDisplayHeight> occupancy{};
+	// NOLINTBEGIN(cppcoreguidelines-pro-type-reinterpret-cast,cppcoreguidelines-avoid-c-arrays): the sidebar's renderer
+	// takes the pads as C arrays.
+	sessionView.renderSidebar(0xFFFFFFFF, reinterpret_cast<RGB(*)[kDisplayWidth + kSideBarWidth]>(image.data()),
+	                          reinterpret_cast<uint8_t(*)[kDisplayWidth + kSideBarWidth]>(occupancy.data()));
+	// NOLINTEND(cppcoreguidelines-pro-type-reinterpret-cast,cppcoreguidelines-avoid-c-arrays)
+	result.colour = image.at(pad).at(kDisplayWidth + 1);
+
+	sessionView.padAction(kDisplayWidth + 1, pad, 127);
+	sessionView.padAction(kDisplayWidth + 1, pad, 0);
+	Clip& created = pendingClip(world);
+	result.section = created.section;
+	result.nature = created.overdubNature;
+
+	if (shift) {
+		Buttons::buttonAction(deluge::hid::button::SHIFT, false, false);
+	}
+	runtimeFeatureSettings.set(RuntimeFeatureSettingType::EnableGridViewLoopPads, loop_pads);
+	return result;
+}
+
+// An unlit grid view mode pad's colour.
+RGB unlit(RGB colour) {
+	return colour.adjust(255, 8);
+}
 } // namespace
 
 // LOOP TAKE on the selected synth clip creates a clip of the same synth in the lowest section the synth has no clip in,
@@ -434,4 +484,27 @@ TEST(GlobalMIDICommandTests, ATakeLaunchedByHandWithRecordOnStartsNoMoreTakes) {
 	CHECK(take.getCurrentlyRecordingLinearly());
 	CHECK(!world.song->hasAnyPendingNextOverdubs());
 	LONGS_EQUAL(clips_before, numClips(world));
+}
+
+// In grid view with the loop pads on, the red and magenta pads trigger LOOP and LAYERING LOOP; with shift held they
+// turn orange and cyan and trigger LOOP TAKE and LAYERING LOOP TAKE, whose take goes in the synth's lowest free
+// section, 1, rather than the selected clip's, 0.
+TEST(GlobalMIDICommandTests, ShiftTurnsTheGridViewLoopPadsToTheTakeCommands) {
+	const GridLoopPad loop = gridLoopPad(GridMode::RED, false);
+	const GridLoopPad layering_loop = gridLoopPad(GridMode::MAGENTA, false);
+	const GridLoopPad loop_take = gridLoopPad(GridMode::RED, true);
+	const GridLoopPad layering_loop_take = gridLoopPad(GridMode::MAGENTA, true);
+
+	CHECK(loop.colour == unlit(deluge::gui::colours::red));
+	CHECK(loop.nature == OverDubType::Normal);
+	LONGS_EQUAL(0, loop.section);
+	CHECK(layering_loop.colour == unlit(deluge::gui::colours::magenta));
+	CHECK(layering_loop.nature == OverDubType::ContinuousLayering);
+	LONGS_EQUAL(0, layering_loop.section);
+	CHECK(loop_take.colour == unlit(deluge::gui::colours::orange));
+	CHECK(loop_take.nature == OverDubType::Take);
+	LONGS_EQUAL(1, loop_take.section);
+	CHECK(layering_loop_take.colour == unlit(deluge::gui::colours::cyan));
+	CHECK(layering_loop_take.nature == OverDubType::ContinuousLayeringTake);
+	LONGS_EQUAL(1, layering_loop_take.section);
 }

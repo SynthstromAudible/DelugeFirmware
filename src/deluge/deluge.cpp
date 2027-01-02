@@ -525,9 +525,11 @@ bool readButtonsAndPads() {
 	bool const anything = (deluge::mic_velocity::active() || eventQueueCount > 0) ? readButtonsAndPadsMeasuring()
 	                                                                              : readButtonsAndPadsUnqueued();
 
-	if (!sdRoutineLock && Buttons::shiftHasChanged()
-	    && runtimeFeatureSettings.get(RuntimeFeatureSettingType::LightShiftLed) == RuntimeFeatureStateToggle::On) {
-		indicator_leds::setLedState(indicator_leds::LED::SHIFT, Buttons::isShiftButtonPressed());
+	if (!sdRoutineLock && Buttons::shiftHasChanged()) {
+		if (runtimeFeatureSettings.get(RuntimeFeatureSettingType::LightShiftLed) == RuntimeFeatureStateToggle::On) {
+			indicator_leds::setLedState(indicator_leds::LED::SHIFT, Buttons::isShiftButtonPressed());
+		}
+		sessionView.shiftChanged();
 	}
 
 	return anything;

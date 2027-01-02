@@ -12883,7 +12883,7 @@
       {
         "spans": [
           {
-            "text": "Enables the Loop and Layering Loop grid sidebar pads so you can trigger LOOP and LAYERING LOOP without a MIDI controller."
+            "text": "Enables the Loop and Layering Loop grid sidebar pads so you can trigger LOOP and LAYERING LOOP without a MIDI controller. Hold Shift and they turn orange and cyan and trigger LOOP TAKE and LAYERING LOOP TAKE."
           }
         ]
       }
