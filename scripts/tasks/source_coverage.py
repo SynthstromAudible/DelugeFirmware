@@ -31,6 +31,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts/tasks"))
 
 import coverage_profiles
+from test_builds import COVERAGE_TREE
 
 # A profile's scope: each repo-relative file reported, with None for every function of it, else the prefixes of the
 # demangled names of the functions reported.
@@ -66,8 +67,10 @@ def _selected(scope: Scope, path: str, name: str) -> bool:
 
 
 def _repo_path(path: str) -> str:
-    """@p path, an absolute source path from the coverage mapping, relative to the repository."""
-    return str(Path(path).resolve().relative_to(ROOT))
+    """@p path, a source path from the coverage mapping, relative to the repository; ValueError outside it. A relative
+    path is read from the coverage tree, as the compile cache's relative-path launcher leaves it, never from the working
+    directory."""
+    return str((ROOT / COVERAGE_TREE / path).resolve().relative_to(ROOT))
 
 
 def _shown(show: Path):
