@@ -30,7 +30,7 @@ public:
 	/// Returns how many were sent
 	size_t flushQueuedMIDI(bool all, uint32_t now) {
 		size_t count = 0;
-		QueuedMIDI queued;
+		QueuedMIDI queued{};
 		while (queue.popDue(queued, now, all)) {
 			sent.push_back(queued);
 			count++;
@@ -225,7 +225,7 @@ TEST(MidiQueueBasicTests, PopOldestMakesRoomRegardlessOfDueTime) {
 
 	// None are due, but the oldest still comes out
 	CHECK_EQUAL(0, mq.flushDueMIDI(now));
-	QueuedMIDI oldest;
+	QueuedMIDI oldest{};
 	CHECK_TRUE(mq.queue.popOldest(oldest));
 	CHECK_EQUAL(0, oldest.message.data1);
 	CHECK_TRUE(mq.queueMIDI(MIDIMessage::noteOn(0, 48, 100), 0, true, true, now));

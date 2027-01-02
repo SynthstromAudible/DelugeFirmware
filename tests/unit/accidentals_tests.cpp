@@ -62,16 +62,17 @@ struct SimSong {
 	/// Mirrors Song::transposeAllScaleModeClips(offset, false): rotate the mode, then shift every note and the root
 	void transposeInKey(int32_t offset) {
 		int32_t noteCount = key.modeNotes.count();
-		int32_t octaves, rootIndex;
+		int32_t octaves = 0;
+		int32_t root_index = 0;
 		if (offset < 0) {
 			octaves = ((offset + 1) / noteCount) - 1;
-			rootIndex = ((offset + 1) % noteCount) + noteCount - 1;
+			root_index = ((offset + 1) % noteCount) + noteCount - 1;
 		}
 		else {
 			octaves = offset / noteCount;
-			rootIndex = offset % noteCount;
+			root_index = offset % noteCount;
 		}
-		int32_t semitones = 12 * octaves + key.modeNotes[rootIndex];
+		int32_t semitones = (12 * octaves) + key.modeNotes[root_index];
 
 		// Mirrors Song::rotateMusicalMode
 		ScaleChange changes;

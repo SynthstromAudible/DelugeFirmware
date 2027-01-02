@@ -144,8 +144,8 @@ int main(int argc, char** argv) {
 		float values[7];
 		fields >> name >> model_name >> values[0] >> values[1] >> values[2] >> warp_name >> values[3] >> values[4]
 		    >> values[5] >> values[6];
-		Model model;
-		WarpType type;
+		Model model{};
+		WarpType type{};
 		if (!fields || !parse_model(model_name, model) || !parse_warp(warp_name, type)) {
 			std::fprintf(stderr, "can't read job: %s\n", line.c_str());
 			return 1;

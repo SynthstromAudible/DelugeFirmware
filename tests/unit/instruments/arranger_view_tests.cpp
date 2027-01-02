@@ -563,7 +563,7 @@ TEST(ArrangerLoopTests, AClipFromBeforeAPlaysInItsPlace) {
 	arranger.move(0, 3);
 	arranger.move(7, 4);
 	LoopedArranger::playButton();
-	arranger.playPads(5);
+	static_cast<void>(arranger.playPads(5));
 	LoopedArranger::play(kPad / 2);
 	LONGS_EQUAL((3 * kPad) + (kPad / 2), arrangement.getLivePos());
 	LONGS_EQUAL(kPad + (kPad / 2), world.synth_clip->getLivePos());

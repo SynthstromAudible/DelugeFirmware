@@ -779,7 +779,7 @@ double recorded_crossings_error() {
 		for (uint32_t e = rng() % 5; e > 0; e--) {
 			edges.add({.phase = static_cast<uint32_t>(rng()), .jump = static_cast<float>(rng() % 5) * 0.5f - 1.f});
 		}
-		std::array<uint32_t, analog::kMaxBlock> phases;
+		std::array<uint32_t, analog::kMaxBlock> phases{};
 		const uint32_t start = rng();
 		uint32_t before = start;
 		for (uint32_t& phase : phases) { // (past n too: whatever's there must be left alone)
@@ -843,7 +843,7 @@ std::vector<uint32_t> distorted_phases(Model model, const Distortion& distortion
 	                                    .colour = {distortion.amount, distortion.amount},
 	                                    .shape = {distortion.sharpness, distortion.sharpness}},
 	                         .state = &bends};
-	alignas(16) std::array<uint32_t, analog::kMaxBlock> offsets;
+	alignas(16) std::array<uint32_t, analog::kMaxBlock> offsets{};
 	std::vector<uint32_t> read;
 	uint32_t phase = 0;
 	while (static_cast<int>(read.size()) < total) {

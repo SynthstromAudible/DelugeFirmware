@@ -30,7 +30,7 @@ public:
 	}
 	bool mayBeStolen(void* thingNotToStealFrom) { return true; }
 	StealableQueue getAppropriateQueue() { return StealableQueue{0}; }
-	int32_t testIndex;
+	int32_t testIndex = 0;
 };
 
 // A stealable allocation gets a SPACE_HEADER_STEALABLE header, and the allocator later calls Stealable's virtuals on
@@ -49,7 +49,7 @@ static_assert(!CanAllocStealable<NotStealable>);
 bool testReadingMemory(void* address, uint32_t size) {
 	uint8_t* __restrict__ readPos = (uint8_t*)address;
 	uint8_t readValue = *readPos;
-	for (int32_t j = 0; j < size; j++) {
+	for (uint32_t j = 0; j < size; j++) {
 		if (*readPos != readValue) {
 			return false;
 		}
@@ -62,7 +62,7 @@ bool testReadingMemory(void* address, uint32_t size) {
 void testWritingMemory(void* address, uint32_t size) {
 	uint8_t* __restrict__ writePos = (uint8_t*)address;
 	uint8_t writeValue = getRandom255();
-	for (int32_t j = 0; j < size; j++) {
+	for (uint32_t j = 0; j < size; j++) {
 		*writePos = writeValue;
 		writeValue++;
 		writePos++;
@@ -115,7 +115,7 @@ TEST_GROUP(MemoryAllocation) {
 };
 
 TEST(MemoryAllocation, alloc1kb) {
-	int32_t size = 1000;
+	uint32_t size = 1000;
 	void* testalloc = memreg.alloc(size, false, NULL);
 	CHECK(testalloc != NULL);
 	uint32_t actualSize = getAllocatedSize(testalloc);
@@ -131,7 +131,7 @@ TEST(MemoryAllocation, alloc100mb) {
 
 TEST(MemoryAllocation, allocstealable) {
 	// mock().expectOneCall("steal");
-	int32_t size = 1000;
+	uint32_t size = 1000;
 	void* testalloc = memreg.alloc(size, true, NULL);
 	StealableTest* stealable = new (testalloc) StealableTest();
 	stealable->testIndex = 0;
@@ -216,7 +216,7 @@ TEST(MemoryAllocation, allocationSizes) {
 	int numRepeats = 1000;
 	void* testAllocations[expectedAllocations] = {0};
 
-	uint32_t totalSize;
+	uint32_t totalSize = 0;
 	float average_packing_factor = 0;
 	for (int j = 0; j < numRepeats; j++) {
 		totalSize = 0;
@@ -284,7 +284,7 @@ TEST(MemoryAllocation, RandomAllocFragmentation) {
 
 	for (int j = 0; j < numRepeats; j++) {
 		totalSize = 0;
-		for (int i = 0; i < allocations; i++) {
+		for (uint32_t i = 0; i < allocations; i++) {
 			if (!testAllocations[i]) {
 				// this is to make a log distribution - probably the worst case for packing efficiency
 				int magnitude = rand() % 18;
@@ -324,7 +324,7 @@ TEST(MemoryAllocation, stealableAllocations) {
 	int32_t sizes[3] = {sizeof(Sample), sizeof(WaveTable), sizeof(Cluster) + (1 << 15)};
 
 	void* testAllocations[NUM_TEST_ALLOCATIONS];
-	uint32_t actualSize;
+	uint32_t actualSize = 0;
 
 	mock().expectNCalls(720, "steal");
 	for (int i = 0; i < NUM_TEST_ALLOCATIONS; i += 1) {

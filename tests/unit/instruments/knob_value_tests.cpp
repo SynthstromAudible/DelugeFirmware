@@ -161,8 +161,9 @@ std::vector<LearnedTarget> learnedTargets(Instruments& world) {
 	auto unpatched = [&targets](char const* owner, render_values::Owner kind_of_owner, ModControllableAudio& controls,
 	                            ParamManager& manager) {
 		const params::Kind kind = manager.getUnpatchedParamSet()->getParamKind();
-		const int32_t count =
-		    kind == params::Kind::UNPATCHED_SOUND ? params::UNPATCHED_SOUND_MAX_NUM : params::UNPATCHED_GLOBAL_MAX_NUM;
+		const int32_t count = kind == params::Kind::UNPATCHED_SOUND
+		                          ? static_cast<int32_t>(params::UNPATCHED_SOUND_MAX_NUM)
+		                          : static_cast<int32_t>(params::UNPATCHED_GLOBAL_MAX_NUM);
 		for (int32_t p = 0; p < count; ++p) {
 			targets.push_back({
 			    .name = std::format("{} {}", owner, nameOf(kind, p)),
