@@ -26,6 +26,7 @@ instrument tests, by file:
 | `menu_hierarchy_tests.cpp` | The menus the sound editor shows in each context, which the website's menu hierarchies page is checked against (`website/scripts/verify-menu-hierarchies.mjs`) |
 | `midi_follow_tests.cpp` | MIDI Follow's default mappings |
 | `param_collection_tests.cpp` | Every parameter collection of each kind of clip reached by each operation which goes through them all |
+| `preset_file_tests.cpp` | Presets saved and loaded back |
 
 The routing tests check which parameter a message reaches. They don't check the value it renders at: that's what the
 value tests are for.
@@ -364,6 +365,16 @@ operation and checks every collection. A collection of a kind the tests give no 
 | `AFlattenedCloneOfAReversedClipReversesEveryCollection` | A reversed clip's flattened clone has every collection's automation reversed |
 | `ChangingAClipsTypeAndBackRestoresEveryCollection` | A synth clip changed to MIDI and back gets back its collections from the song's backups, and the MIDI clip's CCs from the clip's; expression stays with the clip |
 | `EveryCollectionsAutomationLoadsBack` | A saved song loads back with every collection's automation |
+
+## Preset files
+
+`preset_file_tests.cpp` saves a preset as the preset save screen does, through the firmware's own writer, to memory
+(`savePreset()`, `song_files.h`), and loads it back as the load screen loads one from a card, through the firmware's own
+reading of a preset (`loadPreset()`: `StorageManager::loadInstrumentFromReader()`).
+
+| Test | Shows |
+| --- | --- |
+| `ASynthsPresetLoadsBackWithItsValues` | A synth's preset loads back with its unpatched and patched parameters and a route's strength as they were saved |
 
 ## How it's built
 

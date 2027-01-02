@@ -21,7 +21,9 @@ std::string save(Song& song) {
 	return saveWhile(song, nullptr);
 }
 
-std::string saveWhile(Song& song, std::function<void()> routine) {
+namespace {
+// What write writes through the song's writer, to memory as save() writes a song.
+std::string writtenToMemory(std::function<void()> const& write, std::function<void()> routine) {
 	std::vector<char> buffer(1 << 20);
 	char* const own_memory = smSerializer.*WriterBuffer::memory();
 	const uint32_t own_size = smSerializer.*WriterBuffer::size();
@@ -30,7 +32,7 @@ std::string saveWhile(Song& song, std::function<void()> routine) {
 	smSerializer.setMemoryBased();
 	firmware_host::card_routine = std::move(routine);
 	smSerializer.*WriterBuffer::routines() = static_cast<bool>(firmware_host::card_routine);
-	song.writeToFile();
+	write();
 	smSerializer.*WriterBuffer::routines() = false;
 	firmware_host::card_routine = nullptr;
 	const auto written = static_cast<size_t>(smSerializer.bytesWritten());
@@ -39,6 +41,11 @@ std::string saveWhile(Song& song, std::function<void()> routine) {
 	// Had the song filled the buffer, the rest would be lost.
 	CHECK(written < buffer.size());
 	return {buffer.data(), written};
+}
+} // namespace
+
+std::string saveWhile(Song& song, std::function<void()> routine) {
+	return writtenToMemory([&] { song.writeToFile(); }, std::move(routine));
 }
 
 // Loads a song as loading one does (LoadSongUI::performLoad()): a new song with its own parameters, then what the
@@ -51,4 +58,19 @@ Song* load(std::string& text) {
 	CHECK(reader.openXMLFile(nullptr, "song") == Error::NONE);
 	CHECK(song->readFromFile(reader) == Error::NONE);
 	return song;
+}
+
+std::string savePreset(Song& song, Instrument& instrument, Clip* clip) {
+	return writtenToMemory([&] { instrument.writeToFile(clip, &song); }, nullptr);
+}
+
+Instrument* loadPreset(Song& song, OutputType type, std::string& text) {
+	XmlInMemory reader(text);
+	// The first tag, as StorageManager::openInstrumentFile() opens a preset: an old synth preset's is "synth".
+	char const* const tag = type == OutputType::SYNTH ? "sound" : type == OutputType::MIDI_OUT ? "midi" : "kit";
+	CHECK(reader.openXMLFile(nullptr, tag, type == OutputType::SYNTH ? "synth" : "") == Error::NONE);
+	Instrument* instrument = nullptr;
+	LONGS_EQUAL(static_cast<int>(Error::NONE),
+	            static_cast<int>(StorageManager::loadInstrumentFromReader(reader, &song, nullptr, type, &instrument)));
+	return instrument;
 }

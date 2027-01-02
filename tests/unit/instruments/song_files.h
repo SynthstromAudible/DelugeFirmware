@@ -1,10 +1,13 @@
-// A song saved to memory and loaded back through the firmware's own writer and reader, as the tests have no card.
+// A song or a preset saved to memory and loaded back through the firmware's own writer and reader, as the tests have
+// no card.
 #pragma once
 
 #include "storage/storage_manager.h"
 #include <functional>
 #include <string>
 
+class Clip;
+class Instrument;
 class Song;
 
 // Saves a song as saving one does (Song::writeToFile()), returning the file's text.
@@ -14,6 +17,13 @@ std::string save(Song& song);
 std::string saveWhile(Song& song, std::function<void()> routine);
 // Loads a song from a file's text as loading one does (LoadSongUI::performLoad()), without making it the current one.
 Song* load(std::string& text);
+// Saves an instrument's preset as the preset save screen writes one (SaveInstrumentPresetUI::performSave()), with the
+// values of clip, returning the file's text.
+std::string savePreset(Song& song, Instrument& instrument, Clip* clip);
+// Loads a preset of type from a file's text into a new instrument, as the load screen loads one from a card
+// (StorageManager::loadInstrumentFromFile(), through loadInstrumentFromReader()), backing up its parameters in song.
+// It isn't named or put in the song, and loads no audio files.
+Instrument* loadPreset(Song& song, OutputType type, std::string& text);
 
 // The firmware's XML reader, reading a file's text from memory, whole, rather than from a card a cluster at a time.
 class XmlInMemory final : public XMLDeserializer {
