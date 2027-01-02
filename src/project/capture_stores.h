@@ -48,6 +48,7 @@
 import std.compat;
 import deluge.project.clip_places;
 import deluge.project.row_order;
+import deluge.project.takes;
 
 namespace deluge::project {
 
@@ -277,6 +278,16 @@ struct MappingRecords {
 	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
 };
 
+/// @brief What each recording pass began and the launches clips took, by kind and clip (takes.cppm). It has no parts.
+///        The take follower follows its pairs after the step's other records are back, whichever way.
+struct TakeRecords {
+	using Key = TakeKey;
+	using Record = TakeMark;
+	using Noted = TakeStore::Noted;
+	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
+	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
+};
+
 /// @brief The stores a song's undo steps hold versions of. The order restores after the tracks, which it names, the
 ///        clips' places after the tracks they name and before every record of a clip, the session macros after the
 ///        clips' places and tracks their slots name, the param managers after the drums, so a kit row's drum is there
@@ -285,11 +296,12 @@ struct MappingRecords {
 ///        its lanes are, a kit clip's row order after its rows (the rows it orders are made and dropped first), the
 ///        lanes after the managers that hold them, a clip's mode before its records, a clip's fields before its rows (a
 ///        length put back after them would trim what they put back), and the song's settings after the clips their
-///        sync scaling names.
+///        sync scaling names, and the take records last: the take follower follows them once every other record is
+///        back, so no slot needs to order them.
 using CapturedStores =
     StoreList<OutputRecords, BaselineRecords, TrackRecords, TrackOrderRecord, ClipPlaceRecords, SessionMacrosRecord,
 	          DrumRecords, ScaleRecord, ClipModeRecords, AudioClipRecords, ClipFieldRecords, NoteRowRecords,
 	          RowOrderRecords, ClipParamRecords, BackedParamRecords, ParamLaneRecords, MasterChainRecord,
-	          SongSettingsRecord, MappingRecords>;
+	          SongSettingsRecord, MappingRecords, TakeRecords>;
 
 } // namespace deluge::project

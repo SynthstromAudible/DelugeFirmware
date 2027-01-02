@@ -3,6 +3,7 @@
 #include "model/clip/clip_reconciler.h"
 #include "model/clip/unlisted_clips.h"
 #include "model/edits/record_followers.h"
+#include "model/edits/take_follower.h"
 #include "model/fx/master_channel.h"
 #include "model/fx/song_stutter.h"
 #include "model/instrument/kit_reconciler.h"
@@ -53,4 +54,6 @@ struct SongLive {
 	deluge::project::ChangeFeed feed;
 	/// What of the engine follows the records the feed delivers. Declared after the feed it is set on.
 	deluge::edits::RecordFollowers followers;
+	/// What the song's take records put back do to the session: after followers, the feed's last store.
+	deluge::edits::TakeFollower takes;
 };

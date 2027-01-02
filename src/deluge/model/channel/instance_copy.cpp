@@ -23,7 +23,7 @@
 #include "model/edits/clip_edits.h"
 #include "model/edits/edit.h"
 #include "model/edits/recording.h"
-#include "model/edits/take_facts.h"
+#include "model/edits/take_edits.h"
 #include "model/topology/instance_list.h"
 #include "modulation/action/action_type.h"
 #include "playback/recording_pass.h"
@@ -37,10 +37,10 @@
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/action/step_owner.h"
 #include "model/channel/working_copy_table.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_view.h"
-#include "model/consequence/consequence_edit.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/record_pairs.h"
 #include "model/edits/reversible_edit.h"
@@ -54,17 +54,12 @@
 #include "util/exceptions.h"
 
 import std.compat;
+import deluge.project.takes;
 import deluge.project.transaction;
 
 namespace deluge::channel {
 
 namespace {
-
-/// @return A step's record of @p clip's listing (edits::listing_of), or null with no room for it.
-[[nodiscard]] ConsequenceRecord listing_record(::Song& song, project::ClipId clip) {
-	edits::Inverse listing = edits::listing_of(song, clip);
-	return listing ? make_consequence<ConsequenceEdit>(std::move(listing)) : ConsequenceRecord{};
-}
 
 /// One instance a take made, as its copy holds it until the store has it whole.
 struct TakeEntry {
@@ -483,9 +478,9 @@ void finish_take(::Song& song) {
 		step = nullptr;
 	}
 	if (step != nullptr) {
-		// Each arrangement-only clip the take made, its listing, then each instance it added: the instances' pairs join
-		// the newest listing, so undo takes an instance out no later than its clip, and redo lists the clips no later
-		// than it adds the instances
+		// Each arrangement-only clip the take made: its hand-in listed it unrecorded, as no step opens while the
+		// arrangement records, so the take's step claims each listing with the instances' pairs, which undo takes out
+		// no later than their clips and redo adds no sooner
 		std::vector<Clip*> recorded;
 		for (const Added& added : g_added) {
 			for (const project::InstanceId id : added.ids) {
@@ -494,13 +489,6 @@ void finish_take(::Song& song) {
 				Clip* clip = at ? instances[*at].clip : nullptr;
 				if (clip != nullptr && clip->isArrangementOnlyClip()
 				    && std::ranges::find(recorded, clip) == recorded.end()) {
-					ConsequenceRecord made = listing_record(song, project::ClipId{clip->id()});
-					if (made) {
-						step->add_consequence(std::move(made));
-					}
-					else {
-						actionLogger.note_record_failed();
-					}
 					recorded.push_back(clip);
 				}
 			}
@@ -513,9 +501,20 @@ void finish_take(::Song& song) {
 			made.push_back(project::ClipId{clip->id()});
 		}
 		edits::drop_pairs_of_clips(*step, made);
-		// Each track the take added to, as its versions: before, the track without the take's instances
+		// Each clip's listing, with no place before, and each track the take added to, as its versions: before, the
+		// track without the take's instances
 		project::CapturedVersions taken;
 		try {
+			for (const Clip* clip : recorded) {
+				const project::ClipId id{clip->id()};
+				if (project::Shared<project::ClipPlace> place = song.project.clip_places.version(id)) {
+					taken.of<project::ClipPlaceRecords>().push_back(
+					    {.key = id, .before = {}, .after = std::move(place)});
+				}
+				else {
+					actionLogger.note_record_failed(); // listed with no place: nothing for undo to take out
+				}
+			}
 			for (const Added& added : g_added) {
 				const project::TrackId track{added.output->id().value_or(0)};
 				project::Shared<project::Track> now = song.project.topology.track_version(track);
@@ -612,18 +611,20 @@ std::optional<playback::RecordingPass> taken_start_pass_after(std::optional<play
 
 void record_taken_recording_starts_of(::Song& song, playback::RecordingPass pass) {
 	const std::span<const StartNote> starts{g_taken_starts.data(), g_taken_starts_count};
-	Action* step = nullptr;
-	const auto oldest = [&](ConsequenceRecord record) {
-		if (record) {
-			step->add_consequence_oldest(std::move(record));
-		}
-		else {
-			actionLogger.note_record_failed();
-		}
-	};
-	// Newest first, each at the oldest end: the earliest start ends up oldest, as it began
-	for (uint8_t i = starts.size(); i > 0; i--) {
-		const StartNote& start = starts[i - 1];
+	if (std::ranges::none_of(starts, [&](const StartNote& start) { return start.pass == pass; })) {
+		return;
+	}
+	if (!actionLogger.may_open_step(ActionType::RECORD)) {
+		actionLogger.note_record_failed(); // no step to undo them
+		return;
+	}
+	edits::Context ctx{song, song.project};
+	const project::TakeMark mark{.serial = std::to_underlying(pass)};
+	bool listed = false;
+	// Each the pass's take record, into its step: undone, the take follower stops each overdub once the step's
+	// records have taken it out, then aborts each take; redone, it turns each take on, then each overdub, once they
+	// are back
+	for (const StartNote& start : starts) {
 		if (start.pass != pass) {
 			continue;
 		}
@@ -631,27 +632,31 @@ void record_taken_recording_starts_of(::Song& song, playback::RecordingPass pass
 			actionLogger.note_record_failed();
 			continue;
 		}
-		if (step == nullptr) {
-			step = actionLogger.step_for(ActionType::RECORD, pass);
-			if (step == nullptr) {
-				actionLogger.note_record_failed();
-				return;
-			}
-		}
-		if (start.kind == RecordingStart::CLIP) {
-			if (!step->add_fact_oldest(edits::TakeBegan{start.clip})) {
-				actionLogger.note_record_failed();
-			}
+		const bool overdub = start.kind != RecordingStart::CLIP;
+		edits::MarkTake began{
+		    {.kind = overdub ? project::TakeKind::Overdub : project::TakeKind::Take, .clip = start.clip}, mark};
+		if (edits::apply_in_pass(ctx, began, pass) != Error::NONE) {
+			actionLogger.note_record_failed();
 			continue;
 		}
-		// Undo stops the overdub before its records go back, then removes it; redo adds it back, then turns it on
-		if (!step->add_fact_oldest(edits::OverdubBegan{start.clip})) {
-			actionLogger.note_record_failed();
+		if (overdub) {
+			// Its hand-in listed it unrecorded: its pass's step claims the listing, so undo takes it out
+			edits::ClaimListing listing{start.clip};
+			if (edits::apply_in_pass(ctx, listing, pass) != Error::NONE) {
+				actionLogger.note_record_failed();
+				continue;
+			}
+			listed = true;
 		}
-		oldest(listing_record(song, start.clip));
+	}
+	Action* const step = actionLogger.open_step_of(StepOwner{pass});
+	if (step == nullptr) {
+		return;
+	}
+	if (listed) {
 		actionLogger.note_clip_scroll_home(*step); // for undoing looping, as a clip's existence was recorded
 	}
-	if (step != nullptr && step == actionLogger.firstAction[BEFORE]) {
+	if (step == actionLogger.firstAction[BEFORE]) {
 		actionLogger.updateAction(step); // its view's scroll, now the recording is in it
 	}
 }
@@ -793,7 +798,8 @@ void hand_in_made_clips(::Song& song, const Clip* only) {
 		count = g_made_count.load(std::memory_order_relaxed);
 		std::copy_n(g_made.begin(), count, made.begin());
 	}
-	// A made clip is handed in behind the runtime, its take's facts undoing it, where no scope says otherwise
+	// A made clip is handed in behind the runtime, unrecorded, where no scope says otherwise: the take that made it
+	// claims its listing (edits::ClaimListing)
 	const project::DefaultWriteScope record_scope{project::LaneWrite::Runtime};
 	edits::Context ctx{song, song.project};
 	for (uint8_t i = 0; i < count; i++) {
@@ -813,7 +819,7 @@ void hand_in_made_clips(::Song& song, const Clip* only) {
 		edits::AddClip add{project::TrackId{clip.output != nullptr ? clip.output->id().value_or(0) : 0}, made[i].list,
 		                   made[i].index, std::nullopt, id};
 		const std::expected<edits::Inverse, Error> added = [&] {
-			// Its take's facts undo it (Action::add_fact): no step holds the place it writes, but its listing below
+			// No step holds the place it writes: its take's step claims the listing, a linear take's below
 			const edits::RecordNothing recording{song.project};
 			return add.apply(ctx);
 		}();
@@ -830,12 +836,8 @@ void hand_in_made_clips(::Song& song, const Clip* only) {
 		if (made[i].kind == MadeKind::LINEAR_TAKE) {
 			// Its take's step: the instance's pairs join this listing, so undo takes it out with the clip, and redo
 			// lists the clip with it
-			Action* step = actionLogger.step_for(ActionType::RECORD, playback::current_pass());
-			ConsequenceRecord record = step != nullptr ? listing_record(song, id) : nullptr;
-			if (record) {
-				step->add_consequence(std::move(record));
-			}
-			else if (step != nullptr) {
+			edits::ClaimListing listing{id};
+			if (edits::apply_in_pass(ctx, listing, playback::current_pass()) != Error::NONE) {
 				actionLogger.note_record_failed();
 			}
 		}

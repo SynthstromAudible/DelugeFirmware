@@ -21,6 +21,7 @@
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/action/history.h"
 #include "model/channel/instance_copy.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
@@ -459,6 +460,7 @@ void record_take(::Song& song) {
 	}
 	end_taken_recording_starts();
 	actionLogger.close_passes_before(taken_at);
+	model::end_pass_runs_before(taken_at); // their steps are closed already: the runs go with them
 }
 
 void forget_recording_changes(project::ClipId clip) {

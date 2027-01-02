@@ -229,6 +229,9 @@ template <class S>
 [[nodiscard]] std::size_t whole_bytes(const project::Shared<project::ClipPlace>& version) {
 	return version ? sizeof(project::ClipPlace) : 0;
 }
+[[nodiscard]] std::size_t whole_bytes(const project::Shared<project::TakeMark>& version) {
+	return version ? sizeof(project::TakeMark) : 0;
+}
 [[nodiscard]] std::size_t whole_bytes(const project::Shared<project::RowOrder>& version) {
 	return version ? sizeof(project::RowOrder) + version->heap_bytes() : 0;
 }
@@ -812,6 +815,26 @@ void for_each_row_pair(
 			visit(pair);
 		}
 	}
+}
+
+const project::PairsOf<project::TakeRecords>::value_type* take_pair_of(const Action& step,
+                                                                       const project::TakeKey& key) {
+	for (const Consequence* c = step.firstConsequence; c != nullptr; c = c->next) {
+		if (c->type != Consequence::CONSEQUENCE_EDIT) {
+			continue;
+		}
+		const ReversibleEdit* inverse = static_cast<const ConsequenceEdit*>(c)->inverse();
+		if (inverse == nullptr || inverse->merge_key() != MergeKey::RECORD_PAIRS) {
+			continue;
+		}
+		const project::PairsOf<project::TakeRecords>& takes =
+		    static_cast<const RecordPairs*>(inverse)->pairs().of<project::TakeRecords>();
+		if (const auto it = std::ranges::find(takes, key, [](const auto& pair) { return pair.key; });
+		    it != takes.end()) {
+			return &*it;
+		}
+	}
+	return nullptr;
 }
 
 void drop_pairs_of_clips(Action& step, std::span<const project::ClipId> clips) {

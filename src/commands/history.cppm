@@ -75,6 +75,9 @@ public:
 	/// @return A run whose commits are one step while that step is the newest; @p records_behind for a recording pass,
 	///         which may record into its step behind newer ones.
 	[[nodiscard]] Run begin_run(bool records_behind = false);
+	/// @return A recording pass's run for @p owner, the step store's name for the pass: begin_run(true) names the pass
+	///         recording now, and a pass's writes committed after a later pass began name their own.
+	[[nodiscard]] Run begin_run_behind(std::uint32_t owner);
 	/// @return The step @p run's next commit joins: its step while it is the newest and takes more; none otherwise.
 	[[nodiscard]] std::optional<StepId> run_step(const Run& run) const;
 	/// @brief Makes @p transaction's pairs a step, or adds them to @p run's step (keeping each record's first

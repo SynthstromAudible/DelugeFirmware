@@ -16,6 +16,7 @@
  */
 
 #include "playback/playback_handler.h"
+#include "base/error.h"
 #include "base/function_ref.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/message.h"
@@ -49,7 +50,7 @@
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_song_settings.h"
 #include "model/edits/setting_edit.h"
-#include "model/edits/take_facts.h"
+#include "model/edits/take_edits.h"
 #include "model/edits/write_recorder.h"
 #include "model/instrument/kit.h"
 #include "model/mod_controllable/delay_type.h"
@@ -116,6 +117,7 @@ import deluge.dsp.core;
 import deluge.base.contract;
 import deluge.base.text.number_format;
 import deluge.host.midi.control;
+import deluge.project.takes;
 
 using namespace deluge::site::literals;
 
@@ -144,7 +146,7 @@ int32_t tempoKnobMode = 1;
 bool currentlyActioningSwungTickOrResettingPlayPos = false;
 
 PlaybackHandler::PlaybackHandler() {
-	deluge::playback::install_take_handler(); // what a take's undo does to the session and playback
+	deluge::playback::install_take_actions(); // what a take's undo does to the session and playback
 	tapTempoNumPresses = 0;
 	playbackState = 0;
 	analogInTicksPPQN = 24;
@@ -2770,6 +2772,8 @@ void PlaybackHandler::finishTempolessRecording(bool shouldStartPlaybackAgain, in
 	uint32_t ticksLong = 3;
 
 	Action* action = nullptr;
+	// The take's pass: leaving record mode below begins the next one, and the playback it starts is this take's
+	const deluge::playback::RecordingPass pass = deluge::playback::current_pass();
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
@@ -2794,7 +2798,7 @@ void PlaybackHandler::finishTempolessRecording(bool shouldStartPlaybackAgain, in
 				}
 				foundAnyYet = true;
 				uint64_t loopLengthSamples = sampleHolder->getDurationInSamples(true);
-				action = actionLogger.step_for(ActionType::RECORD, deluge::playback::current_pass());
+				action = actionLogger.step_for(ActionType::RECORD, pass);
 
 				ticksLong = setTempoFromAudioClipLength(loopLengthSamples);
 			}
@@ -2831,8 +2835,13 @@ void PlaybackHandler::finishTempolessRecording(bool shouldStartPlaybackAgain, in
 
 		// And remember that this tempoless-record Action included beginning playback, so undoing / redoing it later
 		// will stop and start playback respectively
-		if (action != nullptr && !action->add_fact(deluge::edits::PlaybackBegan{})) {
-			actionLogger.note_record_failed();
+		if (action != nullptr) {
+			deluge::edits::Context ctx{*currentSong, currentSong->project};
+			deluge::edits::MarkTake began{{.kind = deluge::project::TakeKind::Playback},
+			                              deluge::project::TakeMark{.serial = std::to_underlying(pass)}};
+			if (deluge::edits::apply_in_pass(ctx, began, pass) != deluge::Error::NONE) {
+				actionLogger.note_record_failed();
+			}
 		}
 
 		// 0 for the latency: another tempoless record is not about to begin, as one just finished

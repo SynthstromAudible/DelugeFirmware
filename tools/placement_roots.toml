@@ -107,6 +107,7 @@ allow = [
   '^deluge::edits::(SetClipValue|SetClipsTrack|SetControls|SetEffectSetting|SetEngineSetting|SetInstanceClip)$',
   '^deluge::edits::(SetKitParamValue|SetNoteRowKitRow|SetParamValue|SetPatchCable|SetRowMute|SetSetting)$',
   '^deluge::edits::(SetSessionMacro|SetSourceRanges|ShiftInstances)$',
+  '^deluge::edits::(ClaimListing|MarkTake)$',
   '^deluge::edits::SetSongSettings<deluge::edits::reset_param_values\(',
   # The legacy writers, which sdram_sources.txt lists: the render's directories name them only in the save methods of
   # what they write, on the interaction tier; no hot function takes one.

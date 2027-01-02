@@ -127,22 +127,24 @@ private:
 	bool keep_rows_with_midi_input_;
 };
 
-/// @brief Hands a clip's launch state to the clip taking its place (a kit replace's copy), and back on undo. It reverts
-///        after the step's others: the clip it hands to is listed again by then, stopped as an undo lists it.
+/// @brief Hands a clip's launch state to the clip taking its place (a kit replace's copy, a convert's audio clip): it
+///        gives the launch, and writes a take record of the hand-over (project::TakeKind::LaunchHandOver, keyed by
+///        @p to), which the take follower (TakeFollower) follows once the step's other records are back: undone, it
+///        gives @p from its way-back launch; redone, @p to its launch again.
 class ClipLaunchHandOver final : public ReversibleEdit {
 public:
-	/// @param copy_mute The receiving clip takes the other's learned mute command too: the forward apply's, whose step
-	///                  holds the table's versions; its inverses leave the table to them.
+	/// @param copy_mute The receiving clip takes the other's learned mute command too; the step holds the table's
+	///                  versions.
 	/// @param back      The launch state the way back gives @p from (a convert's audio clip starts silent, its
 	///                  original plays on after the undo); none: @p launch.
 	ClipLaunchHandOver(project::ClipId from, project::ClipId to, model::ClipLaunch launch, bool copy_mute,
 	                   std::optional<model::ClipLaunch> back = std::nullopt)
 	    : from_{from}, to_{to}, launch_{launch}, back_{back.value_or(launch)}, copy_mute_{copy_mute} {}
 
-	/// @return The hand-over back; Error::BUG, with nothing changed, when @p to is not listed.
+	/// @return No inverse (its undo is the take record's pair); Error::BUG, with nothing changed, when @p to is not
+	///         listed.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
-	[[nodiscard]] bool versioned() const noexcept override { return copy_mute_; }
-	[[nodiscard]] bool follows_versions() const noexcept override { return true; }
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
 private:

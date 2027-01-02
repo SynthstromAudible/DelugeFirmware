@@ -94,6 +94,12 @@ Run History::begin_run(bool records_behind) {
 	return Run{steps_, steps_.begin_run(records_behind)};
 }
 
+Run History::begin_run_behind(std::uint32_t owner) {
+	RunState state = steps_.begin_run(true);
+	state.owner = owner;
+	return Run{steps_, state};
+}
+
 std::optional<StepId> History::run_step(const Run& run) const {
 	const RunState* const state = run.state_for(steps_);
 	return state != nullptr ? steps_.run_step(*state) : std::nullopt;
