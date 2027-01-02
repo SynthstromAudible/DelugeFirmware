@@ -180,6 +180,8 @@ private:
 	}
 	/// u (1 − |u|). (−1's magnitude wraps, and what's taken away saturates: it comes to 2^-15, near enough its 0)
 	[[gnu::always_inline]] static Two lean_at(Two u) {
+		// These signed lanes wrap on purpose, at −1.
+		// TODO: We know they're technically undefined because of int wrapping not being defined.
 		return u - u.MultiplyRoundFixedQMax(Two{u.a.Absolute(), u.b.Absolute()});
 	}
 	/// v (15 − 10v² + 3v⁴) / 8, as v + v (½w + ⅜w²), w = 1 − v²: every part of it below 1
@@ -234,6 +236,8 @@ private:
 				const Vec8<int32_t> cycle1 = cycle.next();
 				lean = lean_at(tops_down(cycle0, cycle1));
 				const Argon<int16_t> in_bends = lean_levels.in_bends();
+				// These signed lanes wrap on purpose: θ is a phase.
+				// TODO: We know they're technically undefined because of int wrapping not being defined.
 				theta0 = theta0 + products(lean.a, in_bends).template ShiftLeft<6>();
 				theta1 = theta1 + products(lean.b, in_bends).template ShiftLeft<6>();
 			}
