@@ -233,7 +233,7 @@ void RuntimeFeatureSettings::init() {
 	// Shortcut pad names: the 7SEG scrolls the name of what a held shortcut pad edits
 	SetupOnOffSetting(settings[RuntimeFeatureSettingType::ShortcutPadNames],
 	                  STRING_FOR_COMMUNITY_FEATURE_SHORTCUT_PAD_NAMES, "shortcutPadNames",
-	                  RuntimeFeatureStateToggle::Off);
+	                  RuntimeFeatureStateToggle::On);
 
 	// Shortcut Overlay
 	auto& overlay = settings[RuntimeFeatureSettingType::ShortcutOverlay];
