@@ -52,6 +52,7 @@ enum class TimerName {
 	SELECTED_CLIP_PULSE,
 	SELECTED_NOTE_PULSE,
 	NOTE_CLIPBOARD_BLINK,
+	SHORTCUT_PAD_NAME,
 	/// Idle countdown before the screensaver appears, then its frame clock while it shows
 	SCREENSAVER,
 	/// Total number of timers

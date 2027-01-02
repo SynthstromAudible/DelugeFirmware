@@ -137,6 +137,10 @@ void UITimerManager::routine() {
 					soundEditor.blinkShortcut();
 					break;
 
+				case TimerName::SHORTCUT_PAD_NAME:
+					soundEditor.showShortcutPadName();
+					break;
+
 				case TimerName::INTERPOLATION_SHORTCUT_BLINK:
 					automationView.blinkInterpolationShortcut();
 					break;
@@ -187,7 +191,7 @@ void UITimerManager::routine() {
 						automationView.displayAutomation();
 
 						if (getCurrentUI() == &soundEditor) {
-							soundEditor.getCurrentMenuItem()->readValueAgain();
+							soundEditor.displayAutomation();
 						}
 					}
 

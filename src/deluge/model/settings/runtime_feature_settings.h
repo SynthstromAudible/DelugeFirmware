@@ -78,6 +78,7 @@ enum RuntimeFeatureSettingType : uint32_t {
 	MasterGlue,
 	MasterLimiter,
 	EnableArrangerLoop,
+	ShortcutPadNames,
 	MaxElement // Keep as boundary
 };
 

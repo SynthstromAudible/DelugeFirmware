@@ -2,6 +2,8 @@
 #include "gui/ui/sound_editor.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
+#include "gui/l10n/l10n.h"
+#include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
 #include "gui/menu_item/dx/param.h"
 #include "gui/menu_item/file_selector.h"
@@ -1274,6 +1276,8 @@ stopThat:
 }
 
 bool SoundEditor::beginScreen(MenuItem* oldMenuItem) {
+	forgetShortcutPadName(); // It named the screen we're leaving
+
 	MenuItem* currentItem = getCurrentMenuItem();
 	currentItem->beginSession(oldMenuItem);
 
@@ -1433,6 +1437,9 @@ void SoundEditor::selectEncoderAction(int8_t offset) {
 			}
 		}
 
+		// Turning the encoder edits the value, so show that even if the pad is still held
+		hideShortcutPadName();
+
 		item->selectEncoderAction(item->isSubmenu() ? offset : scaledOffset);
 		if (inNoteEditor()) {
 			deluge::gui::noteClipboard.syncPasteItem(); // Show or hide the paste preview for the newly highlighted item
@@ -1547,7 +1554,70 @@ std::tuple<MenuItem*, bool> SoundEditor::get_basic_shortcut_action(int32_t x, in
 
 static const uint32_t shortcutPadUIModes[] = {UI_MODE_AUDITIONING, UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR, 0};
 
+void SoundEditor::shortcutPadHeld(int32_t x, int32_t y) {
+	if (!display->have7SEG() || !runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::ShortcutPadNames)
+	    || getCurrentUI() != this) {
+		return;
+	}
+	namedShortcutX = x;
+	namedShortcutY = y;
+	// kShortPressTime seems like the right length to make sure it's intentional to peak the name,
+	// at the holdtime I triggered it by accident a lot
+	uiTimerManager.setTimerSamples(TimerName::SHORTCUT_PAD_NAME, kShortPressTime);
+}
+
+void SoundEditor::showShortcutPadName() {
+	// The pad may have been released, or another screen opened, since the timer was set
+	if (namedShortcutX == kNoSelection || getCurrentUI() != this) {
+		return;
+	}
+
+	// With multiple ranges, the pad opens the range selection first, so name the parameter that leads to
+	const MenuItem* item = getCurrentMenuItem();
+	if (item == &menu_item::multiRangeMenu) {
+		item = menu_item::multiRangeMenu.menuItemHeadingTo;
+	}
+
+	// Numbered titles keep the text from their first read so make that the 7SEG text in case this is the first one
+	// super hacky to avoid getting stuck with an oled name on 7seg. Alternative would be
+	// rebuilding the title but that introduces lifetime issues for a minor feature so w.e. this works
+	item->getTitle();
+
+	// The 7SEG's own names are cut down to four letters, so get the title in English, as the OLED shows it
+	const l10n::Language* language = l10n::chosenLanguage;
+	l10n::chosenLanguage = &l10n::built_in::english;
+	const std::string name{item->getTitle()};
+	l10n::chosenLanguage = language;
+
+	display->setScrollingText(name.c_str(), 0, 400);
+	shortcutPadNameShowing = true;
+}
+
+void SoundEditor::hideShortcutPadName() {
+	const bool wasShowing = shortcutPadNameShowing;
+	forgetShortcutPadName();
+	if (wasShowing && getCurrentUI() == this) {
+		getCurrentMenuItem()->readValueAgain();
+	}
+}
+
+void SoundEditor::forgetShortcutPadName() {
+	namedShortcutX = kNoSelection;
+	namedShortcutY = kNoSelection;
+	shortcutPadNameShowing = false;
+}
+
+void SoundEditor::displayAutomation() {
+	if (!shortcutPadNameShowing) {
+		getCurrentMenuItem()->readValueAgain();
+	}
+}
+
 ActionResult SoundEditor::potentialShortcutPadAction(int32_t x, int32_t y, bool on) {
+	if (!on && x == namedShortcutX && y == namedShortcutY) {
+		hideShortcutPadName();
+	}
+
 	// Underlying views can forward pads here while the sound editor is open. Apply
 	// this restriction here too, so keyboard/performance shortcuts cannot bypass it.
 	// Settings has no clip parameter context for sound parameter shortcuts.
@@ -1791,6 +1861,7 @@ ActionResult SoundEditor::potentialShortcutPadAction(int32_t x, int32_t y, bool 
 			}
 
 			enterOrUpdateSoundEditor(on);
+			shortcutPadHeld(x, y);
 		}
 	}
 
