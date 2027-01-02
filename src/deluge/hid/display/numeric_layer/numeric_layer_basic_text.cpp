@@ -17,7 +17,6 @@
 
 #include "hid/display/numeric_layer/numeric_layer_basic_text.h"
 #include "gui/ui_timer_manager.h"
-#include "hid/led/indicator_leds.h"
 #include "processing/engines/audio_engine.h"
 
 NumericLayerBasicText::NumericLayerBasicText() {
@@ -30,17 +29,9 @@ NumericLayerBasicText::~NumericLayerBasicText() {
 
 void NumericLayerBasicText::isNowOnTop() {
 	if (blinkSpeed) {
-
-		if (blinkSpeed == 1 && uiTimerManager.isTimerSet(TimerName::LED_BLINK)) {
-			uiTimerManager.setTimerByOtherTimer(TimerName::DISPLAY, TimerName::LED_BLINK);
-			if (!indicator_leds::ledBlinkState[0]) {
-				currentlyBlanked = !currentlyBlanked; // Cheating
-			}
-		}
-		else {
-			int32_t speed = (blinkSpeed == 1 && !currentlyBlanked) ? kInitialFlashTime : kFlashTime;
-			uiTimerManager.setTimer(TimerName::DISPLAY, speed);
-		}
+		// The text keeps its own quick blink. It no longer follows the LED blink timer, which now pulses slowly.
+		int32_t speed = (blinkSpeed == 1 && !currentlyBlanked) ? kInitialFlashTime : kFlashTime;
+		uiTimerManager.setTimer(TimerName::DISPLAY, speed);
 	}
 }
 

@@ -158,6 +158,9 @@ constexpr int32_t kGreyoutSpeed = (300 * 44);
 constexpr int32_t kInitialFlashTime = 250;
 constexpr int32_t kFlashTime = 110;
 constexpr int32_t kFastFlashTime = 60;
+// Half period of the normal (endless) button LED blink: a slower, calmer on/off pulse than the old 110 ms flash.
+// Alerts and counted blinks keep kFastFlashTime.
+constexpr int32_t kLedPulseTime = 350;
 constexpr int32_t kSampleMarkerBlinkTime = 200;
 
 constexpr int32_t kScrollTime = 400;

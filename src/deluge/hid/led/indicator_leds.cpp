@@ -87,21 +87,8 @@ void blinkLed(LED led, uint8_t numBlinks, uint8_t blinkingType, bool initialStat
 	ledBlinkState[blinkingType] = initialState;
 	updateBlinkingLedStates(blinkingType);
 
-	int32_t thisInitialFlashTime;
-	if (blinkingType) {
-		thisInitialFlashTime = kFastFlashTime;
-	}
-	else {
-		if (initialState) {
-			thisInitialFlashTime = kInitialFlashTime;
-		}
-		else {
-			thisInitialFlashTime = kFlashTime;
-		}
-	}
-
 	uiTimerManager.setTimer(static_cast<TimerName>(util::to_underlying(TimerName::LED_BLINK) + blinkingType),
-	                        thisInitialFlashTime);
+	                        blinkingType ? kFastFlashTime : kLedPulseTime);
 }
 
 void ledBlinkTimeout(uint8_t blinkingType, bool forceReset, bool resetToState) {
@@ -114,7 +101,7 @@ void ledBlinkTimeout(uint8_t blinkingType, bool forceReset, bool resetToState) {
 
 	bool anyActive = updateBlinkingLedStates(blinkingType);
 
-	int32_t thisFlashTime = (blinkingType ? kFastFlashTime : kFlashTime);
+	int32_t thisFlashTime = (blinkingType ? kFastFlashTime : kLedPulseTime);
 	if (anyActive) {
 		uiTimerManager.setTimer(static_cast<TimerName>(util::to_underlying(TimerName::LED_BLINK) + blinkingType),
 		                        thisFlashTime);
