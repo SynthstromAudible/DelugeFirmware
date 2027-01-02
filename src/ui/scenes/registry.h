@@ -30,9 +30,8 @@
 /// (`instrument_clip::kInstrumentClipSceneKind`) and `FirstApp + 19` the automation view
 /// (`automation::kAutomationSceneKind`).
 
-#include "ui/shell/scene.h"
-
 import std.compat;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes {
 
@@ -72,7 +71,7 @@ uint16_t assigned_node_ids();
 ///     `tests/integration/ui/scenes/tables_3_spec.cpp`'s `tables_4_items` group and `shortcuts_spec.cpp`'s
 ///     `SHORTCUTS_VERSION_1 layer` group.
 ///
-///   * **`ShellConfig::screensaver_idle_ms` (`ui/shell/shell.h`).** The screensaver's timeout and its off switch,
+///   * **`ShellConfig::screensaver_idle_ms` (`ui/shell/shell.cppm`).** The screensaver's timeout and its off switch,
 ///     `screensaverMode == ScreensaverMode::OFF ? 0 : screensaverTimeoutMinutes *
 ///     60000` -- both live in `FlashStorage`, which `shell::Screensaver` may not read at all (`check_layer_rules.py`'s
 ///     `shell-includes-outside` row), so the port takes one number and spells "off" as `idle_ms == 0`. Pushed from

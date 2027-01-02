@@ -28,11 +28,11 @@
 #include "storage/flash_storage.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/registry.h"
-#include "ui/shell/scene.h" // SceneKind
-#include "ui/widgets/core/style.h"
 
 #include "ui/scenes/menu/context.h"
 import std;
+import deluge.ui.widgets.core.style;
+import deluge.ui.shell.scene;
 
 namespace deluge::gui::ui {
 

@@ -9,13 +9,13 @@
 #include "ui/scenes/menu/nodes/actions.h"
 
 #include "fakes.h"
-#include "ui/widgets/core/response.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include <cstdint>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.response;
 
 using deluge::ui::scenes::bind::PerformanceEditing;
 using deluge::ui::scenes::bind::test::FakeHost;

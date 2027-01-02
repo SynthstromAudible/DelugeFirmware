@@ -21,9 +21,6 @@
 #include "ui/scenes/menu/present.h"
 #include "ui/scenes/profile.h"
 
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
-
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
 #include "model/song/song.h"
@@ -43,6 +40,8 @@
 #include <vector>
 
 import deluge.instruments.classic.patch;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::spec::tables2 {
 

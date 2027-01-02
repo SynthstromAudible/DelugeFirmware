@@ -10,10 +10,10 @@
 #include "ports/engine_host.h"
 #include "ports/legacy_ui_modes.h"
 #include "ports/view.h"
-#include "ui/shell/gesture.h"
 
 #include <cstdint>
 #include <string_view>
+import deluge.ui.shell.gesture;
 
 namespace deluge::ui::scenes::spec {
 

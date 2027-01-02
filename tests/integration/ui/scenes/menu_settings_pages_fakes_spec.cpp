@@ -33,9 +33,6 @@
 #include "ui/scenes/menu/present.h"
 #include "ui/scenes/menu/walk.h"
 #include "ui/scenes/registry.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 
 #include <array>
 #include <cstddef>
@@ -47,9 +44,6 @@
 #include <utility>
 #include <vector>
 
-#include "ui/widgets/oled/value_steps.h"
-#include "ui/widgets/oled/values.h"
-
 import deluge.midi.device_id;
 import deluge.music.core;
 
@@ -59,6 +53,11 @@ import deluge.music.core;
 import deluge.ui.gfx.oled.metrics;
 import deluge.ui.l10n;
 import deluge.serialization.value;
+import deluge.ui.widgets.oled.value_steps;
+import deluge.ui.widgets.oled.values;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::bind::LearnedBinding;

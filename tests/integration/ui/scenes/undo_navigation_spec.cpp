@@ -38,7 +38,6 @@
 #include "support/session_rig.h"
 #include "support/session_song.h"
 #include "ui/scenes/root_kinds.h"
-#include "ui/shell/gesture.h"
 #include "util/menu_entry.h"
 
 #include <cstdint>
@@ -48,6 +47,7 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.shell.gesture;
 
 namespace {
 

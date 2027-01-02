@@ -9,20 +9,20 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/services/clip_transition.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
-#include "ui/shell/surfaces.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/grid/frame.h"
 
 #include <cstdint>
 #include <span>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
+import deluge.ui.shell.surfaces;
 
 namespace bind = deluge::ui::scenes::bind;
 namespace shell = deluge::ui::shell;

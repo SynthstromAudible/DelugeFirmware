@@ -12,7 +12,6 @@
 
 #include "base/notify/notice_queue.h"
 #include "ui/scenes/l10n_bridge.h"
-#include "ui/shell/scene.h"
 
 #include <algorithm>
 #include <array>
@@ -23,6 +22,7 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::spec {
 

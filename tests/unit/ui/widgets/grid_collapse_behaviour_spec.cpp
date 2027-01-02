@@ -1,5 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/grid/row_collapse.h"
 
 #include <algorithm>
 #include <cmath>
@@ -11,6 +10,7 @@
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+import deluge.ui.widgets.grid.row_collapse;
 
 using deluge::ui::gfx::Color;
 using namespace deluge::ui::widgets::grid;

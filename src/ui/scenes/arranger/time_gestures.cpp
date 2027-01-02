@@ -21,14 +21,6 @@
 #include "ui/scenes/services/follow.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/views/grid/arrangement.h"
-#include "ui/views/grid/playhead.h"
-#include "ui/views/grid/track_sidebar.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/frame.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
@@ -39,6 +31,14 @@ import deluge.ui.gfx.color;
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.base.numeric.divide;
 import deluge.base.text.number_format;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.views.grid.arrangement;
+import deluge.ui.views.grid.playhead;
+import deluge.ui.views.grid.track_sidebar;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::arranger {
 

@@ -38,7 +38,6 @@
 #include "storage/flash_storage.h"
 #include "storage/load/instrument_load.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
-#include "ui/shell/gesture.h"
 #include "util/functions.h"
 #include "util/menu_entry.h"
 
@@ -52,6 +51,7 @@
 import std.compat;
 
 import deluge.base.text.number_format;
+import deluge.ui.shell.gesture;
 
 using deluge::storage::load::AcquireSnapshot;
 using deluge::storage::load::instrumentLoad;

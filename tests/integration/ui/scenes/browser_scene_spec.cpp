@@ -58,20 +58,6 @@
 #include "ui/scenes/root_kinds.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 
-#include "ui/shell/notices.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
-#include "ui/views/oled/browser.h"
-#include "ui/views/waveform/peaks.h"
-#include "ui/views/waveform/view.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/style.h"
-#include "ui/widgets/grid/favourites.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/keyboard.h"
-
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -130,7 +116,6 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/view_actions.h"
 #include "ui/scenes/bind/ports/waveforms.h"
-#include "ui/views/waveform/peaks.h"
 #include <expected>
 #include <span>
 #include <utility>
@@ -146,6 +131,19 @@ import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
 import deluge.ui.l10n;
 import deluge.serialization.value;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.grid.favourites;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.keyboard;
+import deluge.ui.views.waveform.peaks;
+import deluge.ui.views.waveform.view;
+import deluge.ui.views.oled.browser;
+import deluge.ui.shell.notices;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using deluge::ui::gfx::Color;
 
@@ -3462,7 +3460,7 @@ describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+S
 		r.open_and_land(context_of(f), BrowserId::MidiDeviceDefinition);
 		const deluge::ui::shell::InputLowering lowering{deluge::ui::scenes::deluge_profile(), {}};
 		const deluge::ui::shell::UiContext ui{lowering.held(), lowering.held_pads(), false, false, 0, lowering.profile(),
-		                                      &lowering};
+		                                      lowering.presses(), lowering.hold_time_ms()};
 		const auto pad = [&](uint8_t x) {
 			return browser_scene().handle(
 			    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad, .x = x, .y = 0, .velocity = 64, .on = true},

@@ -41,13 +41,13 @@
 
 #include "ui/scenes/menu/shortcut_blink.h"
 #include "ui/scenes/menu/shortcuts.h"
-#include "ui/shell/scene.h"
-#include "ui/views/grid/blink.h"
-#include "ui/widgets/grid/effects.h"
-#include "ui/widgets/grid/frame.h"
 import std.compat;
 import deluge.base.numeric.int_limits;
 import deluge.ui.l10n.id;
+import deluge.ui.widgets.grid.effects;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.views.grid.blink;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::menu {
 
@@ -203,7 +203,7 @@ std::optional<Result> MenuPads::handle_pad(MenuCore core, MenuWalk& walk, ValueS
                                            const UiContext& ui) {
 	MenuContext& ctx = core.ctx;
 	MenuState& st = core.st;
-	// The shortcut-pad jump. A `Pad` event is never masked (`ui/widgets/core/frame_context.h`, rule 4), so it always
+	// The shortcut-pad jump. A `Pad` event is never masked (`ui/widgets/core/frame_context.cppm`, rule 4), so it always
 	// arrives here. Legacy's gate (`SoundEditor::potentialShortcutPadAction`) is SHIFT, or an audition held over the
 	// instrument clip view, a UI fact the host puts on the press itself (`UiEvent::shortcut_without_shift`).
 	if (event.kind == UiEvent::Kind::Pad && event.on && (ui.shift || event.shortcut_without_shift)) {

@@ -1,8 +1,5 @@
 #include "libdeluge/control_surface.h"
 #include "support/mocks/fake_surfaces.h"
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/router.h"
 
 #include <array>
 #include <cstddef>
@@ -12,14 +9,16 @@
 #include <utility>
 #include <vector>
 
-#include "ui/shell/scene.h"
-#include "ui/shell/scene_stack.h"
-#include "ui/shell/service.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/input.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.input;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.scene_stack;
+import deluge.ui.shell.service;
 using namespace deluge::ui::shell;
 using deluge::ui::widgets::core::EncoderRole;
 using deluge::ui::widgets::core::InputClaims;
@@ -105,9 +104,9 @@ Result handled_no_actions() {
 /// @brief A `UiContext` built from an `InputLowering`'s live state, as a shell (rather than a
 ///        hand-built spec context) would build one.
 UiContext make_ctx(const InputLowering& lowering) {
-	return UiContext{lowering.held(),   lowering.held_pads(),       lowering.shift(),
-	                 lowering.sticky(), lowering.snapshot().now_ms, lowering.profile(),
-	                 &lowering};
+	return UiContext{lowering.held(),    lowering.held_pads(),       lowering.shift(),
+	                 lowering.sticky(),  lowering.snapshot().now_ms, lowering.profile(),
+	                 lowering.presses(), lowering.hold_time_ms()};
 }
 
 /// @brief Two registered scenes (`kA` on top by default), the mod-knob and global-controls
@@ -208,7 +207,7 @@ describe shell_router("shell::Router", $ {
 			                    r.lowering.sticky(),
 			                    r.lowering.snapshot().now_ms,
 			                    r.lowering.profile(),
-			                    &r.lowering};
+			                    r.lowering.presses(), r.lowering.hold_time_ms()};
 			expect(r.router.route(turn, ctx)).to_be_true();
 			expect(r.log).to_equal(std::vector<std::string>{"global"});
 		}
@@ -226,7 +225,7 @@ describe shell_router("shell::Router", $ {
 		// `UiContext::held` is a reference: each set outlives the context made over it.
 		const auto ctx_with = [&r](const ButtonSet& held) {
 			return UiContext{held, r.lowering.held_pads(), true, r.lowering.sticky(), r.lowering.snapshot().now_ms,
-			                 r.lowering.profile(), &r.lowering};
+			                 r.lowering.profile(), r.lowering.presses(), r.lowering.hold_time_ms()};
 		};
 		expect(r.router.route(turn, ctx_with(learn))).to_be_true();
 		expect(r.log).to_equal(std::vector<std::string>{"global"});

@@ -36,7 +36,6 @@
 #include "storage/load/song_loader.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/services/mod_knobs.h"
-#include "ui/shell/gesture.h"
 
 #include "definitions_cxx.hpp"
 #include "project/clip_address.h"
@@ -47,6 +46,7 @@
 #include "project/setting_group.h"
 #include "ui/controls/knob_focus.h"
 import std.compat;
+import deluge.ui.shell.gesture;
 
 namespace deluge::ports {
 

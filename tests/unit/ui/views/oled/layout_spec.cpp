@@ -1,4 +1,3 @@
-#include "ui/views/oled/detail/layout.h"
 #include "unit/ui/views/oled/support/fixtures.h"
 
 #include "unit/ui/widgets/support/frames.h"
@@ -10,6 +9,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.oled.font;
+import deluge.ui.views.oled.detail.layout;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

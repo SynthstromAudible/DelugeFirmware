@@ -7,8 +7,8 @@
 #include "app/guest.h"
 #include "app/hosts.h"
 #include "app/ui_host.h"
-#include "ui/shell/scene.h"
 #include "util/notify.h"
+import deluge.ui.shell.scene;
 
 namespace deluge::ports {
 

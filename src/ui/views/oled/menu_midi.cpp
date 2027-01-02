@@ -1,17 +1,15 @@
-#include "ui/views/oled/menu_midi.h"
-
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/scroll_text.h"
-#include "ui/widgets/oled/text.h"
-#include "ui/widgets/oled/values.h"
-
+module deluge.ui.views.oled.menu_midi;
 import std.compat;
-
 import deluge.ui.gfx.oled.geometry;
 import deluge.base.text.number_format;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.scroll_text;
+import deluge.ui.widgets.oled.text;
+import deluge.ui.widgets.oled.values;
+import deluge.ui.gfx.oled.font;
 
 namespace deluge::ui::views::oled {
 
@@ -19,9 +17,9 @@ namespace {
 
 /// @brief The first of `drawPixelsForOled`'s three text rows, in @p f's frame-local coordinates.
 ///
-/// `kMidiCommandRowY48` / `kMidiCommandRowY64` (`ui/widgets/core/metrics.h`): legacy's literal canvas row 20 minus the
-/// panel's own `visible_top`, which the frame's origin already carries. It is a *pair* because `visible_top` is 5 on
-/// the 48-row panel and 0 on a 64-row one. Selected from `Style::menu_base_y`, the profile value
+/// `kMidiCommandRowY48` / `kMidiCommandRowY64` (`ui/widgets/core/metrics.cppm`): legacy's literal canvas row 20 minus
+/// the panel's own `visible_top`, which the frame's origin already carries. It is a *pair* because `visible_top` is 5
+/// on the 48-row panel and 0 on a 64-row one. Selected from `Style::menu_base_y`, the profile value
 /// `widgets::oled::output_name` picks its own 48/64 pair with (`ui/widgets/oled/misc.cpp`) -- never from the
 /// framebuffer's height, so a mismatched (Style, Geometry) pair cannot disagree.
 int32_t command_row0_y(const widgets::oled::OledFrame& f) {

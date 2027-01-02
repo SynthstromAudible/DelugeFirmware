@@ -5,10 +5,6 @@
 #include "fake_slice_ops.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
-
 #include "support/slicer_scene_fixtures.h"
 
 // NOT `support/card_access.h`; the omission is deliberate. Nothing here drives a listing, and the
@@ -33,6 +29,9 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using deluge::ui::gfx::Color;
 

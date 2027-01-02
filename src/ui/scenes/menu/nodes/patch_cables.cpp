@@ -42,17 +42,6 @@
 #include "ui/scenes/profile.h"
 
 #include "base/notify/notice_queue.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/views/oled/menu.h"
-#include "ui/views/oled/menu_cables.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/list.h"
-#include "ui/widgets/oled/value_steps.h"
-#include "ui/widgets/oled/values.h"
 
 #include "instruments/classic/cable_acceptance.h"
 #include "instruments/classic/cable_codec.h"
@@ -67,6 +56,17 @@ import deluge.base.text.number_format;
 import deluge.ui.l10n;
 import deluge.instruments.classic.params;
 import deluge.instruments.classic.patch;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.list;
+import deluge.ui.widgets.oled.value_steps;
+import deluge.ui.widgets.oled.values;
+import deluge.ui.views.oled.menu;
+import deluge.ui.views.oled.menu_cables;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::menu::nodes {
 

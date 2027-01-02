@@ -1,5 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/oled/objects.h"
 
 #include <array>
 #include <cstdint>
@@ -9,6 +8,7 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+import deluge.ui.widgets.oled.objects;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;

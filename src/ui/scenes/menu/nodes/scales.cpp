@@ -21,15 +21,9 @@
 #include "ui/scenes/menu/nodes/scales.h"
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/nodes/detail.h"
-#include "ui/shell/scene.h"
-#include "ui/views/oled/menu.h"
 
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
-
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/list.h"
 
 #include "project/device_settings.h"
 #include "project/song.h"
@@ -40,6 +34,11 @@ import std.compat;
 import deluge.music.core;
 import deluge.ui.gfx.oled.icons;
 import deluge.base.text.number_format;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.list;
+import deluge.ui.views.oled.menu;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::menu::nodes {
 

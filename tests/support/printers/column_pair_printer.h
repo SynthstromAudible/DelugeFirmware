@@ -18,10 +18,10 @@
 #pragma once
 
 #include "support/printers/color_printer.h"
-#include "ui/shell/surfaces.h"
 
 #include <cstdint>
 #include <ostream>
+import deluge.ui.shell.surfaces;
 
 /// @file
 /// @brief Prints a main-grid column pair in a failed CppSpec comparison, alone or as a container element.
@@ -29,7 +29,7 @@
 /// CppSpec prints a value through `operator<<` when argument-dependent lookup finds one, and a type it cannot stream
 /// as its address. The operator lives in the type's own namespace so that lookup finds it from inside CppSpec. Every
 /// spec that compares the type includes this header: whether a type streams is decided once per type in a binary, so
-/// a spec linked with others that print the same type must agree with them. `ui/shell/surfaces.h` reaches a C struct
+/// a spec linked with others that print the same type must agree with them. `ui/shell/surfaces.cppm` reaches a C struct
 /// with a `context` member, which CppSpec's `context` macro breaks, so include this before `cppspec.hpp`.
 namespace deluge::ui::shell {
 

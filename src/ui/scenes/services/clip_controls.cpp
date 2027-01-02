@@ -7,10 +7,10 @@
 #include "ui/scenes/services/clip_notices.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/note_edit_session.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/widgets/core/led_frame.h"
 import std.compat;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::services {
 

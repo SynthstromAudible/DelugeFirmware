@@ -6,19 +6,8 @@
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "support/mocks/fake_surfaces.h"
-#include "ui/shell/notices.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 
 #include "support/golden_update.h"
-#include "ui/shell/surfaces.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/grid/frame.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -42,6 +31,17 @@
 #include "cppspec.hpp"
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.shell.notices;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
+import deluge.ui.shell.surfaces;
 
 /// Level 2 of the UI test harness: drive the real `Shell` over `FakeSurfaceSet` from a
 /// UI script, write `.pbm`/`.state` snapshots, and diff them against the recorded goldens.
@@ -73,12 +73,12 @@ using deluge::ui::shell::ShellConfig;
 ///
 ///   * `config` -- the `ShellConfig` the run's `Shell` is built with. Without it the default would apply,
 ///   `screensaver_idle_ms` would be 0, and
-///     `shell::Screensaver` would be **off in every level-2 script** (`ui/shell/screensaver.h`:
+///     `shell::Screensaver` would be **off in every level-2 script** (`ui/shell/shell/screensaver.cppm`:
 ///     "`idle_ms == 0` disables the service outright"). Nothing a script can type turns it on.
 ///   * `after_construct` -- run once, after the `Shell` exists and before `init()`/`boot()`.
 ///     `ui::scenes::services::ModKnobs`, `GlobalControls` and `MidiLearn` are each constructed from
 ///     `SceneStack&` and `InputLowering&`, and the only instances of those two are the ones the
-///     `Shell` **owns** (`ui/shell/shell.h`'s `stack_`, `lowering_`) -- so a real service cannot be
+///     `Shell` **owns** (`ui/shell/shell.cppm`'s `stack_`, `lowering_`) -- so a real service cannot be
 ///     built until the shell it serves already exists. This hook is where a caller closes that
 ///     loop: construct the three here over `shell.stack()`/`shell.lowering()` and install them
 ///     with `Shell::set_services`, which is what an application's own boot does. See
@@ -312,7 +312,7 @@ inline std::optional<deluge::base::notify::Notice::Kind> notice_kind_by_name(std
 
 /// @brief The name of the LED a `LedFrame` entry declares.
 ///
-/// `LedId` values equal `ButtonId` values for every LED under a button (the rule `ui/shell/leds.h` states,
+/// `LedId` values equal `ButtonId` values for every LED under a button (the rule `ui/shell/leds.cppm` states,
 /// which `Shell::derive_leds` relies on to index the board's LED arrays by the id itself), so the
 /// declaration keys straight into `button_name()` -- no board-profile table to reverse.
 /// @param id The declared LED.

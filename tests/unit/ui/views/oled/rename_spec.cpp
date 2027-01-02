@@ -1,6 +1,3 @@
-#include "ui/views/oled/rename.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/text_edit.h"
 #include "unit/ui/views/oled/support/fixtures.h" // IWYU pragma: keep — declares namespace deluge::ui::views::oled::test, which a using-directive names
 
 #include "unit/ui/widgets/support/frames.h"
@@ -9,6 +6,9 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.text_edit;
+import deluge.ui.views.oled.rename;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

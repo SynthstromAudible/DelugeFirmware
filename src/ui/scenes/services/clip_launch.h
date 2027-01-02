@@ -19,9 +19,9 @@
 #include "ui/scenes/bind/ports/launch_actions.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/services/record_arming.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::services {
 

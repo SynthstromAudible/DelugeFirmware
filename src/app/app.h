@@ -11,10 +11,10 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/scenes/services/note_edit_session.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 
 import std;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 namespace deluge::app {
 

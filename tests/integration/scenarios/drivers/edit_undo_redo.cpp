@@ -194,8 +194,6 @@
 #include "ui/scenes/root_kinds.h"
 #include "ui/scenes/services/note_turns.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
 #include "util/notify.h"
 #include "util/output_trace.h"
 #include "util/render_model_writes.h"
@@ -271,6 +269,8 @@ import deluge.instruments.classic.patch;
 import deluge.serialization.schema;
 import deluge.serialization.value;
 import deluge.note_devices.arp.params;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
 
 /// @return @p output's arrangement instances in the current song, as every reader reads them.
 [[nodiscard]] static deluge::model::InstanceList arranged(const Output& output) {

@@ -6,10 +6,10 @@
 #include "project/note_probability.h"
 #include "ui/scenes/services/drum_alert.h"
 #include "ui/scenes/services/note_readout.h"
-#include "ui/shell/gesture.h"
 
 import std.compat;
 import deluge.base.containers.fixed_vector;
+import deluge.ui.shell.gesture;
 
 namespace deluge::ui::scenes::services {
 

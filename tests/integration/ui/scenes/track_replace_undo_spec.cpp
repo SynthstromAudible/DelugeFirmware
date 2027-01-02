@@ -85,10 +85,10 @@
 #include <utility>
 
 #include "ui/scenes/root_kinds.h"
-#include "ui/shell/gesture.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.shell.gesture;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace ar = deluge::ui::test::arranger;

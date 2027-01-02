@@ -13,7 +13,6 @@
 #include "support/song_fixture.h"
 
 #include "support/printers/pad_flash_printer.h"
-#include "ui/widgets/grid/frame.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include <algorithm>
@@ -25,6 +24,7 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.grid.frame;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

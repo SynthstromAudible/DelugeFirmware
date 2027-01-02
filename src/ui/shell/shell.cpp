@@ -1,30 +1,29 @@
-#include "ui/shell/shell.h"
-
+module;
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
 #include "libdeluge/control_surface.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/leds.h"
-#include "ui/shell/notices.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/service.h"
-#include "ui/shell/surfaces.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/style.h"
-#include "ui/widgets/grid/effects.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/oled/frame.h"
 
+module deluge.ui.shell.shell;
 import std.compat;
-
 import deluge.ui.gfx.grid.tween;
 import deluge.base.text.number_format;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.grid.effects;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.leds;
+import deluge.ui.shell.notices;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.service;
+import deluge.ui.shell.surfaces;
 
 namespace deluge::ui::shell {
 
@@ -34,8 +33,8 @@ using base::notify::Dirty;
 
 /// @brief Legacy's full greyout strength, as `ui::widgets::grid::greyout`'s `amount` argument.
 ///
-/// The toolkit's `amount` *is* legacy's `greyProportion` (`ui/widgets/grid/effects.h`: "Legacy's `greyProportion`, the
-/// argument `Color::grey_out` takes"), and `greyProportion` is not the 0..1 float the callers pass --
+/// The toolkit's `amount` *is* legacy's `greyProportion` (`ui/widgets/grid/effects.cppm`: "Legacy's `greyProportion`,
+/// the argument `Color::grey_out` takes"), and `greyProportion` is not the 0..1 float the callers pass --
 /// `setGreyoutAmount(float)` scales it: `greyProportion = newAmount * 6500000`
 /// (`origin/main:src/deluge/hid/led/pad_leds.cpp`). Every place that greys a whole view outright asks for the full
 /// amount, `setGreyoutAmount(1)` (`PadLEDs::reassessGreyout` (`origin/main:src/deluge/hid/led/pad_leds.h`)'s instant
@@ -132,7 +131,7 @@ bool same_indicator(const widgets::core::KnobIndicator& a, const widgets::core::
 
 /// @brief How many knob indicators the board has: `IndicatorId::Lower` and `::Upper`.
 ///
-/// `IndicatorId` (`ui/widgets/core/led_frame.h`) declares no `Count`, and `LedFrame::indicator_in_range`
+/// `IndicatorId` (`ui/widgets/core/led_frame.cppm`) declares no `Count`, and `LedFrame::indicator_in_range`
 /// hardcodes this same "2" privately -- this is the shell's own name for that same fact, not a
 /// duplicate source of truth to keep in sync with a differently-spelled one.
 constexpr uint8_t kIndicatorCount = 2;
@@ -295,7 +294,7 @@ void Shell::init(SceneId initial) {
 
 void Shell::boot() {
 	// No `init()` call: nothing goes on the stack here, so the panels stay blank until the
-	// application pushes its own root. See the header for why `boot()` puts up no splash.
+	// application pushes its own root. See `shell.cppm` for why `boot()` puts up no splash.
 	for (OledSurface& s : surfaces_.oled()) {
 		s.gate.request_repaint();
 	}
@@ -693,7 +692,7 @@ void Shell::tick(uint32_t now_ms) {
 	// requests those decisions consumed are cleared *here* rather than at the bottom of the tick.
 	// Steps 7 and 8 below both run `router_.apply()`, and a `Repaint`/`RepaintAll` either of them
 	// produces must survive to be acted on -- clearing after them set and wiped it inside one tick
-	// with no reader in between. See the "Repaint requests" invariant on `Shell` (`shell.h`).
+	// with no reader in between. See the "Repaint requests" invariant on `Shell` (`shell.cppm`).
 	router_.clear_repaint_requests();
 	audit_ownership();
 	// 7. Navigation derived from what this tick's render observed.
@@ -718,7 +717,7 @@ void Shell::tick(uint32_t now_ms) {
 		}
 	}
 	// And the grid, for the identical reason. Not folded into the loop above because the grid has
-	// no `SurfaceRole` to look up (`SurfaceRole` in `ui/shell/profile.h`) -- `RepaintAll` is the only action that
+	// no `SurfaceRole` to look up (`SurfaceRole` in `ui/shell/profile.cppm`) -- `RepaintAll` is the only action that
 	// reaches it, through `grid_repaint_requested()`. Without this line the flag is read by the
 	// next tick's step 6 but nothing makes that tick happen any sooner: today `RepaintAll` always
 	// sets the OLED flags as well, so the loop above arms a wake and the grid comes along with it,
@@ -893,7 +892,8 @@ UiContext Shell::make_context(uint32_t now_ms) const {
 	    .sticky = lowering_.sticky(),
 	    .now_ms = now_ms,
 	    .profile = profile_,
-	    .lowering = &lowering_,
+	    .presses = lowering_.presses(),
+	    .hold_time_ms = lowering_.hold_time_ms(),
 	    .acceleration_clock_ms = lowering_.acceleration_clock_ms(),
 	    .reads_board = reads_board_,
 	};
@@ -1078,7 +1078,7 @@ size_t Shell::grid_base() const {
 }
 
 bool Shell::render_oled(OledSurface& s) {
-	// A surface with no style cannot be drawn (`surfaces.h`: "such a surface must not be
+	// A surface with no style cannot be drawn (`surfaces.cppm`: "such a surface must not be
 	// rendered"), and a board profile that leaves one null is a profile bug, not a frame to guess
 	// the metrics for.
 	if (s.style == nullptr) {
@@ -1125,7 +1125,7 @@ bool Shell::render_oled(OledSurface& s) {
 		// Exactly one scene per pass owns the tick's input, and it is the same one the router hands
 		// events to: the input-frontmost scene (`Scene::input_transparent`). Everything else in the
 		// pass -- beneath it, or a passive layer above it -- draws with `InputMask::none()`, so its
-		// widgets still paint but read 0/false and claim nothing (`ui/widgets/oled/frame.h`, `root_frame`'s
+		// widgets still paint but read 0/false and claim nothing (`ui/widgets/oled/frame.cppm`, `root_frame`'s
 		// `mask` note). Keying this on the *topmost* scene instead would let a console line or the
 		// working animation, which route nothing, deafen the view they are drawn over.
 		const widgets::core::InputMask mask =
@@ -1281,7 +1281,7 @@ void Shell::render_grid(uint32_t now_ms) {
 
 	// The greyout, at full strength or part way through its fade: last, and once, since
 	// `ui::widgets::grid::greyout` mutates the grid rather than tinting on the way out, so anything painted after it
-	// would escape the tint (`ui/widgets/grid/effects.h`'s warning). `InputMask::none()`: an effect pass paints, it
+	// would escape the tint (`ui/widgets/grid/effects.cppm`'s warning). `InputMask::none()`: an effect pass paints, it
 	// does not consume input.
 	if (const std::optional<std::pair<widgets::grid::GreyoutMask, int32_t>> grey = greyout_drawn(now_ms)) {
 		ui::widgets::grid::GridFrame frame =

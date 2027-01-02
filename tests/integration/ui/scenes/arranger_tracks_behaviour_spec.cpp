@@ -27,11 +27,10 @@
 #include <string>
 #include <vector>
 
-#include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
 
 namespace ab = deluge::ui::test::arranger_behaviour;
 namespace ar = deluge::ui::test::arranger;

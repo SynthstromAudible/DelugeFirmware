@@ -1,12 +1,10 @@
-#include "ui/shell/leds.h"
-
-#include "ui/shell/scene.h"
-#include "ui/shell/service.h"
-#include "ui/shell/surfaces.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/metrics.h"
-
+module deluge.ui.shell.leds;
 import std.compat;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.service;
+import deluge.ui.shell.surfaces;
 
 namespace deluge::ui::shell {
 

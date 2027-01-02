@@ -46,9 +46,9 @@
 #include "ui/scenes/rename/rename_scene.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/scenes/slicing/slicer_scene.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes {
 

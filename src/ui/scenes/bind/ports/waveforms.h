@@ -5,9 +5,9 @@
 
 #include "project/clip_address.h"
 #include "project/instrument_slot.h"
-#include "ui/views/waveform/peaks.h"
 
 import std.compat;
+import deluge.ui.views.waveform.peaks;
 
 namespace deluge::ui::scenes::bind {
 

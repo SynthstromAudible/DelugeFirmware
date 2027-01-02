@@ -1,19 +1,16 @@
-#include "ui/views/oled/engines.h"
-
-#include "ui/views/oled/detail/layout.h"
-#include "ui/widgets/oled/cycles.h"
-#include "ui/widgets/oled/fields.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/graphs.h"
-#include "ui/widgets/oled/marks.h"
-#include "ui/widgets/oled/objects.h"
-#include "ui/widgets/oled/text.h"
-#include "ui/widgets/oled/waveform.h"
-
+module deluge.ui.views.oled.engines;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
+import deluge.ui.widgets.oled.cycles;
+import deluge.ui.widgets.oled.fields;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.graphs;
+import deluge.ui.widgets.oled.marks;
+import deluge.ui.widgets.oled.objects;
+import deluge.ui.widgets.oled.text;
+import deluge.ui.widgets.oled.waveform;
+import deluge.ui.views.oled.detail.layout;
 
 namespace deluge::ui::views::oled {
 

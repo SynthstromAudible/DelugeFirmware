@@ -63,7 +63,7 @@
 ///
 /// The whole of `renderOLED`: the routing diagram and the BI/UNI box are `ui::widgets::oled::routing_chain` and
 /// `ui::widgets::oled::segmented_switch`, the number is `ui::widgets::oled::show_cable_strength`
-/// (`ui/widgets/oled/routing.h`), transcribed coordinate for coordinate and pinned byte-for-byte against legacy in
+/// (`ui/widgets/oled/routing.cppm`), transcribed coordinate for coordinate and pinned byte-for-byte against legacy in
 /// `tests/unit/ui/widgets/routing_spec.cpp`. The scenes layer may not call an `OledFrame` primitive
 /// (`scripts/check_layer_rules.py`'s `scenes-no-frame-primitives`), so the drawing lives in the toolkit and this page
 /// composes it. The number's digits are the exact value, where legacy's build truncates.
@@ -85,18 +85,18 @@
 #include "instruments/classic/cables.h"
 #include "plugin/types/param_mapping.h"
 #include "ui/scenes/bind/ports/write_sink.h"
-#include "ui/shell/profile.h"
-#include "ui/views/oled/menu.h"
-#include "ui/views/oled/menu_cables.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/oled/list.h"
-#include "ui/widgets/oled/values.h"
 
 import std.compat;
 import deluge.instruments.classic.params;
 import deluge.instruments.classic.patch;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.oled.list;
+import deluge.ui.widgets.oled.values;
+import deluge.ui.views.oled.menu;
+import deluge.ui.views.oled.menu_cables;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::menu::nodes {
 

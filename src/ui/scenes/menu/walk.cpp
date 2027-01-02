@@ -35,11 +35,11 @@
 #include "ui/scenes/menu/nodes/sound_fx.h"
 #include "ui/scenes/menu/present.h"
 #include "ui/scenes/menu/value_session.h"
-#include "ui/shell/scene.h"
-#include "ui/widgets/oled/columns.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
+import deluge.ui.widgets.oled.columns;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::menu {
 

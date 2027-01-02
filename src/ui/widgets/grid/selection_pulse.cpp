@@ -1,7 +1,5 @@
-#include "ui/widgets/grid/selection_pulse.h"
-
+module deluge.ui.widgets.grid.selection_pulse;
 import std.compat;
-
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
 

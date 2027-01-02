@@ -16,7 +16,7 @@ namespace deluge::ui::scenes::services {
 /// @brief What the readout shows: a value a turn of the same family changes while it is up, or anything else.
 enum class ReadoutKind : uint8_t { General, Probability, Iterance, Fill };
 
-/// @brief Legacy's `PopupType` value for @p kind, numbered as `ui/shell/notices.h` mirrors it: GENERAL 1,
+/// @brief Legacy's `PopupType` value for @p kind, numbered as `ui/shell/notices.cppm` mirrors it: GENERAL 1,
 ///        PROBABILITY 3, ITERANCE 4, FILL 5.
 [[nodiscard]] constexpr uint8_t popup_type_of(ReadoutKind kind) {
 	switch (kind) {

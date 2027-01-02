@@ -1,9 +1,7 @@
-#include "ui/widgets/grid/zoom_transition.h"
-#include "ui/widgets/grid/frame.h"
-
+module deluge.ui.widgets.grid.zoom_transition;
 import std.compat;
-
 import deluge.ui.gfx.grid.tween;
+import deluge.ui.widgets.grid.frame;
 
 namespace deluge::ui::widgets::grid {
 

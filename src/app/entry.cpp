@@ -22,10 +22,10 @@
 #include "processing/stem_export/stem_export.h"
 #include "runtime/app_loop.h"
 #include "storage/load/song_loader.h"
-#include "ui/shell/profiles/deluge.h" // kGraphicsRoutineMs
-#include "ui/shell/shell.h"
 
 import std;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.shell;
 
 namespace {
 

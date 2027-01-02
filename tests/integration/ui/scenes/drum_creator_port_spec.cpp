@@ -47,12 +47,10 @@
 
 #include "storage/multi_range/multisample_range.h"
 
-#include "ui/shell/gesture.h"
-
-#include "ui/shell/profile.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
 
 namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;

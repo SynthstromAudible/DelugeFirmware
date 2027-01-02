@@ -1,7 +1,28 @@
 # deluge_ui_shell — surfaces, scene stack, input lowering, services, tick, flush.
 # May include ui/shell/**, ui/**, ui/gfx/**, base/**, libdeluge/**, midi/** (the MIDI protocol library, for
 # `midi::DeviceId`) and the standard library only.
-add_library(deluge_ui_shell STATIC profile.cpp surfaces.cpp board_surfaces.cpp scene_stack.cpp input_lowering.cpp router.cpp notices.cpp leds.cpp shell.cpp screensaver.cpp loading_scene.cpp profiles/deluge.cpp profiles/test_board.cpp)
+add_library(deluge_ui_shell STATIC profile.cpp surfaces.cpp board_surfaces.cpp scene_stack.cpp input_lowering.cpp router.cpp notices.cpp leds.cpp shell.cpp shell/screensaver.cpp loading_scene.cpp profiles/deluge.cpp profiles/test_board.cpp)
+target_sources(deluge_ui_shell PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
+    board_surfaces.cppm
+    gesture.cppm
+    host_forwards.cppm
+    input_lowering.cppm
+    leds.cppm
+    loading_scene.cppm
+    notices.cppm
+    profile.cppm
+    profiles/deluge.cppm
+    profiles/test_board.cppm
+    router.cppm
+    scene.cppm
+    scene_stack.cppm
+    service.cppm
+    shell.cppm
+    shell/mirror.cppm
+    shell/screensaver.cppm
+    surfaces.cppm
+)
+target_compile_features(deluge_ui_shell PUBLIC cxx_std_23)
 target_include_directories(deluge_ui_shell PUBLIC ${SHARED_INCLUDE})
 # <libdeluge/...> boundary headers. Spelled relative to this file (not ${CMAKE_SOURCE_DIR}/include,
 # which only resolves to the repo's include/ when this is built from the top-level project --

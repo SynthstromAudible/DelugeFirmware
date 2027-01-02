@@ -20,7 +20,6 @@
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/services/global_controls.h"
 
-#include "ui/shell/profile.h"
 #include <cstdint>
 
 #include "ui/scenes/bind/ports/audio_facts.h"
@@ -32,6 +31,7 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.shell.profile;
 
 namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;

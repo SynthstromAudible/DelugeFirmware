@@ -1,6 +1,5 @@
 #include "ui/scenes/automation/value_scale.h"
 #include "ui/scenes/bind/ports/automation_types.h"
-#include "ui/widgets/grid/columns.h"
 
 #include <array>
 #include <cstdint>
@@ -13,6 +12,7 @@
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.grid.columns;
 
 using namespace deluge::ui::scenes::automation;
 namespace grid = deluge::ui::widgets::grid;

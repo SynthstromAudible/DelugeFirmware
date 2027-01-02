@@ -17,9 +17,6 @@
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/services/note_edit_session.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/scene.h"
 
 #include "fakes.h"
 
@@ -32,6 +29,9 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.scene;
 
 namespace project = deluge::project;
 namespace bind = deluge::ui::scenes::bind;

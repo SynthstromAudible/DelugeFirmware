@@ -1,9 +1,9 @@
 // clang-format off
 #include "ui/scenes/services/song_readouts.h"
-#include "ui/shell/scene.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.shell.scene;
 
 using deluge::ui::scenes::services::KeyShown;
 using deluge::ui::scenes::services::ReadoutHost;

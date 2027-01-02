@@ -8,10 +8,10 @@
 ///
 /// Usage: <host tree>/unit/ui/widgets/Debug/StarfieldPreview [numFrames]
 
-#include "ui/widgets/oled/starfield.h"
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+import deluge.ui.widgets.oled.starfield;
 
 using deluge::ui::widgets::oled::Starfield;
 

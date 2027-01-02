@@ -4,9 +4,9 @@
 #include "processing/engines/audio_engine.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/ports/vu_meter.h"
-#include "ui/widgets/grid/columns.h"
 
 import std.compat;
+import deluge.ui.widgets.grid.columns;
 
 namespace deluge::ports {
 namespace {

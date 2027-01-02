@@ -8,7 +8,7 @@ import std.compat;
 
 namespace deluge::ui::scenes::instrument_clip {
 
-/// @brief A popup's words and its legacy `PopupType`, as a bare number (`shell/notices.h`).
+/// @brief A popup's words and its legacy `PopupType`, as a bare number (`shell/notices.cppm`).
 struct NotePopup {
 	std::string text;
 	uint8_t popup_type = 1;

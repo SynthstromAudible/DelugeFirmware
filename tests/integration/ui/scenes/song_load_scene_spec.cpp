@@ -21,12 +21,6 @@
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/song_load/song_load_scene.h"
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 
 #include "fakes.h"
 #include <cstddef>
@@ -44,6 +38,12 @@
 #include "support/spec_main.h"
 
 import deluge.ui.l10n.id;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 namespace {
 
@@ -121,8 +121,9 @@ struct Opened {
 template <class SceneT>
 deluge::ui::shell::Result shift_save(SceneT& scene) {
 	const deluge::ui::shell::InputLowering lowering{deluge::ui::scenes::deluge_profile(), {}};
-	const deluge::ui::shell::UiContext ctx{lowering.held(), lowering.held_pads(), true, false, 0, lowering.profile(),
-	                                       &lowering};
+	const deluge::ui::shell::UiContext ctx{
+	    lowering.held(),    lowering.held_pads(),   true, false, 0, lowering.profile(),
+	    lowering.presses(), lowering.hold_time_ms()};
 	return scene.handle(deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Button,
 	                                               .on = true,
 	                                               .button = deluge::ui::shell::ButtonId::Save},

@@ -1,7 +1,6 @@
-#include "ui/widgets/core/knob_indicator.h"
-#include "ui/widgets/core/led_frame.h"
-
+module deluge.ui.widgets.core.knob_indicator;
 import std.compat;
+import deluge.ui.widgets.core.led_frame;
 
 namespace deluge::ui::widgets::core {
 

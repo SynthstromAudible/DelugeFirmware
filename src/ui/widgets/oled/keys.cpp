@@ -1,9 +1,7 @@
-#include "ui/widgets/oled/keys.h"
-#include "ui/widgets/oled/frame.h"
-
+module deluge.ui.widgets.oled.keys;
 import std.compat;
-
 import deluge.ui.gfx.oled.geometry;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::widgets::oled {
 

@@ -20,12 +20,6 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/services/global_controls.h"
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/scene_stack.h"
 
 #include "support/current_song.h"
 #include "support/printers/transport_action_printer.h"
@@ -36,10 +30,15 @@
 #include <string>
 #include <vector>
 
-#include "ui/widgets/core/input.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.scene_stack;
 
 namespace bind = deluge::ui::scenes::bind;
 namespace spec = deluge::ui::scenes::spec;
@@ -88,7 +87,14 @@ struct TurnRig {
 		UiEvent e{UiEvent::Kind::Encoder};
 		e.encoder = deluge::ui::widgets::core::EncoderRole::Tempo;
 		e.delta = delta;
-		const UiContext ctx{held, lowering.held_pads(), shift, sticky, 1'000, lowering.profile(), &lowering};
+		const UiContext ctx{held,
+		                    lowering.held_pads(),
+		                    shift,
+		                    sticky,
+		                    1'000,
+		                    lowering.profile(),
+		                    lowering.presses(),
+		                    lowering.hold_time_ms()};
 		return gc.handle(e, ctx).handled ? "taken" : "declined";
 	}
 

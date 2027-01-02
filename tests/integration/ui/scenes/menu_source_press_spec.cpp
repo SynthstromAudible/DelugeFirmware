@@ -24,11 +24,6 @@
 #include "ui/scenes/registry.h"
 
 #include "base/notify/notice_queue.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 
 #include "modulation/params/param.h"
 #include "modulation/patch/patch_cable.h"
@@ -40,11 +35,6 @@
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
-#include "ui/views/oled/menu.h"
-#include "ui/views/oled/menu_cables.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/oled/list.h"
-#include "ui/widgets/oled/values.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "support/menu_context.h"
@@ -62,6 +52,16 @@
 #include "support/spec_main.h"
 
 import deluge.instruments.classic.patch;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.oled.list;
+import deluge.ui.widgets.oled.values;
+import deluge.ui.views.oled.menu;
+import deluge.ui.views.oled.menu_cables;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

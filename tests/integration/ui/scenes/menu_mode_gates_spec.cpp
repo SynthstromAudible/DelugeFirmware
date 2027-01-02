@@ -40,9 +40,6 @@
 #include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/registry.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 #include "storage/flash_storage.h"
 #include "support/feature_setting.h"
@@ -59,6 +56,9 @@
 #include "cppspec.hpp"
 
 #include "support/spec_main.h"
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace {
 

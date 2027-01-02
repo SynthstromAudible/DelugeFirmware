@@ -17,15 +17,9 @@
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 
 #include "support/fake_host_rig.h"
 #include "support/mocks/fake_surfaces.h"
-#include "ui/widgets/core/input.h"
 
 #include <array>
 #include <cstddef>
@@ -34,6 +28,12 @@
 #include <string>
 
 import deluge.ui.l10n;
+import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 namespace deluge::ui::scenes::spec {
 

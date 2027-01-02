@@ -17,10 +17,9 @@
 #include <string>
 #include <string_view>
 
-#include "ui/shell/profile.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.shell.profile;
 
 namespace {
 

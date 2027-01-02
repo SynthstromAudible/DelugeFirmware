@@ -33,9 +33,9 @@
 #include "modulation/action/action_type.h"
 #include "project/param_address.h"
 #include "ui/scenes/services/setting_names.h"
-#include "ui/shell/gesture.h"
 import std.compat;
 import deluge.ui.l10n;
+import deluge.ui.shell.gesture;
 
 namespace deluge::ports {
 namespace {

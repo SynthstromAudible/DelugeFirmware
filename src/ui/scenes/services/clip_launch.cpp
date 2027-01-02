@@ -4,15 +4,15 @@
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
 #include "ui/scenes/bind/ports/session_facts.h"
-#include "ui/shell/profile.h"
 
 #include "base/notify/notice_queue.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
 
 import deluge.base.text.number_format;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::services {
 

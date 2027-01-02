@@ -1,7 +1,6 @@
-#include "ui/views/oled/slicer_count.h"
-
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/popup.h"
+module deluge.ui.views.oled.slicer_count;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.popup;
 
 namespace deluge::ui::views::oled {
 

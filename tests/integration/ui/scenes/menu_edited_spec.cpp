@@ -50,7 +50,6 @@
 #include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/root_kinds.h"
-#include "ui/shell/scene.h"
 
 #include "support/feature_setting.h"
 #include "support/global_guest_menu.h"
@@ -71,6 +70,7 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.shell.scene;
 
 namespace {
 

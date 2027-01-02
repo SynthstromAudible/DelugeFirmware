@@ -6,11 +6,6 @@
 #include "app/ui_host.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/service.h"
-#include "ui/shell/shell.h"
 
 #include "libdeluge/control_surface.h"
 
@@ -18,6 +13,11 @@
 #include "support/spec_main.h"
 
 import std.compat;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.service;
+import deluge.ui.shell.shell;
 
 extern "C" void host_script_push_event(DelugeInputEventKind kind, uint8_t x, uint8_t y, int16_t value);
 

@@ -23,23 +23,23 @@
 #include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/scale_outcome.h"
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/views/grid/note_keyboard.h"
-#include "ui/views/grid/playhead.h"
-#include "ui/views/oled/clip_name.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
 
 import deluge.music.core;
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.grid.note_keyboard;
+import deluge.ui.views.grid.playhead;
+import deluge.ui.views.oled.clip_name;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::keyboard {
 
@@ -108,7 +108,7 @@ bool KeyboardScene::refresh(const UiContext* ctx) {
 	ctx_.edits = ports_->clip_edits;
 	if (ctx != nullptr) {
 		ctx_.now_ms = ctx->now_ms;
-		ctx_.hold_ms = ctx->lowering != nullptr ? ctx->lowering->hold_time_ms() : 100;
+		ctx_.hold_ms = ctx->hold_time_ms;
 	}
 	for (Layout* l : layouts_) {
 		l->bind(ctx_);

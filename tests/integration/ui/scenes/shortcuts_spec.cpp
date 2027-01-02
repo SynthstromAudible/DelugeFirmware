@@ -25,12 +25,6 @@
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
-
 #include "support/global_guest_menu.h"
 #include "support/shortcut_layout.h"
 #include "support/shortcuts_fixtures.h"
@@ -38,7 +32,6 @@
 #include "support/mocks/fake_surfaces.h"
 #include "support/printers/pad_flash_printer.h"
 #include "support/printers/shortcut_blink_printer.h"
-#include "ui/widgets/grid/frame.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include <algorithm>
@@ -56,6 +49,12 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using deluge::ui::gfx::Color;
 

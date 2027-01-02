@@ -22,8 +22,6 @@
 ///        the side that plays steps into a view.
 
 #include "support/popup_capture.h"
-#include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
 #include <algorithm>
 #include <array>
 #include <bitset>
@@ -38,6 +36,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::test::scene_steps {
 

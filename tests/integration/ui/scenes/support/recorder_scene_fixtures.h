@@ -23,12 +23,6 @@
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/registry.h"
 
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
-
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "processing/engines/audio_engine.h"
@@ -59,6 +53,11 @@
 #include <optional>
 #include <span>
 #include <string>
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 namespace deluge::ui::scenes::spec::recorder_fx {
 

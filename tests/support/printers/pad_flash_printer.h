@@ -17,11 +17,10 @@
 
 #pragma once
 
-#include "ui/widgets/grid/frame.h"
-
 #include <format>
 #include <ostream>
 #include <utility>
+import deluge.ui.widgets.grid.frame;
 
 /// @file
 /// @brief Prints a pad flash in a failed CppSpec comparison, alone or as a container element.

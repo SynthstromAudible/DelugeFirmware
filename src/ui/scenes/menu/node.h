@@ -11,7 +11,7 @@
 ///       own state) and are never needed to lay out a `Node` tree as data.
 ///
 /// @note `OledFrame`, `UiEvent`, `UiContext` and `Result` are likewise forward declared rather than
-///       pulled in via `ui/widgets/oled/frame.h` / `ui/shell/scene.h`: `CustomItem::draw`/`handle` only ever
+///       pulled in via `ui/widgets/oled/frame.cppm` / `ui/shell/scene.cppm`: `CustomItem::draw`/`handle` only ever
 ///       *declare* those types here (as references, or as a return type never invoked from this
 ///       header), which never requires a complete type, so this header stays free of the shell's
 ///       and the oled toolkit's own dependency closures.
@@ -20,15 +20,6 @@
 #include "project/device_settings.h" // RangeSpec::upper_path
 #include "project/param_address.h"
 #include "ui/scenes/bind/target.h"
-#include "ui/views/oled/menu.h"
-#include "ui/widgets/core/frame_context.h" // CustomItem::owned_input
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/grid/frame.h"           // CustomItem::source_blink
-#include "ui/widgets/oled/column_drawings.h" // DrawColumn
-#include "ui/widgets/oled/columns.h"         // ArtColumn
-#include "ui/widgets/oled/meters.h"
-#include "ui/widgets/oled/value_steps.h"
-#include "ui/widgets/oled/values.h"
 
 import std.compat;
 
@@ -37,20 +28,18 @@ import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
 import deluge.instruments.classic.params;
 import deluge.instruments.classic.patch;
-
-namespace deluge::ui::widgets::core {
-class LedFrame;
-} // namespace deluge::ui::widgets::core
-
-namespace deluge::ui::widgets::oled {
-struct OledFrame;
-} // namespace deluge::ui::widgets::oled
-
-namespace deluge::ui::shell {
-struct UiEvent;
-struct UiContext;
-struct Result;
-} // namespace deluge::ui::shell
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.oled.column_drawings;
+import deluge.ui.widgets.oled.columns;
+import deluge.ui.widgets.oled.meters;
+import deluge.ui.widgets.oled.value_steps;
+import deluge.ui.widgets.oled.values;
+import deluge.ui.views.oled.menu;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::menu {
 
@@ -108,13 +97,13 @@ enum class Kind : uint8_t {
 enum class Layout : uint8_t { Vertical, Horizontal };
 
 /// @brief The horizontal-menu meter style a node's value draws with -- an alias, not a new type
-///        (`ui::widgets::oled::Hint` in `ui/widgets/oled/meters.h`). `Enum`/`Toggle` are toolkit-only slot styles
+///        (`ui::widgets::oled::Hint` in `ui/widgets/oled/meters.cppm`). `Enum`/`Toggle` are toolkit-only slot styles
 ///        `columns` uses to pick a slot renderer; every other enumerator maps 1:1 onto legacy's
 ///        `Number::RenderingStyle`.
 using Hint = deluge::ui::widgets::oled::Hint;
 
 /// @brief An edited value's bounds and coarse step -- an alias, not a new type
-///        (`ui::widgets::oled::Range` in `ui/widgets/oled/values.h`).
+///        (`ui::widgets::oled::Range` in `ui/widgets/oled/values.cppm`).
 using IntRange = deluge::ui::widgets::oled::Range;
 
 /// @brief Which arithmetic converts a `ParamRef`'s stored `int32_t` to and from the menu units the
@@ -179,10 +168,6 @@ constexpr uint8_t patched_byte(ParamRef p) {
 /// @brief Forward declared only -- see the file-level note. Defined in `menu/context.h` (a later task).
 struct MenuContext;
 } // namespace deluge::ui::scenes::menu
-
-namespace deluge::ui::shell {
-struct UiEvent;
-} // namespace deluge::ui::shell
 
 namespace deluge::ui::scenes::menu {
 
@@ -419,7 +404,7 @@ struct RangeSpec {
 	///        (`origin/main:src/deluge/gui/menu_item/key_range.cpp`)). Its context is the menu's `MenuContext`.
 	deluge::ui::widgets::oled::RangeFormatFn format = nullptr;
 
-	/// @brief Which of legacy's two crossing rules this item uses (`ui/widgets/oled/values.h`'s
+	/// @brief Which of legacy's two crossing rules this item uses (`ui/widgets/oled/values.cppm`'s
 	///        `RangeClamp`): `Push` for `IntegerRange`, `Bound` for `KeyRange`.
 	deluge::ui::widgets::oled::RangeClamp clamp = deluge::ui::widgets::oled::RangeClamp::Push;
 

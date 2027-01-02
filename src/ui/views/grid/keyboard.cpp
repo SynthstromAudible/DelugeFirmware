@@ -1,13 +1,10 @@
-#include "ui/views/grid/keyboard.h"
-
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/keyboard.h"
-
+module deluge.ui.views.grid.keyboard;
 import std.compat;
-
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.keyboard;
 
 namespace deluge::ui::views::grid {
 

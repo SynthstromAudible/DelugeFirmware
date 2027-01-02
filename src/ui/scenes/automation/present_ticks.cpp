@@ -20,14 +20,14 @@
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/bind/ports/ui_facts.h"
 #include "ui/scenes/services/note_edit_session.h"
-#include "ui/views/grid/automation.h"
-#include "ui/views/grid/playhead.h"
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/frame.h"
 
 import std.compat;
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.views.grid.automation;
+import deluge.ui.views.grid.playhead;
 
 namespace deluge::ui::scenes::automation {
 

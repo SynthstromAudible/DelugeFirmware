@@ -5,10 +5,10 @@
 
 #include "app/app.h"
 #include "app/composition.h"
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/profile.h"
 
 import std.compat;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::spec {
 

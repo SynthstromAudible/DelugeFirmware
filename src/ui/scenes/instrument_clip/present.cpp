@@ -18,18 +18,18 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "ui/views/grid/clip_sidebar.h"
-#include "ui/views/grid/note_grid.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/repaint_gate.h"
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/row_collapse.h"
 
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.repaint_gate;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.row_collapse;
+import deluge.ui.views.grid.clip_sidebar;
+import deluge.ui.views.grid.note_grid;
 
 namespace deluge::ui::scenes::instrument_clip {
 

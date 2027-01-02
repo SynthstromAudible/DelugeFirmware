@@ -1,13 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/core/blink.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/core/style.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/list.h"
-#include "ui/widgets/oled/value_steps.h"
-#include "ui/widgets/oled/values.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -21,6 +12,15 @@
 
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.font;
+import deluge.ui.widgets.core.blink;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.list;
+import deluge.ui.widgets.oled.value_steps;
+import deluge.ui.widgets.oled.values;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;

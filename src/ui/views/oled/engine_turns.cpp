@@ -1,15 +1,12 @@
-#include "ui/views/oled/engine_turns.h"
-
-#include "ui/widgets/oled/cycles.h"
-#include "ui/widgets/oled/fields.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/marks.h"
-#include "ui/widgets/oled/objects.h"
-#include "ui/widgets/oled/popup.h"
-
+module deluge.ui.views.oled.engine_turns;
 import std.compat;
-
 import deluge.ui.gfx.oled.geometry;
+import deluge.ui.widgets.oled.cycles;
+import deluge.ui.widgets.oled.fields;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.marks;
+import deluge.ui.widgets.oled.objects;
+import deluge.ui.widgets.oled.popup;
 
 namespace deluge::ui::views::oled {
 

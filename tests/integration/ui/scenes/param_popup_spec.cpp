@@ -38,11 +38,6 @@
 #include "ui/scenes/services/param_names.h"
 
 #include "base/notify/notice_queue.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
@@ -54,7 +49,6 @@
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
-#include "ui/widgets/core/style.h"
 
 #include "support/plugin_param.h"
 
@@ -69,6 +63,12 @@
 #include "support/spec_main.h"
 
 import deluge.ui.l10n;
+import deluge.ui.widgets.core.style;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::overlay::kParamPopupSceneKind;
@@ -150,7 +150,7 @@ struct Rig {
 /// @brief @p count rows of @p pbm starting at row @p first, as a PBM of its own.
 ///
 /// This popup is pinned to the *visible* area's top (frame-local row 0, exactly as
-/// `title()`/`title_badge()` are -- see `ui/widgets/oled/popup.h`'s `notification()` doc), not to a fixed
+/// `title()`/`title_badge()` are -- see `ui/widgets/oled/popup.cppm`'s `notification()` doc), not to a fixed
 /// canvas row: on the shipped 48-row profile that lands on canvas row `visible_top` (5), but the
 /// 64-row profile this spec also records at has `visible_top == 0` (`board_64()`, matching
 /// `marker_scene_spec.cpp`'s/`context_menu_scene_spec.cpp`'s own), so the same content legitimately
@@ -399,7 +399,7 @@ describe param_popup_spec_body("scenes::overlay::ParamPopupScene", $ {
 
 		// The deadline itself: `remaining_ms()` reaches zero and `after_render()` fires exactly
 		// once, with `Remove` -- never `Pop`, which would also take down anything legitimately
-		// stacked above a passive overlay like this one (`ui/shell/scene.h`'s warning on `Action`).
+		// stacked above a passive overlay like this one (`ui/shell/scene.cppm`'s warning on `Action`).
 		scene.tick(1000);
 		expect(scene.remaining_ms()).to_equal(0u);
 		Result r = scene.after_render();

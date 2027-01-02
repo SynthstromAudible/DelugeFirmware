@@ -1,10 +1,10 @@
-#include "ui/widgets/core/blink.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/core/state.h"
 #include <cstdint>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.blink;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.core.state;
 
 using namespace deluge::ui;
 

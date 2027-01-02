@@ -1,17 +1,5 @@
 #include "support/frames.h"
 #include "support/printers/grid_rect_printer.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/grid/effects.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/oled/columns.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/list.h"
-#include "ui/widgets/oled/popup.h"
-#include "ui/widgets/oled/scroll_text.h"
 
 #include "support/printers/color_printer.h"
 #include "support/printers/frame_context_printer.h"
@@ -31,6 +19,18 @@
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.grid.effects;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.oled.columns;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.list;
+import deluge.ui.widgets.oled.popup;
+import deluge.ui.widgets.oled.scroll_text;
 
 using deluge::ui::gfx::Color;
 
@@ -78,7 +78,7 @@ struct EnumSlot {
 };
 } // namespace
 
-// The input-consumption contract of ui/widgets/core/frame_context.h, from the outside:
+// The input-consumption contract of ui/widgets/core/frame_context.cppm, from the outside:
 //
 //   * a frame's accessors are the input, and they pass it through unchanged while focused;
 //   * focus is an `InputMask`: a region sees exactly the inputs its parent granted it, so
@@ -156,7 +156,7 @@ describe frame_context("ui::FrameContext", $ {
 			// ... but not the clock or the modifier: `now_ms` is the tick's own time, not an
 			// input a control owns, and `shift` modifies a gesture rather than being one. An
 			// unfocused region still animates, still times its gestures and still arms the gate
-			// with a real deadline (ui/widgets/core/frame_context.h rule 3).
+			// with a real deadline (ui/widgets/core/frame_context.cppm rule 3).
 			expect(f.shift()).to_be_true();
 			expect(f.now_ms()).to_equal(uint32_t(500));
 			// Claims are no-ops too: a widget that consumed nothing owns nothing.

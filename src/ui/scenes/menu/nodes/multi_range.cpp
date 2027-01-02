@@ -32,15 +32,6 @@
 #include "ui/scenes/profile.h"
 
 #include "base/notify/notice_queue.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/views/oled/menu.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/list.h"
-
-#include "ui/widgets/oled/value_steps.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
@@ -48,6 +39,14 @@ import deluge.ui.l10n.id;
 import deluge.music.western;
 import deluge.ui.gfx.oled.font;
 import deluge.base.text.number_format;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.list;
+import deluge.ui.widgets.oled.value_steps;
+import deluge.ui.views.oled.menu;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::menu::nodes {
 

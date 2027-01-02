@@ -9,13 +9,13 @@
 
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
-#include "ui/widgets/core/knob_indicator.h"
-#include "ui/widgets/core/led_frame.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+import deluge.ui.widgets.core.knob_indicator;
+import deluge.ui.widgets.core.led_frame;
 
 extern "C" const uint8_t* host_script_ring_shadow(uint8_t which);
 

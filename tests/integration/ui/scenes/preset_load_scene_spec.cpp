@@ -11,8 +11,6 @@
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "base/notify/notice_queue.h"
@@ -21,9 +19,6 @@
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
 #include "ui/scenes/profile.h"
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/scene.h"
-#include "ui/widgets/core/led_frame.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -42,6 +37,11 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 using deluge::ui::gfx::Color;
 
@@ -85,7 +85,8 @@ struct Opened {
 
 	Result send(UiEvent event, bool shift = false) {
 		const deluge::ui::shell::UiContext ctx{
-		    lowering.held(), lowering.held_pads(), shift, false, 0, lowering.profile(), &lowering};
+		    lowering.held(),    lowering.held_pads(),   shift, false, 0, lowering.profile(),
+		    lowering.presses(), lowering.hold_time_ms()};
 		return pl::preset_load_scene().handle(event, ctx);
 	}
 	Result press(ButtonId b, bool on = true) {

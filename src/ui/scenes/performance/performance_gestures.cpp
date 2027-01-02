@@ -14,13 +14,12 @@
 #include "ui/scenes/session/session_scene.h"
 
 #include "ui/scenes/services/global_controls.h"
-#include "ui/shell/input_lowering.h"
-
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::performance {
 
@@ -86,7 +85,7 @@ Result PerformanceScene::pad(uint8_t x, uint8_t y, bool on, const deluge::ui::sh
 	if (other_column || !state_.layout[x].param) {
 		return Result{.handled = true};
 	}
-	const uint32_t hold_ms = ctx.lowering != nullptr ? ctx.lowering->hold_time_ms() : 100;
+	const uint32_t hold_ms = ctx.hold_time_ms;
 	normal_pad(x, y, on, ctx.now_ms, hold_ms);
 	return repainted();
 }
@@ -264,8 +263,8 @@ Result PerformanceScene::button(const deluge::ui::shell::UiEvent& event, const d
 		return r;
 	}
 	// The peek's release goes back whatever else is held (`buttonAction`'s KEYBOARD release arm tests no SHIFT).
-	if (event.button == ButtonId::Keyboard && !event.on && keyboard_peek_from_ && ctx.lowering != nullptr
-	    && ctx.now_ms - *keyboard_peek_from_ >= ctx.lowering->hold_time_ms()) {
+	if (event.button == ButtonId::Keyboard && !event.on && keyboard_peek_from_
+	    && ctx.now_ms - *keyboard_peek_from_ >= ctx.hold_time_ms) {
 		if (ports_ != nullptr && ports_->performance_root != nullptr) {
 			release_view_on_exit();
 			ports_->performance_root->leave();
@@ -297,8 +296,7 @@ Result PerformanceScene::button(const deluge::ui::shell::UiEvent& event, const d
 	case ButtonId::Keyboard: {
 		// KEYBOARD: back where the song came from; its release too, when the press that opened the view was held past
 		// the hold time (the peek).
-		const bool peeked = !event.on && keyboard_peek_from_ && ctx.lowering != nullptr
-		                    && ctx.now_ms - *keyboard_peek_from_ >= ctx.lowering->hold_time_ms();
+		const bool peeked = !event.on && keyboard_peek_from_ && ctx.now_ms - *keyboard_peek_from_ >= ctx.hold_time_ms;
 		if (root != nullptr && (event.on || peeked)) {
 			release_view_on_exit();
 			root->leave();

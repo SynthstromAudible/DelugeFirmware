@@ -62,7 +62,6 @@
 #include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/services/follow.h"
 #include "ui/scenes/services/midi_learn.h"
-#include "ui/widgets/grid/waveform_collapse.h"
 #include "util/outcome.h"
 
 #include "board_layout.hpp"
@@ -73,6 +72,7 @@
 #include "ui/scenes/bind/ports/session_edits.h"
 import std.compat;
 import deluge.base.numeric.divide;
+import deluge.ui.widgets.grid.waveform_collapse;
 
 namespace {
 

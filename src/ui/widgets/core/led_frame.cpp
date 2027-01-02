@@ -1,4 +1,4 @@
-#include "ui/widgets/core/led_frame.h"
+module deluge.ui.widgets.core.led_frame;
 import std.compat;
 
 namespace deluge::ui::widgets::core {

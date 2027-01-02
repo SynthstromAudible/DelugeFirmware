@@ -4,10 +4,9 @@
 #include <span>
 #include <vector>
 
-#include "ui/widgets/core/encoder_acceleration.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.encoder_acceleration;
 
 using deluge::ui::widgets::core::EncoderAcceleration;
 using deluge::ui::widgets::core::kGoldEncoderAcceleration;

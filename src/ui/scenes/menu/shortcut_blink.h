@@ -10,7 +10,7 @@
 
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/shortcuts.h"
-#include "ui/widgets/grid/shortcut_blink.h"
+import deluge.ui.widgets.grid.shortcut_blink;
 
 namespace deluge::ui::scenes::menu {
 

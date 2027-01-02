@@ -26,11 +26,11 @@
 
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/registry.h"
-#include "ui/shell/gesture.h"
 
 import std.compat;
 
 import deluge.ui.gfx.color;
+import deluge.ui.shell.gesture;
 
 using deluge::ui::gfx::Color;
 

@@ -22,7 +22,6 @@
 #include "support/menu_context.h"
 #include "support/menu_engine.h"
 #include "support/song_fixture.h"
-#include "ui/shell/profile.h"
 
 #include <cstdint>
 #include <optional>
@@ -31,6 +30,7 @@
 #include <vector>
 
 import deluge.instruments.classic.patch;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::spec::shortcuts {
 

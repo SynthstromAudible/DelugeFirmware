@@ -4,10 +4,10 @@
 
 #include "ui/scenes/profile.h"
 #include "ui/scenes/rename/rename_scene.h"
-#include "ui/shell/profile.h"
-#include "ui/views/grid/keyboard.h"
-#include "ui/views/oled/rename.h"
-#include "ui/widgets/grid/keyboard.h"
+import deluge.ui.widgets.grid.keyboard;
+import deluge.ui.views.grid.keyboard;
+import deluge.ui.views.oled.rename;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::rename {
 

@@ -1,6 +1,6 @@
-#include "ui/widgets/core/blink.h"
-#include "ui/widgets/core/state.h"
+module deluge.ui.widgets.core.blink;
 import std.compat;
+import deluge.ui.widgets.core.state;
 
 namespace deluge::ui::widgets::core {
 

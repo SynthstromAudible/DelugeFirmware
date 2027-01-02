@@ -48,14 +48,14 @@
 #include "ui/scenes/menu/relevance.h"
 
 #include "instruments/classic/words.h"
-#include "ui/widgets/oled/columns.h"
-#include "ui/widgets/oled/values.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.oled.icons;
 import deluge.instruments.classic.params;
+import deluge.ui.widgets.oled.columns;
+import deluge.ui.widgets.oled.values;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

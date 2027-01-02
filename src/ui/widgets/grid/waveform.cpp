@@ -1,11 +1,8 @@
-#include "ui/widgets/grid/waveform.h"
-
-#include "ui/widgets/grid/frame.h"
-
+module deluge.ui.widgets.grid.waveform;
 import std.compat;
-
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.grid.frame;
 
 namespace deluge::ui::widgets::grid {
 
@@ -13,7 +10,7 @@ gfx::Color waveform_col_colour(int32_t brightness, gfx::Color base) {
 	const int32_t colour_value = brightness * brightness;
 	return base.transform([colour_value](auto channel) {
 		const int32_t value_here = (colour_value * channel) >> 16;
-		// The deliberate bit-depth limiter, not rounding. See the header.
+		// The deliberate bit-depth limiter, not rounding. See `waveform.cppm`.
 		return std::clamp<int32_t>((value_here + 6) & ~15, 0, gfx::Color::kChannelMax);
 	});
 }

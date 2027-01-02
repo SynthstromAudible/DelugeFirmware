@@ -17,22 +17,22 @@
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/row_blink.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "ui/views/grid/automation.h"
-#include "ui/views/grid/blink.h"
-#include "ui/views/grid/clip_sidebar.h"
-#include "ui/views/grid/track_sidebar.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/param_shortcut_overview.h"
-#include "ui/widgets/grid/shortcut_blink.h"
-#include "ui/widgets/grid/sidebar.h"
 
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.param_shortcut_overview;
+import deluge.ui.widgets.grid.shortcut_blink;
+import deluge.ui.widgets.grid.sidebar;
+import deluge.ui.views.grid.automation;
+import deluge.ui.views.grid.blink;
+import deluge.ui.views.grid.clip_sidebar;
+import deluge.ui.views.grid.track_sidebar;
 
 namespace deluge::ui::scenes::automation {
 

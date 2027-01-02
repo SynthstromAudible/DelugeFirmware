@@ -19,12 +19,6 @@
 #include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_controls.h"
 #include "ui/scenes/services/global_controls.h"
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/scene_stack.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
 
 #include <array>
 #include <cstdint>
@@ -40,6 +34,12 @@
 import deluge.music.core;
 
 #include "cppspec.hpp"
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.scene_stack;
 
 using deluge::ui::scenes::deluge_profile;
 using deluge::ui::shell::ButtonId;
