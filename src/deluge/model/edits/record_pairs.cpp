@@ -32,6 +32,7 @@
 #include "project/param_node.h"
 #include "project/parts.h"
 #include "project/preset_baselines.h"
+#include "project/scale_settings.h"
 #include "project/shared.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
@@ -221,6 +222,9 @@ template <class S>
 }
 [[nodiscard]] std::size_t whole_bytes(const project::Shared<project::DocClipMode>& version) {
 	return version ? sizeof(project::DocClipMode) : 0;
+}
+[[nodiscard]] std::size_t whole_bytes(const project::Shared<project::SongKey>& version) {
+	return version ? sizeof(project::SongKey) : 0; // the key and user scale hold no list
 }
 [[nodiscard]] std::size_t whole_bytes(const project::Shared<project::ClipPlace>& version) {
 	return version ? sizeof(project::ClipPlace) : 0;

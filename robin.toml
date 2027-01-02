@@ -360,6 +360,12 @@ platform = "device"
 profile = "dev"
 options = { audit = "off", neon = "native", arm_kernels = "on", with_app = "yes", version = "project", release_type = "dev" }
 
+# What the device takes: Cargo links the Rust half with the list `app`. DELUGE_CARGO_ARGS has more arguments for it.
+[product.image]
+only = ["firmware", "firmware-dev"]
+run = ["{python}", "robin/image.py", "{app}", "{out}", "{jobs}"]
+outputs = ["deluge.elf", "deluge.hex", "deluge.uf2"]
+
 # Too large for the device: this only shows whether it compiles.
 [build.firmware-debug]
 platform = "device"
@@ -375,6 +381,7 @@ options = { sink = "host", log_floor = "trace", stacktrace = "on", renderer = "o
 # The specs on a Mac with an ARM processor.
 [build.specs-mac]
 platform = "mac"
+hosts = ["macos"]
 profile = "spec"
 options = { sink = "host", log_floor = "trace", renderer = "on", neon = "native" }
 
@@ -388,6 +395,12 @@ options = { arm_kernels = "on", sink = "host", log_floor = "trace", stacktrace =
 platform = "native"
 profile = "app"
 options = { sink = "host", log_floor = "trace", stacktrace = "on", renderer = "on", with_app = "yes", version = "project" }
+
+# The simulator with that app, which Cargo links with the list `host_app`.
+[product.simulator]
+only = ["host-app"]
+run = ["{python}", "robin/simulator.py", "{host_app}", "{out}"]
+outputs = ["golden_vt_render"]
 
 [build.host-app-arm]
 platform = "arm"

@@ -265,8 +265,12 @@ jobs:
 
       - uses: ./.github/actions/robin
 
+      # Also downloads the toolchain, which the next step needs, if it is not in the cache.
       - name: Robin builds the firmware
         run: ./dbt build --robin
+
+      - name: Every library that the firmware's code imports is listed
+        run: robin check firmware firmware-dev firmware-debug
 
       - name: Configure CMake's build
         run: ./dbt configure
@@ -290,6 +294,9 @@ jobs:
         uses: lukka/get-cmake@latest
 
       - uses: ./.github/actions/robin
+
+      - name: Every library that the code for a computer imports is listed
+        run: robin check specs host-app clap
 
       - name: Configure CMake's build
         run: cmake -S tests/trees/host -B build/test-host -G "Ninja Multi-Config" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
