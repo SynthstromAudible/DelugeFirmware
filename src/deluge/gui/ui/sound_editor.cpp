@@ -1561,7 +1561,9 @@ void SoundEditor::shortcutPadHeld(int32_t x, int32_t y) {
 	}
 	namedShortcutX = x;
 	namedShortcutY = y;
-	uiTimerManager.setTimerSamples(TimerName::SHORTCUT_PAD_NAME, FlashStorage::holdTime);
+	// This seems like the right time to make sure it's intentional to peak the name, at the holdtime
+	// I triggered it by accident a lot
+	uiTimerManager.setTimerSamples(TimerName::SHORTCUT_PAD_NAME, kShortPressTime);
 }
 
 void SoundEditor::showShortcutPadName() {
@@ -1575,6 +1577,11 @@ void SoundEditor::showShortcutPadName() {
 	if (item == &menu_item::multiRangeMenu) {
 		item = menu_item::multiRangeMenu.menuItemHeadingTo;
 	}
+
+	// Numbered titles keep the text from their first read so make that the 7SEG text in case this is the first one
+	// super hacky to avoid getting stuck with an oled name on 7seg. Alternative would be
+	// rebuilding the title but that introduces lifetime issues for a minor feature so w.e. this works
+	item->getTitle();
 
 	// The 7SEG's own names are cut down to four letters, so get the title in English, as the OLED shows it
 	const l10n::Language* language = l10n::chosenLanguage;
