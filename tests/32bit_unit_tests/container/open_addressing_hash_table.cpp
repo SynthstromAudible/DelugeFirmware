@@ -14,15 +14,15 @@ constexpr const uint32_t NUM_ELEMENTS_TO_ADD = 64;
 template <typename HashTable>
 void runTest(HashTable& table) {
 	uint32_t elementsAdded[NUM_ELEMENTS_TO_ADD];
-	uint32_t numElementsAdded = 0;
+	uint32_t num_elements_added = 0;
 
 	// Add a bunch of elements
-	while (numElementsAdded < NUM_ELEMENTS_TO_ADD) {
+	while (num_elements_added < NUM_ELEMENTS_TO_ADD) {
 		// Don't allow 0 - we'll use that for special test. Or 0xFF, cos that means empty
-		elementsAdded[numElementsAdded] = numElementsAdded + 1;
+		elementsAdded[num_elements_added] = num_elements_added + 1;
 
-		CHECK(table.insert(elementsAdded[numElementsAdded]));
-		numElementsAdded++;
+		CHECK(table.insert(elementsAdded[num_elements_added]));
+		num_elements_added++;
 	}
 
 	CHECK_EQUAL(NUM_ELEMENTS_TO_ADD, table.numElements);
