@@ -1,9 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/core/style.h"
-#include "ui/widgets/core/text_wrap.h"
-#include "ui/widgets/oled/popup.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -17,6 +12,11 @@
 
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.font;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.core.text_wrap;
+import deluge.ui.widgets.oled.popup;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;
@@ -491,7 +491,7 @@ describe popup_w("ui::widgets::oled::popup", $ {
 		// frame-local y 8 once the frame's origin (5) comes off.
 		//
 		// Centring on the 43 *visible* rows instead would put `(43 - 21) / 2 = 11`, which is 3
-		// rows below where the device actually puts it -- see popup.h for why the whole panel is
+		// rows below where the device actually puts it -- see popup.cppm for why the whole panel is
 		// the right basis.
 		uitest::Rig48 r;
 		const Rect box = popup_rect_for(r.frame, Size{30, 9});
@@ -601,7 +601,7 @@ describe popup_w("ui::widgets::oled::popup", $ {
 		// three lines, a 126x39 box, which legacy puts at canvas (1, 4) -- `(128 - 126) / 2` and
 		// `(48 - 39) / 2`. Row 4 is one above the visible area.
 		//
-		// `OledFrame::rect_rounded` decomposes into four inset edge runs and clips each (frame.h), so
+		// `OledFrame::rect_rounded` decomposes into four inset edge runs and clips each (frame.cppm), so
 		// the port draws every part of that border except the one row it cannot reach. Legacy drew
 		// straight onto the canvas and inked row 4 too; that row is under the faceplate, so the two
 		// agree on every pixel a user can see.

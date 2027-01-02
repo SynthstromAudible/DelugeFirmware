@@ -35,10 +35,6 @@
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/note_readout.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/widgets/grid/frame.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "io/midi/mapping_index.h"
@@ -116,6 +112,10 @@
 #include "support/spec_main.h"
 
 import deluge.instruments.classic.patch;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
 
 using namespace deluge::ui::test::automation_steps;
 

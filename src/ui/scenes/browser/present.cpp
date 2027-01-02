@@ -4,17 +4,17 @@
 
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/services/waveform_paint.h"
-#include "ui/views/grid/blink.h"
-#include "ui/views/grid/favourites.h"
-#include "ui/views/grid/keyboard.h"
-#include "ui/views/oled/browser.h"
-#include "ui/views/waveform/peaks.h"
-#include "ui/widgets/core/style.h"
-#include "ui/widgets/grid/keyboard.h"
-#include "ui/widgets/grid/shortcut_blink.h"
-#include "ui/widgets/grid/waveform.h"
 
 import std.compat;
+import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.grid.keyboard;
+import deluge.ui.widgets.grid.shortcut_blink;
+import deluge.ui.widgets.grid.waveform;
+import deluge.ui.views.grid.blink;
+import deluge.ui.views.grid.favourites;
+import deluge.ui.views.grid.keyboard;
+import deluge.ui.views.waveform.peaks;
+import deluge.ui.views.oled.browser;
 
 namespace deluge::ui::scenes::browser {
 

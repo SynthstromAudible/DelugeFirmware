@@ -27,19 +27,13 @@
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
 
 #include "base/notify/notice_queue.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/shell.h"
 
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
-#include "ui/widgets/oled/value_steps.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include <algorithm>
@@ -56,6 +50,12 @@
 #include "support/spec_main.h"
 
 import deluge.ui.l10n.id;
+import deluge.ui.widgets.oled.value_steps;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::l10n::TextId;

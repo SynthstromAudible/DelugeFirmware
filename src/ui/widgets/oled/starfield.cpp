@@ -15,18 +15,17 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "ui/widgets/oled/starfield.h"
-
+module;
 // For the panel band `drawBlock` clips to, which lives on `Rainfall` because that is where it
 // lived before the move. Legacy has exactly one `drawBlock`, shared by both animations
 // (`origin/main:src/deluge/hid/display/screensaver.cpp`), so both draw calls share one clip here too.
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/rainfall.h"
 
+module deluge.ui.widgets.oled.starfield;
 import std.compat;
-
 import deluge.ui.gfx.oled.geometry;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.rainfall;
 
 namespace deluge::ui::widgets::oled {
 

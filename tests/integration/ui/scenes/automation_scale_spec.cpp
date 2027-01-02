@@ -26,8 +26,6 @@
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/nodes/multi_range.h"
-#include "ui/shell/profile.h"
-#include "ui/widgets/core/metrics.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -48,6 +46,8 @@ import deluge.music.core;
 #include "support/spec_main.h"
 
 import deluge.serialization.value;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.shell.profile;
 
 using namespace deluge::ui::test::automation_steps;
 

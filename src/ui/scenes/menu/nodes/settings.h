@@ -39,7 +39,7 @@
 ///         * **Items with genuinely dynamic state.** `default_tempo`, `default_swing_amount` and
 ///           `default_key` are `Kind::Range` -- exactly the three consumers that
 ///           justify a `Range` kind -- and each end is a DEVICE row (`defaults/tempo/lower`, `.../upper`), not a
-///           menu-item member. See `kDefaultTempoSpec` below and `ui/widgets/oled/values.h`'s `show_range`.
+///           menu-item member. See `kDefaultTempoSpec` below and `ui/widgets/oled/values.cppm`'s `show_range`.
 ///           `default_active_scale` is `nodes::ActiveScalesItem` (`nodes/scales.h`); legacy's
 ///           `ActiveScaleMenu` (`origin/main:src/deluge/gui/menu_item/active_scales.h`) renders through
 ///           `Submenu::drawSubmenuItemsForOled` with a checkbox, which `ui::widgets::oled::list` already is.
@@ -85,17 +85,17 @@
 #include "ui/scenes/menu/nodes/roots.h"        // swing_interval_turn
 #include "ui/scenes/menu/nodes/scales.h"       // kDefaultActiveScalesItem
 #include "ui/scenes/menu/relevance.h"
-#include "ui/shell/profile.h"
-#include "ui/views/oled/menu_readout.h"
 
 #include "project/device_settings.h"
 #include "project/features.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/oled/value_steps.h"
-#include "ui/widgets/oled/values.h"
 
 import std.compat;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.oled.value_steps;
+import deluge.ui.widgets.oled.values;
+import deluge.ui.views.oled.menu_readout;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

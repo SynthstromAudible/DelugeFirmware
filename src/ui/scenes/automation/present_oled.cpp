@@ -16,17 +16,17 @@
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/services/note_edit_session.h"
-#include "ui/shell/profile.h"
-#include "ui/views/oled/value_editor.h"
-#include "ui/widgets/core/knob_indicator.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/misc.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
 
 import deluge.base.text.number_format;
+import deluge.ui.widgets.core.knob_indicator;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.misc;
+import deluge.ui.views.oled.value_editor;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::automation {
 

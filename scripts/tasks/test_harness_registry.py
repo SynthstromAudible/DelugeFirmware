@@ -2478,6 +2478,33 @@ class TreeLockTest(unittest.TestCase):
             self.assertEqual(tt.coverage_objects(root), ["objects"])
         self.assertEqual(seen, [(["-t", "deps"], "held"), ("read", "held")])
 
+    def test_record_reach_refuses_a_batched_coverage_tree_before_any_gate_runs(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (root / tb.COVERAGE_TREE).mkdir(parents=True)
+        h = dataclasses.replace(entry("r"), builds=["golden-vt-render"])
+        ran = []
+        builds = mock.MagicMock(blocker=mock.Mock(return_value=None))
+        stderr = io.StringIO()
+        with (
+            mock.patch.object(tt, "Builds", return_value=builds),
+            mock.patch.object(
+                tt, "_run_one", side_effect=lambda *a, **k: ran.append(a)
+            ),
+            mock.patch.object(tt.subprocess, "run", return_value=mock.Mock(stdout="")),
+            mock.patch.object(
+                tt.reach,
+                "read_objects",
+                side_effect=ValueError("x.o is built from 2 sources"),
+            ),
+            contextlib.redirect_stderr(stderr),
+        ):
+            self.assertEqual(tt.cmd_record_reach(root, [h], [], 1), 1)
+        self.assertEqual(ran, [])
+        self.assertIn(
+            "test: --record-reach: x.o is built from 2 sources", stderr.getvalue()
+        )
+        self.assertFalse((root / tb.COVERAGE_TREE.parent / "reach").exists())
+
     def test_dbt_sim_builds_the_emulator_holding_the_host_app_tree_shared(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (root / tb.HOST_APP_TREE).mkdir(parents=True)
@@ -2711,6 +2738,47 @@ class ConfigureTreeTest(unittest.TestCase):
         self.assertFalse(self.marker.exists())
         self.assertEqual((self.root / "built").read_text(), "held")
 
+    def test_a_tree_missing_a_named_cache_entry_is_configured_again(self):
+        (self.tree / "CMakeCache.txt").write_text(
+            f"CMAKE_HOME_DIRECTORY:INTERNAL={self.source}\n"
+            f"CMAKE_CXX_COMPILER:FILEPATH={sys.executable}\n"
+        )
+        configure_tree = importlib.import_module("configure_tree")
+        result = configure_tree.main(
+            [
+                str(self.tree),
+                str(self.source),
+                "--cxx",
+                sys.executable,
+                "--entry",
+                "DELUGE_UNITY_BUILD=OFF",
+                "--",
+                *self.command(),
+            ]
+        )
+        self.assertEqual(result, 0)
+        self.assertEqual(self.marker.read_text(), "held")
+
+    def test_an_entry_without_a_value_is_refused_before_the_tree_is_touched(self):
+        configure_tree = importlib.import_module("configure_tree")
+        with (
+            contextlib.redirect_stderr(io.StringIO()) as stderr,
+            self.assertRaises(SystemExit) as refused,
+        ):
+            configure_tree.main(
+                [
+                    str(self.tree),
+                    str(self.source),
+                    "--entry",
+                    "DELUGE_UNITY_BUILD",
+                    "--",
+                    *self.command(),
+                ]
+            )
+        self.assertEqual(refused.exception.code, 2)
+        self.assertIn("DELUGE_UNITY_BUILD", stderr.getvalue())
+        self.assertFalse(self.marker.exists())
+
     def test_a_failed_configure_builds_nothing(self):
         configure_tree = importlib.import_module("configure_tree")
         result = configure_tree.main(
@@ -2906,6 +2974,42 @@ class NeedsConfigureTest(unittest.TestCase):
 
     def test_an_unfinished_tree_is_configured(self):
         self.assertTrue(tb.needs_configure(self.tree, self.source, str(self.clang)))
+
+    def test_a_tree_without_a_cache_entry_its_product_needs_is_configured(self):
+        self.record(self.clang)
+        entries = {"DELUGE_UNITY_BUILD": "OFF"}
+        self.assertTrue(
+            tb.needs_configure(self.tree, self.source, str(self.clang), entries)
+        )
+        with (self.tree / "CMakeCache.txt").open("a") as cache:
+            cache.write("DELUGE_UNITY_BUILD:BOOL=ON\n")
+        self.assertTrue(
+            tb.needs_configure(self.tree, self.source, str(self.clang), entries)
+        )
+        (self.tree / "CMakeCache.txt").write_text(
+            f"CMAKE_HOME_DIRECTORY:INTERNAL={self.source}\nDELUGE_UNITY_BUILD:BOOL=OFF\n"
+        )
+        self.assertFalse(
+            tb.needs_configure(self.tree, self.source, str(self.clang), entries)
+        )
+
+    def test_the_coverage_tree_builds_each_source_by_itself(self):
+        # tests/reach.toml needs one source an object (reach.Objects.parse); a tree configured before that is
+        # configured again.
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        products = tb.products(root)
+        argv = products["host-app-cov"].steps(root)[0].argv
+        self.assertIn("-DDELUGE_UNITY_BUILD=OFF", argv[argv.index("--") :])
+        self.assertEqual(argv[argv.index("--entry") + 1], "DELUGE_UNITY_BUILD=OFF")
+        # Every other tree keeps its unity batches.
+        for name, product in products.items():
+            if name == "host-app-cov":
+                continue
+            for step in product.steps(root):
+                self.assertNotIn("--entry", step.argv, name)
+                self.assertFalse(
+                    any(a.startswith("-DDELUGE_UNITY_BUILD") for a in step.argv), name
+                )
 
 
 class RenderCardCacheTest(unittest.TestCase):

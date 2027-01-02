@@ -43,7 +43,6 @@
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
-#include "ui/views/waveform/peaks.h"
 
 #include <algorithm>
 #include <array>
@@ -57,6 +56,7 @@
 
 import deluge.midi.device_id;
 import deluge.base.numeric.divide;
+import deluge.ui.views.waveform.peaks;
 
 namespace deluge::ui::scenes::bind::contract {
 

@@ -1,10 +1,8 @@
-#include "ui/widgets/grid/accidental_rows.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/rows.h"
-
+module deluge.ui.widgets.grid.accidental_rows;
 import std.compat;
-
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.rows;
 
 namespace deluge::ui::widgets::grid {
 

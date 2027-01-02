@@ -21,7 +21,7 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
-#include "model/edits/take_facts.h"
+#include "model/edits/take_follower.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/melodic_instrument.h"
 #include "model/model_stack.h"
@@ -103,12 +103,6 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/scenes/slicing/slicer_scene.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/mode_column.h"
 #include "unit/ui/widgets/support/frames.h"
 #include "util/menu_entry.h"
 
@@ -141,6 +135,12 @@ import deluge.music.core;
 #include "cppspec.hpp"
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.mode_column;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 using deluge::ui::gfx::Color;
 
@@ -2916,13 +2916,13 @@ describe root_view_takes("a take's clip becomes current by the UI's decision", $
 			playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
 			currentPlaybackMode = &::session;
 			clip->activeIfNoSolo = true;
-			take = deluge::edits::TakeBegan{deluge::project::ClipId{clip->id()}};
+			take = deluge::project::ClipId{clip->id()};
 		}
 		~Undo() { playbackHandler.playbackState = 0; }
 		Undo(const Undo&) = delete;
 		Undo& operator=(const Undo&) = delete;
-		void revert() { deluge::edits::take_handler()->undo(*currentSong, take); }
-		deluge::edits::TakeFact take;
+		void revert() { deluge::edits::take_actions()->undo_take(*currentSong, take); }
+		deluge::project::ClipId take{};
 	};
 
 	it("keeps the viewed clip active when its take's start is undone in a clip view", _ {

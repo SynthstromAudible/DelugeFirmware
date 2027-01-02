@@ -53,14 +53,14 @@
 #include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "ui/widgets/grid/sidebar.h"
-#include "ui/widgets/grid/waveform_collapse.h"
 #include "util/misc.h"
 
 import std.compat;
 import deluge.music.core;
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.l10n;
+import deluge.ui.widgets.grid.sidebar;
+import deluge.ui.widgets.grid.waveform_collapse;
 
 namespace {
 

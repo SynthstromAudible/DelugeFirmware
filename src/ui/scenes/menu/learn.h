@@ -7,11 +7,11 @@
 #include "project/mapping_table.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_state.h"
-#include "ui/shell/scene.h"
-#include "ui/widgets/core/led_frame.h"
 
 import std.compat;
 import deluge.midi.device_id;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::menu {
 

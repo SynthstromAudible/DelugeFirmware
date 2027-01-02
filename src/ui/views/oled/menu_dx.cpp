@@ -1,18 +1,15 @@
 /// @file
-/// @brief The menu's DX7 parameter page. See `views/oled/menu_dx.h`.
+/// @brief The menu's DX7 parameter page. See `views/oled/menu_dx.cppm`.
 
-#include "ui/views/oled/menu_dx.h"
-
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/text.h"
-#include "ui/widgets/oled/values.h"
-
+module deluge.ui.views.oled.menu_dx;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
 import deluge.base.text.number_format;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.text;
+import deluge.ui.widgets.oled.values;
 
 namespace deluge::ui::views::oled {
 

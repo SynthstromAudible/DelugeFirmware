@@ -188,7 +188,7 @@ std::optional<ClipLaunch> launch_of(::Song& song, project::ClipId id) {
 	const uint8_t macros = deluge::edits::launch_macros_of(song, id);
 	return ClipLaunch{.active_if_no_solo = clip->activeIfNoSolo,
 	                  .soloing = clip->soloingInSessionMode,
-	                  .arm = clip->armState,
+	                  .arm = static_cast<uint8_t>(clip->armState),
 	                  .last_processed_pos = clip->lastProcessedPos,
 	                  .launch_macros = macros,
 	                  .current = song.getCurrentClip() == clip,
@@ -203,7 +203,7 @@ bool give_launch(::Song& song, project::ClipId id, const ClipLaunch& launch) {
 	deluge::edits::point_launch_macros(song, id, launch.launch_macros);
 	clip->activeIfNoSolo = launch.active_if_no_solo;
 	clip->lastProcessedPos = launch.last_processed_pos;
-	clip->setArmState(launch.arm);
+	clip->setArmState(static_cast<ArmState>(launch.arm));
 	if (launch.soloing && !clip->soloingInSessionMode) {
 		clip->soloingInSessionMode = true;
 		song.anyClipsSoloing = true;

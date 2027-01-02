@@ -79,10 +79,14 @@ CapturedVersions Transaction::pairs() const {
 }
 
 CapturedVersions Transaction::take() {
-	// pairs(), settled in place: what was noted moves out, so no pair is copied
-	CapturedVersions taken = std::exchange(noted_, CapturedVersions{});
+	// pairs(), settled in place: what was noted moves out, so no pair is copied. A moved-from vector is empty, so the
+	// transaction notes afresh after; a store with nothing noted costs one test (an edit writes one or two stores)
+	CapturedVersions taken = std::move(noted_);
 	for_each_store(CapturedStores{}, [&]<class S>(S /*store*/) {
 		PairsOf<S>& of = taken.template of<S>();
+		if (of.empty()) {
+			return;
+		}
 		for (auto& pair : of) {
 			pair.after = S::live(model_, pair.key);
 		}

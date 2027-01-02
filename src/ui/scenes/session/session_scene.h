@@ -23,24 +23,24 @@
 #include "ui/scenes/services/clip_launch.h"
 #include "ui/scenes/services/track_ops.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/views/grid/playhead.h"
-#include "ui/views/grid/session_grid.h"
-#include "ui/views/grid/session_rows.h"
-#include "ui/views/grid/track_sidebar.h"
-#include "ui/views/oled/session_main.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/grid/effects.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/mode_column.h"
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.grid.effects;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.mode_column;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.grid.playhead;
+import deluge.ui.views.grid.session_grid;
+import deluge.ui.views.grid.session_rows;
+import deluge.ui.views.grid.track_sidebar;
+import deluge.ui.views.oled.session_main;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::project {
 class Song;

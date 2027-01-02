@@ -48,18 +48,18 @@
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/pad_timing_notices.h"
 #include "ui/scenes/services/view_state.h"
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/notices.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
 
 import std.compat;
 import deluge.ui.l10n;
 import deluge.ui.l10n.id;
 
 import deluge.base.text.number_format;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.notices;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::services {
 
@@ -106,7 +106,7 @@ constexpr deluge::ui::widgets::core::LedState kOn{deluge::ui::widgets::core::Led
 /// @brief `IndicatorLED`'s value for @p b, as the toolkit's opaque `LedId`.
 ///
 /// `LedId` values are `ButtonId` values by the board profile's own contract
-/// (`ui/shell/profiles/deluge.h`'s `kDelugeLedByButton`), so this is the whole of the mapping.
+/// (`ui/shell/profiles/deluge.cppm`'s `kDelugeLedByButton`), so this is the whole of the mapping.
 /// @param b The button whose LED to name.
 /// @return The LED id.
 constexpr deluge::ui::widgets::core::LedId led(ButtonId b) {

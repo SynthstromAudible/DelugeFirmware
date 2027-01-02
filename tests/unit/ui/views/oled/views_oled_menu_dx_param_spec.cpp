@@ -2,9 +2,6 @@
 /// @brief The menu's DX7 parameter page (`views::oled::menu_dx_param`): each layout from a literal struct, never the
 ///        patch or the turn, and a press reported as `entered`.
 
-#include "ui/views/oled/menu_dx.h"
-#include "ui/widgets/core/response.h"
-
 #include "unit/ui/widgets/support/frames.h"
 
 #include <array>
@@ -16,6 +13,8 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+import deluge.ui.widgets.core.response;
+import deluge.ui.views.oled.menu_dx;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

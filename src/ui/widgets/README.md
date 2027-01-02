@@ -12,31 +12,33 @@ it reproduces `main`'s pixels and pad colours exactly.
 | `deluge_ui_widgets_oled` (`oled/`, namespace `deluge::ui::widgets::oled`) | `OledFrame` and the OLED widgets | `deluge_ui_widgets_core`, `deluge_ui_gfx_oled` |
 | `deluge_ui_widgets_grid` (`grid/`, namespace `deluge::ui::widgets::grid`) | `GridFrame` and the pad components | `deluge_ui_widgets_core`, `deluge_ui_gfx_grid` |
 
-All three are `STATIC` libraries built as C++26.
+All three are `STATIC` libraries built as C++26. Each `.cppm` is its own module, imported as
+`deluge.ui.widgets.<library>.<name>` (`deluge.ui.widgets.oled.frame`, `deluge.ui.widgets.grid.rows`).
 
 ## Rules
 
-- `ui/widgets/oled` and `ui/widgets/grid` never include each other.
-- Nothing here includes anything outside `ui/`, `ui/gfx/` and the standard library: no `model`,
+- `ui/widgets/oled` and `ui/widgets/grid` never include or import each other.
+- Nothing here includes or imports anything outside `ui/widgets/`, `ui/gfx/`, `base/text/` and the standard library: no `model`,
   `notify`, `libdeluge`, `l10n`, `gui/`, `hid/`, nor the root headers `definitions*`,
   `board_config.h`, `board_layout.hpp`.
 - No mutable globals and no heap. Frames are per-tick stack aggregates that own nothing; widget
   state is POD the caller keeps between ticks.
 - Widgets are plain functions, not templates. The only templates are `OledFrame::region`,
-  `GridFrame::region`, and the two legacy-bridge adapters in `widgets/grid/keyboard.h`.
+  `GridFrame::region`, and the two legacy-bridge adapters in `widgets/grid/keyboard.cppm`.
 - A widget reads input only through its frame's accessors, never through the snapshot behind it
   (see "The input-consumption contract").
 
 The include rules are `scripts/layers.toml`'s (checked by `scripts/check_layers.py`, ctest `layers`, pre-commit
 hook `layer-includes`) and the input rule is `scripts/check_layer_rules.py`'s (ctest `layer_rules`, pre-commit hook
-`layer-symbols`). The four `src/ui` rules, all held at zero:
+`layer-symbols`). An import counts as an include of the file that declares its module. The four `src/ui` rules,
+all held at zero:
 
 | rule | applies to | forbids |
 |---|---|---|
-| `ui-includes-outside` | `src/ui/**` | any slashed `#include` outside `ui/`/`ui/gfx/`, and the root headers above |
-| `ui-oled-no-grid` | `src/ui/widgets/oled/**` | `#include "ui/widgets/grid/..."` |
-| `ui-grid-no-oled` | `src/ui/widgets/grid/**` | `#include "ui/widgets/oled/..."` |
-| `ui-widgets-read-input-directly` | `src/ui/{oled,grid}/**` except `oled/frame.{h,cpp}` and `grid/frame.{h,cpp}` | `input.turn`, `input.edit`, `input.horizontal`, `input.vertical`, `input.select_pressed`, `input.back_pressed`, `input.shift`, `input.now_ms` |
+| `ui-includes-outside` | `src/ui/widgets/**` | any slashed include or import outside `ui/widgets/`, `ui/gfx/` and `base/text/`, and the root headers above |
+| `ui-oled-no-grid` | `src/ui/widgets/oled/**` | an include or import of `ui/widgets/grid/...` |
+| `ui-grid-no-oled` | `src/ui/widgets/grid/**` | an include or import of `ui/widgets/oled/...` |
+| `ui-widgets-read-input-directly` | `src/ui/widgets/{oled,grid}/**` except `oled/frame.{cppm,cpp}` and `grid/frame.{cppm,cpp}` | `input.turn`, `input.edit`, `input.horizontal`, `input.vertical`, `input.select_pressed`, `input.back_pressed`, `input.shift`, `input.now_ms` |
 
 The frame files are exempt because they are the accessors. The rule is line-based: a ratchet
 against drift, not a proof.
@@ -47,63 +49,63 @@ against drift, not a proof.
 
 | type / function | file |
 |---|---|
-| `EncoderRole`, `PadEvent`, `PadMask`, `InputSnapshot` | `input.h` |
-| `InputClaims`, `InputMask`, `FrameContext`, `FrameInput` (the accessors and claims both frames inherit, and the input-consumption contract) | `frame_context.h` |
-| `LedId`, `IndicatorId`, `BlinkRate`, `BlinkPhase`, `LedState`, `KnobIndicator`, `LedFrame` | `led_frame.h` |
-| `knob_indicator_levels`, `knob_indicator_blink` (a gold knob's 4-segment column) | `knob_indicator.h` |
-| `blink_lit`, `blink_next_flip_in` | `core/blink.h` |
-| `EncoderAcceleration`, `kGoldEncoderAcceleration`, `kHorizontalMenuAcceleration` (one acceleration curve shared with legacy's encoders) | `core/encoder_acceleration.h` |
-| text and layout constants (`kMenuBaseY48/64`, `kHorizontalMenuBaseY`, `kScrollTime`, ...) | `metrics.h` |
-| `RepaintGate` | `repaint_gate.h` |
-| `Response` | `response.h` |
-| `ListState`, `ColumnsState`, `ScrollText`, `Blink`, `Hold`, `Timer`, `WaveformState` | `core/state.h` |
-| `Style` (every field a widget reads; `menu_base_y` is the panel-height value), `kDelugeStyle48`, `kDelugeStyle64` | `style.h` |
-| `WrappedLines`, `wrap_lines` | `text_wrap.h` |
-| `PeakCol` | `core/peaks.h` |
+| `EncoderRole`, `PadEvent`, `PadMask`, `InputSnapshot` | `input.cppm` |
+| `InputClaims`, `InputMask`, `FrameContext`, `FrameInput` (the accessors and claims both frames inherit, and the input-consumption contract) | `frame_context.cppm` |
+| `LedId`, `IndicatorId`, `BlinkRate`, `BlinkPhase`, `LedState`, `KnobIndicator`, `LedFrame` | `led_frame.cppm` |
+| `knob_indicator_levels`, `knob_indicator_blink` (a gold knob's 4-segment column) | `knob_indicator.cppm` |
+| `blink_lit`, `blink_next_flip_in` | `core/blink.cppm` |
+| `EncoderAcceleration`, `kGoldEncoderAcceleration`, `kHorizontalMenuAcceleration` (one acceleration curve shared with legacy's encoders) | `core/encoder_acceleration.cppm` |
+| text and layout constants (`kMenuBaseY48/64`, `kHorizontalMenuBaseY`, `kScrollTime`, ...) | `metrics.cppm` |
+| `RepaintGate` | `repaint_gate.cppm` |
+| `Response` | `response.cppm` |
+| `ListState`, `ColumnsState`, `ScrollText`, `Blink`, `Hold`, `Timer`, `WaveformState` | `core/state.cppm` |
+| `Style` (every field a widget reads; `menu_base_y` is the panel-height value), `kDelugeStyle48`, `kDelugeStyle64` | `style.cppm` |
+| `WrappedLines`, `wrap_lines` | `text_wrap.cppm` |
+| `PeakCol` | `core/peaks.cppm` |
 
 ### OLED (`oled/`)
 
 | widget / helper | file |
 |---|---|
-| `ClipScope`, `OledFrame`, `root_frame` | `oled/frame.h` |
-| `Align`, `TextStyle`, `measure`, `text`, `title`, `title_note`, `title_badge` | `text.h` |
-| `scroll_text` | `scroll_text.h` |
-| `TextEditState`, `text_edit` | `text_edit.h` |
-| `ListRow`, `menu_rect`, `list_visible_rows`, `list_window_start`, `list`, `scrollbar` | `list.h` |
-| `Range`, `ValueStyle`, `show_int`, `show_decimal`, `show_enum`, `toggle` | `oled/values.h` |
-| `FilterKind`, `StageKind`, `Hint`, `percent`, `knob_arc`, `unipolar_bar`, `pan`, `slider`, `length_slider`, `filter_curve`, `envelope_stage`, `sidechain_ducking`, `meter` | `meters.h` |
-| `Column`, `Paging`, `paging_of`, `column_under_button`, `page_switch`, `columns`, `title_paged`, `MeterColumn`/`meter_column`, `TextColumn`/`text_column`, `submenu_column`, `ToggleColumn`/`toggle_column` | `oled/columns.h` |
-| `DrawColumn`, `FilterGraph`, `draw_column`, `filter_graph`, `envelope_graph`, `eq_graph` | `column_drawings.h` |
-| `PageBody`, `page_body`, `LevelFn`, `curve`, `polyline`, `guide_v`, `guide_h`, `fill_line`, `Handles` | `page_drawing.h` |
-| `DuckGraph`, `DuckHandles`, `duck_graph`, `DistortionGraph`, `distortion_graph`, `swing_graph` | `fx_graphs.h` |
-| `window_marks`, `LaneSpan`, `overview`, `StripNote`, `note_strip`, `quantize_graph`, `LaneNode`, `automation_lane` | `timeline_strips.h` |
-| `octave`, `zone_strip` | `keys.h` |
-| `amount_line`, `level_lines`, `beat_boxes`, `position_bar` | `oled/counters.h` |
-| `scope`, `scope_xy` | `scope.h` |
-| `waveform`, `loop_marker`, `looped_waveform`, `sliced_waveform` | `oled/waveform.h` |
-| `kMaxRoutingStages`, `routing_chain`, `segmented_switch`, `cable_strength_value` | `routing.h` |
-| `PopupStyle`, `popup_rect_for`, `popup_frame`, `popup_text`, `working`, `progress` | `popup.h` |
-| `OutputNameData`, `output_name`, `segment_digits`, `vu`, `graphic`, `icon` | `oled/misc.h` |
-| `kSamplePositionLineGap`, `sample_position` | `sample_position.h` |
-| `Rainfall`, `draw_block`, `draw_rainfall` | `rainfall.h` |
-| `Starfield`, `draw_starfield` | `starfield.h` |
+| `ClipScope`, `OledFrame`, `root_frame` | `oled/frame.cppm` |
+| `Align`, `TextStyle`, `measure`, `text`, `title`, `title_note`, `title_badge` | `text.cppm` |
+| `scroll_text` | `scroll_text.cppm` |
+| `TextEditState`, `text_edit` | `text_edit.cppm` |
+| `ListRow`, `menu_rect`, `list_visible_rows`, `list_window_start`, `list`, `scrollbar` | `list.cppm` |
+| `Range`, `ValueStyle`, `show_int`, `show_decimal`, `show_enum`, `toggle` | `oled/values.cppm` |
+| `FilterKind`, `StageKind`, `Hint`, `percent`, `knob_arc`, `unipolar_bar`, `pan`, `slider`, `length_slider`, `filter_curve`, `envelope_stage`, `sidechain_ducking`, `meter` | `meters.cppm` |
+| `Column`, `Paging`, `paging_of`, `column_under_button`, `page_switch`, `columns`, `title_paged`, `MeterColumn`/`meter_column`, `TextColumn`/`text_column`, `submenu_column`, `ToggleColumn`/`toggle_column` | `oled/columns.cppm` |
+| `DrawColumn`, `FilterGraph`, `draw_column`, `filter_graph`, `envelope_graph`, `eq_graph` | `column_drawings.cppm` |
+| `PageBody`, `page_body`, `LevelFn`, `curve`, `polyline`, `guide_v`, `guide_h`, `fill_line`, `Handles` | `page_drawing.cppm` |
+| `DuckGraph`, `DuckHandles`, `duck_graph`, `DistortionGraph`, `distortion_graph`, `swing_graph` | `fx_graphs.cppm` |
+| `window_marks`, `LaneSpan`, `overview`, `StripNote`, `note_strip`, `quantize_graph`, `LaneNode`, `automation_lane` | `timeline_strips.cppm` |
+| `octave`, `zone_strip` | `keys.cppm` |
+| `amount_line`, `level_lines`, `beat_boxes`, `position_bar` | `oled/counters.cppm` |
+| `scope`, `scope_xy` | `scope.cppm` |
+| `waveform`, `loop_marker`, `looped_waveform`, `sliced_waveform` | `oled/waveform.cppm` |
+| `kMaxRoutingStages`, `routing_chain`, `segmented_switch`, `cable_strength_value` | `routing.cppm` |
+| `PopupStyle`, `popup_rect_for`, `popup_frame`, `popup_text`, `working`, `progress` | `popup.cppm` |
+| `OutputNameData`, `output_name`, `segment_digits`, `vu`, `graphic`, `icon` | `oled/misc.cppm` |
+| `kSamplePositionLineGap`, `sample_position` | `sample_position.cppm` |
+| `Rainfall`, `draw_block`, `draw_rainfall` | `rainfall.cppm` |
+| `Starfield`, `draw_starfield` | `starfield.cppm` |
 
 ### Grid (`grid/`)
 
 | component / helper | file |
 |---|---|
-| `GridFrame` (`pad`, `peek`, `flash`, `local_events`, `pad_events`, `first_press_in`, `interact`, `held_pads`, `region`, `bounds`, `visible`, `grid_gate`), `FlashColour`, `PadFlash`, `PadFlashList`, `root_grid_frame` | `grid/frame.h` |
-| `NoteFill`, `NoteCell`, `ClipRowData`, `row`, `clip_row` | `grid/rows.h` |
-| `LaunchStyle`, `StatusColours`, `StatusPad`, `AuditionPad`, `status_colour`, `status_pad`, `audition_colour`, `audition_pad`, `sidebar_columns` | `grid/sidebar.h` |
-| `MacroKind`, `MacroCell`, `macro_colour`, `macro_wants_arm_flash`, `macros`; `NoteSquare`, `VelocityData`, `velocity_colour`, `velocity_column`; `AutomationData`, `automation_colour`, `automation_column`; `vu_max_row`, `vu_row_colour`, `vu_meter`; `TickColour`, `TickSquare`, `tick_colour`, `tick_squares` | `grid/columns.h` |
-| `PeakCol` (core's, by its grid name), `waveform_col_colour`, `waveform_row`, `waveform_full` | `widgets/grid/waveform.h` |
-| `BlinkPlan`, `ParamBlink`, `SourceBlink`, `exclusive_blink`, `blink_step`, `ms_to_next_step`, `fire_blink_step`, the blink constants | `grid/shortcut_blink.h` |
-| `ShortcutMark`, `ShortcutOverview`, `kCcGradient`, `kAutomatedMark`, `shortcut_mark_colour`, `param_shortcut_overview` (the automation overview's pads) | `grid/param_shortcut_overview.h` |
-| `kMaxMarkers`, `MarkerStack`, `marker_tint`, `marker_column` | `markers.h` |
-| `ZoomTransition`, `begin_zoom`, `zoom_transition`; `ScrollTransition`, `begin_scroll`, `scroll_transition` (the horizontal zoom and scroll slides) | `widgets/grid/zoom_transition.h`, `widgets/grid/scroll_transition.h` |
-| `KeyboardLayoutKind`, `TextKeyboardState`, `text_keyboard_char_at`, `text_keyboard_key_colour`, `text_keyboard_is_shift_pad`, `text_keyboard` | `widgets/grid/keyboard.h` |
-| legacy bridges: `LegacyImage`, `copy_legacy_image`, `copy_legacy_column`, `keyboard<Layout>`, `control_column<Column>` | `widgets/grid/keyboard.h` |
-| `GreyoutMask`, `greyout`, `GestureEvent`, `HoldPolicy`, `gesture` | `effects.h` |
+| `GridFrame` (`pad`, `peek`, `flash`, `local_events`, `pad_events`, `first_press_in`, `interact`, `held_pads`, `region`, `bounds`, `visible`, `grid_gate`), `FlashColour`, `PadFlash`, `PadFlashList`, `root_grid_frame` | `grid/frame.cppm` |
+| `NoteFill`, `NoteCell`, `ClipRowData`, `row`, `clip_row` | `grid/rows.cppm` |
+| `LaunchStyle`, `StatusColours`, `StatusPad`, `AuditionPad`, `status_colour`, `status_pad`, `audition_colour`, `audition_pad`, `sidebar_columns` | `grid/sidebar.cppm` |
+| `MacroKind`, `MacroCell`, `macro_colour`, `macro_wants_arm_flash`, `macros`; `NoteSquare`, `VelocityData`, `velocity_colour`, `velocity_column`; `AutomationData`, `automation_colour`, `automation_column`; `vu_max_row`, `vu_row_colour`, `vu_meter`; `TickColour`, `TickSquare`, `tick_colour`, `tick_squares` | `grid/columns.cppm` |
+| `PeakCol` (core's, by its grid name), `waveform_col_colour`, `waveform_row`, `waveform_full` | `widgets/grid/waveform.cppm` |
+| `BlinkPlan`, `ParamBlink`, `SourceBlink`, `exclusive_blink`, `blink_step`, `ms_to_next_step`, `fire_blink_step`, the blink constants | `grid/shortcut_blink.cppm` |
+| `ShortcutMark`, `ShortcutOverview`, `kCcGradient`, `kAutomatedMark`, `shortcut_mark_colour`, `param_shortcut_overview` (the automation overview's pads) | `grid/param_shortcut_overview.cppm` |
+| `kMaxMarkers`, `MarkerStack`, `marker_tint`, `marker_column` | `markers.cppm` |
+| `ZoomTransition`, `begin_zoom`, `zoom_transition`; `ScrollTransition`, `begin_scroll`, `scroll_transition` (the horizontal zoom and scroll slides) | `widgets/grid/zoom_transition.cppm`, `widgets/grid/scroll_transition.cppm` |
+| `KeyboardLayoutKind`, `TextKeyboardState`, `text_keyboard_char_at`, `text_keyboard_key_colour`, `text_keyboard_is_shift_pad`, `text_keyboard` | `widgets/grid/keyboard.cppm` |
+| legacy bridges: `LegacyImage`, `copy_legacy_image`, `copy_legacy_column`, `keyboard<Layout>`, `control_column<Column>` | `widgets/grid/keyboard.cppm` |
+| `GreyoutMask`, `greyout`, `GestureEvent`, `HoldPolicy`, `gesture` | `effects.cppm` |
 
 `row`, `clip_row`, `status_pad`, `audition_pad` and `text_keyboard` return a `Response`. The
 per-column components (`macros`, `velocity_column`, `automation_column`, `tick_squares`,
@@ -114,7 +116,7 @@ Grid compositing and the transition tweens (`composite`, `fade`, `scroll_*`, `sm
 `zoom`, `explode`, `expand_collapse`) live one layer down in `ui/gfx/grid/` and are driven by the
 shell, not by widgets; see `src/ui/gfx/README.md`.
 
-### Legacy bridges (`widgets/grid/keyboard.h`)
+### Legacy bridges (`widgets/grid/keyboard.cppm`)
 
 `keyboard(GridFrame&, Layout&)` and `control_column(GridFrame&, int32_t, Column&, void*)` let a
 scene drive the legacy `KeyboardLayout` and `ControlColumn` classes through a `GridFrame`. They are
@@ -165,7 +167,7 @@ f.region(pane, InputMask{.turn = false}, [](OledFrame& p) { ... }); // all but t
 
 ## The input-consumption contract
 
-The authoritative text is on `FrameContext` in `core/frame_context.h`; these are its five rules.
+The authoritative text is on `FrameContext` in `core/frame_context.cppm`; these are its five rules.
 `tests/unit/ui/widgets/frame_context_spec.cpp` pins all of them.
 
 1. **Widgets read input only through the frame.** `turn()`, `edit(0)`/`edit(1)`, `horizontal()`,
@@ -207,7 +209,7 @@ The authoritative text is on `FrameContext` in `core/frame_context.h`; these are
    `first_press_in()`, `interact()` and `held_pads()` report presses in an unfocused region exactly
    as in a focused one: a press names its target by where it landed. Only `covered` hides them.
 5. **`select_pressed`/`back_pressed` are edges** the caller supplies once per press
-   (`core/input.h`). A claim is not a latch: it lasts the tick and `begin_tick()` clears it.
+   (`core/input.cppm`). A claim is not a latch: it lasts the tick and `begin_tick()` clears it.
 
 ## Geometry and clipping
 
@@ -248,11 +250,11 @@ CI.
 | # | quirk | where | pinned by | fix |
 |---|---|---|---|---|
 | 1 | Popups centre on the full 48-row panel, bezel-hidden rows included, so they sit visibly above the true visible centre (and would centre correctly, so inconsistently, on a 64-row panel) | `popup_rect_for` (`panel_of`) in `oled/popup.cpp` | `popup_spec.cpp` "centres the popup box on the panel, at both geometries"; `popup_*_48.pbm` | a `Style` flag (default on for parity) choosing `f.bounds()` instead |
-| 2 | `show_decimal`'s default layout draws at canvas-absolute rows, ignoring `rect`'s `y` and `h`, so it cannot be placed in its frame and sits differently from `show_int` on a 64-row panel | `show_decimal` in `oled/values.h` | `values_spec.cpp` "draws the legacy decimal at its canvas-absolute rows on both panels"; `decimal_value_12_34_48.pbm` | offset from `rect.y`, as `show_int` does |
-| 3 | `kHorizontalMenuBaseY` is `14` on every panel while the vertical menu's is 14/15, from a 64-row arm of `HorizontalMenu::renderMenuItems` that is dead in `main` (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`) | `kHorizontalMenuBaseY` in `core/metrics.h`; `columns` in `oled/columns.cpp` | `columns_spec.cpp` "puts the label row at the legacy base_y + box_height - label_height"; `columns_four_64.pbm` | a 64-row arm of `15`, keyed off the canvas height |
-| 4 | `GreyoutMask::cols` bits run right to left (bit 0 is the rightmost column, bit 17 is column 0), legacy `PadLEDs::prepareColour` (`origin/main:src/deluge/hid/led/pad_leds.h`)'s numbering | `GreyoutMask` in `grid/effects.h` | `effects_spec.cpp` "greys the column a cols bit selects, counting from the right", "greys column 0 from the top cols bit" | natural order, mirrored once in the bridge that builds the mask from `greyoutCols` |
-| 5 | `wrap_lines`' `max_chars_per_line` is read by nothing, as in legacy's `breakStringIntoLines`; only `max_width_px` caps a line | `wrap_lines` in `core/text_wrap.h` | `popup_spec.cpp` "ignores max_chars_per_line, because legacy never reads the field" | drop the parameter |
-| 6 | `length_slider`'s `min_pos` defaults to `true`, because `main`'s `menu_item::Number::drawLengthSlider` defaults `bool min_slider_pos = 3` (truthy; `origin/main:src/deluge/gui/menu_item/number.h`); every new call site inherits it | `length_slider` in `oled/meters.h` | `meters_spec.cpp` "puts the thumb one pixel right when min_pos, and defaults it on"; `meter_length_slider_48/64.pbm` | default `false`, re-record the two goldens |
+| 2 | `show_decimal`'s default layout draws at canvas-absolute rows, ignoring `rect`'s `y` and `h`, so it cannot be placed in its frame and sits differently from `show_int` on a 64-row panel | `show_decimal` in `oled/values.cppm` | `values_spec.cpp` "draws the legacy decimal at its canvas-absolute rows on both panels"; `decimal_value_12_34_48.pbm` | offset from `rect.y`, as `show_int` does |
+| 3 | `kHorizontalMenuBaseY` is `14` on every panel while the vertical menu's is 14/15, from a 64-row arm of `HorizontalMenu::renderMenuItems` that is dead in `main` (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`) | `kHorizontalMenuBaseY` in `core/metrics.cppm`; `columns` in `oled/columns.cpp` | `columns_spec.cpp` "puts the label row at the legacy base_y + box_height - label_height"; `columns_four_64.pbm` | a 64-row arm of `15`, keyed off the canvas height |
+| 4 | `GreyoutMask::cols` bits run right to left (bit 0 is the rightmost column, bit 17 is column 0), legacy `PadLEDs::prepareColour` (`origin/main:src/deluge/hid/led/pad_leds.h`)'s numbering | `GreyoutMask` in `grid/effects.cppm` | `effects_spec.cpp` "greys the column a cols bit selects, counting from the right", "greys column 0 from the top cols bit" | natural order, mirrored once in the bridge that builds the mask from `greyoutCols` |
+| 5 | `wrap_lines`' `max_chars_per_line` is read by nothing, as in legacy's `breakStringIntoLines`; only `max_width_px` caps a line | `wrap_lines` in `core/text_wrap.cppm` | `popup_spec.cpp` "ignores max_chars_per_line, because legacy never reads the field" | drop the parameter |
+| 6 | `length_slider`'s `min_pos` defaults to `true`, because `main`'s `menu_item::Number::drawLengthSlider` defaults `bool min_slider_pos = 3` (truthy; `origin/main:src/deluge/gui/menu_item/number.h`); every new call site inherits it | `length_slider` in `oled/meters.cppm` | `meters_spec.cpp` "puts the thumb one pixel right when min_pos, and defaults it on"; `meter_length_slider_48/64.pbm` | default `false`, re-record the two goldens |
 
 Five more are in the tweens `ui/gfx/grid/tween.cpp` ports from `origin/main:src/deluge/hid/led/pad_leds.cpp` (detail in
 `src/ui/gfx/README.md`). `tests/unit/ui/gfx/tween_spec.cpp`'s goldens, recorded while the tweens matched
@@ -269,7 +271,7 @@ main's byte for byte, pin each, so a fix re-records them.
 ## How to add
 
 - **An OLED widget:** a free function in `oled/` taking `OledFrame&`, a `Rect`, the value or data
-  by reference, and any POD state (add it to `core/state.h` if it is shared). Read input only
+  by reference, and any POD state (add it to `core/state.cppm` if it is shared). Read input only
   through the frame's accessors, claim what you own even on an empty model, schedule motion through
   `f.gate()`, and lay out against legacy's nominal geometry. Add the `.cpp` to `deluge_ui_widgets_oled` in
   `src/ui/CMakeLists.txt`, a row to the catalogue above, and a spec in `tests/unit/ui/` built on
@@ -284,4 +286,4 @@ main's byte for byte, pin each, so a fix re-records them.
 ## Known gaps
 
 - Native keyboard layouts and control columns: the legacy `KeyboardLayout`/`ControlColumn`
-  classes still render through the `widgets/grid/keyboard.h` bridges.
+  classes still render through the `widgets/grid/keyboard.cppm` bridges.

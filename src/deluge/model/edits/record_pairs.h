@@ -18,6 +18,7 @@
 
 import std.compat;
 import deluge.project.step_retain;
+import deluge.project.takes;
 
 class Action;
 class Song;
@@ -148,6 +149,10 @@ private:
 void for_each_row_pair(
     const Action& step,
     deluge::base::function_ref<void(const project::PairsOf<project::NoteRowRecords>::value_type&)> visit);
+
+/// @return @p step's pair of the take record @p key (project::TakeRecords), or null where its record pairs hold none.
+[[nodiscard]] const project::PairsOf<project::TakeRecords>::value_type* take_pair_of(const Action& step,
+                                                                                     const project::TakeKey& key);
 
 /// @brief Drops the note-row and clip-field pairs of @p clips from each of @p step's record pairs
 ///        (RecordPairs::drop_pairs_of_clips).

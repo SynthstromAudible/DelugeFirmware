@@ -11,16 +11,6 @@
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/services/waveform_paint.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/scene.h"
-#include "ui/views/grid/playhead.h"
-#include "ui/views/grid/slicer.h"
-#include "ui/views/oled/slicer_count.h"
-#include "ui/views/waveform/peaks.h"
-#include "ui/views/waveform/view.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/grid/columns.h"
 
 #include "fake_slice_ops.h"
 #include "fakes.h"
@@ -40,6 +30,16 @@
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.views.grid.playhead;
+import deluge.ui.views.grid.slicer;
+import deluge.ui.views.waveform.peaks;
+import deluge.ui.views.waveform.view;
+import deluge.ui.views.oled.slicer_count;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.scene;
 
 using deluge::ui::gfx::Color;
 

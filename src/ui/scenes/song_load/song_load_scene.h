@@ -17,23 +17,22 @@
 #include "ui/scenes/browser/core/favourites_row.h"
 #include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/keyboard.h"
-#include "ui/widgets/grid/scroll_transition.h"
-#include "ui/widgets/grid/vertical_transition.h"
-
-#include "ui/views/grid/keyboard.h"
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.keyboard;
+import deluge.ui.widgets.grid.scroll_transition;
+import deluge.ui.widgets.grid.vertical_transition;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.grid.keyboard;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::song_load {
 

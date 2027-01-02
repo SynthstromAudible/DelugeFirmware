@@ -9,9 +9,9 @@
 /// integer: a quotient is taken on the FPU in double precision and fixed up against the integer product.
 
 #include "ui/scenes/automation/value_scale.h"
-#include "ui/widgets/grid/columns.h"
 
 import std.compat;
+import deluge.ui.widgets.grid.columns;
 
 namespace deluge::ui::scenes::automation {
 

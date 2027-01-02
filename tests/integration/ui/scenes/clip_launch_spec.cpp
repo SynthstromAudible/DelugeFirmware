@@ -30,8 +30,6 @@
 #include <vector>
 
 #include "ui/scenes/root_kinds.h"
-#include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
 
 #include "board_layout.hpp"
 #include "project/arrangement.h"
@@ -41,6 +39,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
 
 namespace script = deluge::ui::test::scene_steps;
 namespace ss = deluge::ui::test::session;

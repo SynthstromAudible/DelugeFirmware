@@ -1,16 +1,13 @@
-#include "ui/views/oled/keyboard.h"
-
-#include "ui/views/oled/detail/layout.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/keys.h"
-#include "ui/widgets/oled/popup.h"
-#include "ui/widgets/oled/text.h"
-#include "ui/widgets/oled/values.h"
-
+module deluge.ui.views.oled.keyboard;
 import std.compat;
-
 import deluge.ui.gfx.oled.geometry;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.keys;
+import deluge.ui.widgets.oled.popup;
+import deluge.ui.widgets.oled.text;
+import deluge.ui.widgets.oled.values;
+import deluge.ui.views.oled.detail.layout;
 
 namespace deluge::ui::views::oled {
 

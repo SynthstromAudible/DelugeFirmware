@@ -1,13 +1,10 @@
-#include "ui/views/grid/arrangement.h"
-
-#include "ui/views/grid/track_sidebar.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/instance_row.h"
-
+module deluge.ui.views.grid.arrangement;
 import std.compat;
-
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.instance_row;
+import deluge.ui.views.grid.track_sidebar;
 
 namespace deluge::ui::views::grid {
 

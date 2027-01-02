@@ -6,9 +6,9 @@ word. The scene fills the struct (its `present_*` members) and calls the view fr
 
 | target | holds | links |
 |---|---|---|
-| `deluge_ui_views_grid` (namespace `deluge::ui::views::grid`) | the grid views, one header per picture | `deluge_ui_widgets_grid` |
+| `deluge_ui_views_grid` (namespace `deluge::ui::views::grid`) | the grid views, one module per picture | `deluge_ui_widgets_grid` |
 
-A `STATIC` library built as C++26. Its rules are `src/ui/views/oled/README.md`'s (finished words, retained widget state
+A `STATIC` library built as C++26; each `.cppm` is its own module, imported as `deluge.ui.views.grid.<name>`. Its rules are `src/ui/views/oled/README.md`'s (finished words, retained widget state
 as a trailing reference, the frame's clock and gates as frame input, no heap, templates or runtime division), with
 these differences.
 

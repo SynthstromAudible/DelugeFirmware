@@ -9,7 +9,7 @@ arrangement, automation, the card, clips, auditions, …), which the app impleme
 Rules:
 - Include only what its `scripts/layers.toml` row names: `project/`, `note_devices/arp/`, `ui/controls/`, `plugin/`,
   `instruments/classic/`, `effects/`, `host/chains/`, `serialization/`, `midi/device_id.cppm`, `music/`,
-  `ui/views/waveform/peaks.h`, `base/panic.h`, `base/containers/`, `ui/scenes/services/setting_names.h`,
+  `ui/views/waveform/peaks.cppm`, `base/panic.h`, `base/containers/`, `ui/scenes/services/setting_names.h`,
   the `deluge.ui.l10n.id` module (the text ids), and the standard library.
 - A port is an interface: the scenes name it, the app's `ports/` implement it (`docs/dev/code_layout_north_star.md`).
 - `ui/scenes/services/setting_names.h` is the setting rows' name table, and the one upward edge: bind sits below the

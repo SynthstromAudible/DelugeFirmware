@@ -29,8 +29,6 @@
 #include "model/song/song.h"
 #include "ports/notify_drain.h"
 #include "ui/scenes/root_kinds.h"
-#include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
 #include "util/synth_noise.h"
 
 #include <array>
@@ -44,6 +42,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::test::clip_note {
 

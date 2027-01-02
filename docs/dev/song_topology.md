@@ -457,11 +457,11 @@ clip-mode menu's moves on one clip.
 
 A recording begun at a launch records its undo by id: the render notes the start on the channel
 (`channel::note_recording_start`), and the commit before the next job (or an undo's, or at once on the interaction tier)
-records it into the RECORD step at the step's oldest end, as it began before the notes recorded into it. A clip's start
-is a take fact, `edits::TakeBegan` (by id). A pending overdub's is a fact too, `edits::OverdubBegan`, and its existence
-the `RemoveClip` inverse beside it. Facts are not undone as data: on undo and redo the step hands them to the take
-handler the playback installs (`playback/take_handler.cpp`), which aborts a take and turns its clip off, stops an
-overdub and turns its source clip back on, and on redo turns them on again. An overdub that makes an output to record on
+records it into its pass's RECORD step. A clip's start is a take record (`project::TakeRecords`, kind Take, by id). A
+pending overdub's is one too (kind Overdub), and its existence its place pair, which the pass claims
+(`edits::ClaimListing`). The take store's follower (`edits::TakeFollower`) acts on undo and redo once the step's other
+records are back, through the actions the playback installs (`playback/take_handler.cpp`): it aborts a take and turns
+its clip off, stops an overdub and turns its output's other clip back on, and on redo turns them on again. An overdub that makes an output to record on
 makes a track, and breaks the history until P5-5.
 
 An undo or redo publishes its lanes and topology once its walk over the step is done, before the playback mode
@@ -699,8 +699,8 @@ published sets do not change the player.
 
 - **The render stages, never makes** (P5-3b2's follow-up): an instrument take's clip is still cloned on the render;
   staged spares for takes, as overdubs and audio takes have, end the last clip the render makes.
-- **A take's start is a fact, not a record**: launch state is runtime state, so undo reacts to a take
-  (`edits::TakeFact`, handed to the take handler) and never restores launch state.
+- **A take's start is a take record, launch state is not**: launch state is runtime state, so undo reacts to a take
+  record (`edits::TakeFollower`) and never restores launch state as data.
 - **`random()` draws the render's noise** (TODO.md): a clip's colour still shifts the audio's noise stream, as the arp
   pattern did until it got a generator of its own.
 

@@ -35,11 +35,11 @@
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/note_turns.h"
 #include "ui/scenes/services/row_edit_notices.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 import deluge.music.western;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::instrument_clip {
 

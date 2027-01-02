@@ -1,10 +1,8 @@
-#include "ui/widgets/grid/rows.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/grid/frame.h"
-
+module deluge.ui.widgets.grid.rows;
 import std.compat;
-
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.grid.frame;
 
 namespace deluge::ui::widgets::grid {
 

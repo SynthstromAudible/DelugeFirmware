@@ -46,12 +46,12 @@
 #include <vector>
 
 #include "ui/scenes/root_kinds.h"
-#include "ui/shell/profile.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
 import deluge.music.core;
+import deluge.ui.shell.profile;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace project = deluge::project;

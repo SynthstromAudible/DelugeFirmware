@@ -1,10 +1,9 @@
-#include "ui/widgets/grid/effects.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/grid/frame.h"
+module deluge.ui.widgets.grid.effects;
 import std.compat;
-
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.grid.frame;
 
 namespace deluge::ui::widgets::grid {
 
@@ -42,7 +41,7 @@ GestureEvent gesture(GridFrame& f, core::Hold& hold, HoldPolicy policy, int32_t&
 	// Every event, in order: legacy runs SessionView::padAction once per event
 	// (`origin/main:src/deluge/gui/views/session_view.cpp`) and so cannot drop one. Returning early here would lose the
 	// rest of the tick outright -- `local_events()` is rebuilt per frame, never replayed. When more than one event
-	// produces a result, the last one wins; see the header for why.
+	// produces a result, the last one wins; see `effects.cppm` for why.
 	for (const core::PadEvent& e : f.local_events()) {
 		if (!hold.held) {
 			if (!e.pressed) {

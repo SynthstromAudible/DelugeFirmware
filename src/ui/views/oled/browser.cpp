@@ -1,17 +1,15 @@
-#include "ui/views/oled/browser.h"
-
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/core/style.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/misc.h"
-#include "ui/widgets/oled/scroll_text.h"
-#include "ui/widgets/oled/text.h"
-#include "ui/widgets/oled/text_edit.h"
+module deluge.ui.views.oled.browser;
 import std.compat;
-
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.icons;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.misc;
+import deluge.ui.widgets.oled.scroll_text;
+import deluge.ui.widgets.oled.text;
+import deluge.ui.widgets.oled.text_edit;
 
 namespace deluge::ui::views::oled {
 

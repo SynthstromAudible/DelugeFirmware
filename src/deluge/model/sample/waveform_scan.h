@@ -25,9 +25,8 @@
 /// clip views all read through `waveform_columns`; `WaveformRenderer` draws the answers into a
 /// `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`)-shaped `Color[][]`.
 
-#include "ui/views/waveform/peaks.h"
-
 import std.compat;
+import deluge.ui.views.waveform.peaks;
 
 class Sample;
 

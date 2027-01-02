@@ -10,10 +10,10 @@
 #include "project/topology/ids.h"
 #include "ui/scenes/root_kinds.h"
 #include "ui/scenes/root_scene.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/scene_stack.h"
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
+import deluge.ui.shell.scene;
+import deluge.ui.shell.scene_stack;
 
 namespace deluge::ports {
 

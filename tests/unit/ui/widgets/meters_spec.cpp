@@ -1,6 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/meters.h"
 
 #include <cmath>
 #include <cstdint>
@@ -15,6 +13,8 @@
 
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.meters;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;

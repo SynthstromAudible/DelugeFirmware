@@ -1,7 +1,7 @@
 [library.shell]
 use = ["app_warnings", "library_warnings"]
 optimize = "size"
-sources = ["*.cpp", "profiles/*.cpp"]
+sources = ["*.cpp", "*.cppm", "shell/*.cpp", "shell/*.cppm", "profiles/*.cpp", "profiles/*.cppm"]
 public.include_dirs = ["../..", "../../../include"]
 deps = [
     "containers",

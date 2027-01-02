@@ -1262,6 +1262,12 @@ def cmd_record_reach(
     if blocker := builds.blocker(covered[0]):
         print(f"test: --record-reach: {blocker}", file=sys.stderr)
         return 1
+    # Read before any gate runs: a tree the record can't be made from (reach.Objects.parse) is refused at once.
+    try:
+        objects = coverage_objects(root)
+    except ValueError as refused:
+        print(f"test: --record-reach: {refused}", file=sys.stderr)
+        return 1
     out = root / tb.COVERAGE_TREE.parent / "reach"
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
@@ -1299,7 +1305,6 @@ def cmd_record_reach(
         )
         return 1
     tree = root / tb.COVERAGE_TREE
-    objects = coverage_objects(root)
     profdata, llvm_cov = (
         llvm_root.host_tool("llvm-profdata"),
         llvm_root.host_tool("llvm-cov"),

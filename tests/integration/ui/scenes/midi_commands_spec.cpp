@@ -44,12 +44,12 @@
 #include "support/current_song.h"
 
 #include "ui/scenes/root_kinds.h"
-#include "ui/shell/gesture.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
 import deluge.midi.protocol;
+import deluge.ui.shell.gesture;
 
 using namespace CppSpec;
 using deluge::project::GlobalCommand;

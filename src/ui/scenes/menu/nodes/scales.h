@@ -33,8 +33,8 @@
 ///
 /// The windowing agrees too, and that is worth stating because it looks like it might not.
 /// `ActiveScaleMenu::drawPixelsForOled` builds its three-row window by hand -- row 0 at the top of the list, row 2 at
-/// the bottom, row 1 everywhere in between -- and `list_window_start` (`ui/widgets/oled/list.h`) derives exactly that
-/// from "keep the cursor near the middle as the ends allow" for a three-row window. On the 64-row panel
+/// the bottom, row 1 everywhere in between -- and `list_window_start` (`ui/widgets/oled/list.cppm`) derives exactly
+/// that from "keep the cursor near the middle as the ends allow" for a three-row window. On the 64-row panel
 /// `style.menu_rows` is five and the port shows five, where legacy's hand-built vector is `kOLEDMenuNumOptionsVisible`
 /// (3, `static_assert`ed at `SourceSelection::drawPixelsForOled` in
 /// `origin/main:src/deluge/gui/menu_item/source_selection.cpp`) whatever the panel; that is the same
@@ -59,15 +59,14 @@
 
 #include "ui/scenes/menu/node.h"
 
-#include "ui/shell/profile.h"
-#include "ui/views/oled/menu.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/oled/list.h"
-
 import std.compat;
 
 import deluge.music.core;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.oled.list;
+import deluge.ui.views.oled.menu;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::menu::nodes {
 

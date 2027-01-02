@@ -1,13 +1,11 @@
-#include "ui/widgets/grid/frame.h"
-
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/repaint_gate.h"
-#include "ui/widgets/core/response.h"
+module deluge.ui.widgets.grid.frame;
 import std.compat;
-
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.repaint_gate;
+import deluge.ui.widgets.core.response;
 
 namespace deluge::ui::widgets::grid {
 
@@ -97,7 +95,7 @@ gfx::Color GridFrame::peek(int32_t x, int32_t y) const {
 std::span<const core::PadEvent> GridFrame::local_events() const {
 	// No cache: re-filter ctx.input.pads from scratch every call. O(events), at most a handful per
 	// tick, and dropping the cache is what makes a reused buffer (same pointer, same size, new
-	// contents) always seen -- see the note on local_events() in frame.h.
+	// contents) always seen -- see the note on local_events() in frame.cppm.
 	local_count_ = 0;
 	for (const core::PadEvent& e : pad_events()) {
 		// Filtered by what is visible, translated by the *requested* corner: an event can only

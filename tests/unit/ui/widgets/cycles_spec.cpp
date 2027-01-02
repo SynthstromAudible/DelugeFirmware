@@ -1,5 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/oled/cycles.h"
 
 #include <cmath>
 #include <cstdint>
@@ -9,6 +8,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+import deluge.ui.widgets.oled.cycles;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;

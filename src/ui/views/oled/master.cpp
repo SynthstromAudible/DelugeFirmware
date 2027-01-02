@@ -1,9 +1,8 @@
-#include "ui/views/oled/master.h"
-
-#include "ui/views/oled/detail/layout.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/scope.h"
-#include "ui/widgets/oled/text.h"
+module deluge.ui.views.oled.master;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.scope;
+import deluge.ui.widgets.oled.text;
+import deluge.ui.views.oled.detail.layout;
 
 namespace deluge::ui::views::oled {
 

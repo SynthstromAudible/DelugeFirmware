@@ -31,24 +31,24 @@
 #include "ui/scenes/services/quantize_gesture.h"
 #include "ui/scenes/services/row_blink.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/views/grid/clip_sidebar.h"
-#include "ui/views/grid/note_grid.h"
-#include "ui/views/oled/clip_name.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/rows.h"
-#include "ui/widgets/grid/slides.h"
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.rows;
+import deluge.ui.widgets.grid.slides;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.grid.clip_sidebar;
+import deluge.ui.views.grid.note_grid;
+import deluge.ui.views.oled.clip_name;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::services {
 class GlobalControls;

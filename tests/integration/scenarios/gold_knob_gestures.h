@@ -30,16 +30,16 @@
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/scenes/services/mod_target.h"
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/scene_stack.h"
 
 #include <cstdint>
 #include <string_view>
 
 import deluge.ui.l10n.id;
 import deluge.instruments.classic.patch;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.scene_stack;
 
 namespace deluge::scenarios {
 

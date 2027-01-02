@@ -1,4 +1,3 @@
-#include "ui/views/grid/note_keyboard.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "support/printers/color_printer.h"
@@ -8,6 +7,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.color;
+import deluge.ui.views.grid.note_keyboard;
 
 using deluge::ui::gfx::Color;
 

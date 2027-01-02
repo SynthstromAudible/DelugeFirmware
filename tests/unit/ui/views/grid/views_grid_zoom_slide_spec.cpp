@@ -1,5 +1,3 @@
-#include "ui/views/grid/zoom_slide.h"
-#include "ui/widgets/grid/zoom_transition.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "support/printers/color_printer.h"
@@ -10,6 +8,8 @@
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.ui.gfx.grid.tween;
+import deluge.ui.widgets.grid.zoom_transition;
+import deluge.ui.views.grid.zoom_slide;
 
 using deluge::ui::gfx::Color;
 

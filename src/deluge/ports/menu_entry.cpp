@@ -53,8 +53,6 @@
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/menu_entry.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/scene.h"
 #include "util/notify.h"
 #include "util/sound_menu_open.h"
 
@@ -63,6 +61,8 @@ import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.scene;
 
 using deluge::ui::gfx::Color;
 

@@ -18,12 +18,6 @@
 #include "ui/scenes/registry.h"
 
 #include "base/notify/notice_queue.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
-#include "ui/widgets/grid/keyboard.h"
 
 #include "base/notify/dirty_set.h"
 #include "model/sample/last_file_path_loaded.h"
@@ -45,6 +39,12 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+import deluge.ui.widgets.grid.keyboard;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 namespace deluge::ui::scenes::spec::browser_fx {
 
@@ -216,7 +216,7 @@ struct Rig {
 
 	/// @brief Tear the stack down, so every scene's `on_exit` always runs.
 	///
-	/// `BrowserScene` is a process singleton (`ui/shell/scene.h`'s `SceneState` cache): an example that
+	/// `BrowserScene` is a process singleton (`ui/shell/scene.cppm`'s `SceneState` cache): an example that
 	/// left it -- or anything pushed above it -- on the stack would make the NEXT example's
 	/// `on_enter` see stale state instead of a fresh one, the cross-contamination
 	/// `support/recorder_scene_fixtures.h`'s `~Rig` was written to stop (a leaked recorder there makes the next

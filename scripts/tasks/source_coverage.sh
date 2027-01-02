@@ -61,12 +61,15 @@ if [[ " $steps " == *" report "* ]]; then
 		fi
 		mkdir -p "$dir"
 		find "$out/profraw/$pool" -name '*.profraw' -print0 | xargs -0 "$profdata" merge -sparse -o "$dir/merged.profdata"
-		cov=(-instr-profile="$dir/merged.profdata" -Xdemangler=llvm-cxxfilt)
+		# The coverage mapping's names are relative to the tree (the compile cache's relative-path launcher): llvm-cov
+		# reads them from there, and matches the files named below against them.
+		cov=(-instr-profile="$dir/merged.profdata" -compilation-dir="$tree" -Xdemangler=llvm-cxxfilt)
 		"$llvm_cov" report "$binary" "${cov[@]}" -show-functions "${files[@]}" >"$dir/report.txt"
 		rm -rf "$dir/show"
 		"$llvm_cov" show "$binary" "${cov[@]}" --show-branches=count --show-line-counts-or-regions -format=text \
 			-output-dir="$dir/show" "${files[@]}"
-		"$llvm_cov" export "$binary" -instr-profile="$dir/merged.profdata" -skip-expansions "${files[@]}" >"$dir/export.json"
+		"$llvm_cov" export "$binary" -instr-profile="$dir/merged.profdata" -compilation-dir="$tree" -skip-expansions \
+			"${files[@]}" >"$dir/export.json"
 		python3 scripts/tasks/source_coverage.py report "$profile" "$dir/export.json" >"$dir/summary.md"
 		echo "coverage ($pool): $dir/summary.md, $dir/report.txt, $dir/show/"
 	done

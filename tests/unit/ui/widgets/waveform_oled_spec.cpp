@@ -1,6 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/core/peaks.h"
-#include "ui/widgets/oled/waveform.h"
 
 #include <array>
 #include <cstddef>
@@ -12,6 +10,8 @@
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.ui.gfx.oled.geometry;
+import deluge.ui.widgets.core.peaks;
+import deluge.ui.widgets.oled.waveform;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;

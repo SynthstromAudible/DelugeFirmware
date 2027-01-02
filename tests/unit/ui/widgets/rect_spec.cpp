@@ -1,11 +1,10 @@
 #include "support/printers/grid_rect_printer.h"
 
-#include "ui/widgets/core/metrics.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.widgets.core.metrics;
 
 using deluge::ui::gfx::grid::Rect;
 

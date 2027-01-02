@@ -47,7 +47,7 @@ struct DrawLineOptions {
 	std::optional<uint8_t> max_x{std::nullopt};
 	/// @brief Called for each pixel the line visits, if set.
 	///
-	/// A raw function pointer plus an opaque context (the pattern `ui/widgets/oled/columns.h` already
+	/// A raw function pointer plus an opaque context (the pattern `ui/widgets/oled/columns.cppm` already
 	/// uses) rather than a `std::function`: a `std::function` holding a capturing lambda
 	/// heap-allocates, and `src/ui/gfx/README.md` forbids allocation in this library.
 	/// `callback_ctx` is passed back unchanged.

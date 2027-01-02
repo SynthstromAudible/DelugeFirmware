@@ -29,13 +29,13 @@
 #include "ui/scenes/bind/ports/vu_meter.h"
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/root_kinds.h"
-#include "ui/shell/gesture.h"
 #include "util/menu_entry.h"
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 import std.compat;
 import deluge.ui.l10n.id;
+import deluge.ui.shell.gesture;
 
 namespace deluge::ports {
 namespace {

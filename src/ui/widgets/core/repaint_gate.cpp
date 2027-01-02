@@ -1,4 +1,4 @@
-#include "ui/widgets/core/repaint_gate.h"
+module deluge.ui.widgets.core.repaint_gate;
 import std.compat;
 
 namespace deluge::ui::widgets::core {

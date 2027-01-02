@@ -29,6 +29,18 @@ decides whether a change is recorded. A menu that edits makes Edits like any oth
 - Then a step can never take in the wrong take's changes: a launch's next take, a pad note after a launch, a finish
   noted after a close.
 
+**What a take began is a take record (P5-5 L2-b).** A take's, an overdub's and playback's start, and a launch
+handed from a clip to the one replacing it, are records of the song's take store (`project::TakeRecords`,
+`src/project/takes.cppm`), never saved. A pass's records reach its step through the pass's records-behind run
+(`model::pass_run`, made by `commands::History::begin_run_behind` on the interaction tier, ended by the drain that
+closes the pass); `edits::apply_in_pass` commits into it from inside the take's commit. An overdub's or linear take's
+listing is claimed there (`edits::ClaimListing`): its hand-in listed it unrecorded. On undo and redo the store's
+follower (`edits::TakeFollower`) acts once every other record of the step is back, through the actions the playback
+installs (`edits::TakeActions`, `playback/take_handler.cpp`): undone, it hands each launch back, stops playback,
+stops each overdub (handing its launch to its output's other clip when it was on) and aborts each take; redone, the
+other way round. A pair whose way back puts a lower serial back, or no record, is an undo (`project::takes_back`).
+An aborted take whose record is all its step holds drops the step and puts the record's old version back.
+
 **Every record is by id and every inverse is model-shaped.** Inverses name clips, rows and lanes by id and hold values
 shaped like the records they restore, never engine pointers. The render records nothing: it notes what it changed on a
 channel, and the interaction tier records it by id where no gesture holds a step.
@@ -46,10 +58,11 @@ skips a store the change did not write.
     `fold_into_newest` where it opens no step (a preview, or a history with no newest step), each with
     `Cause::Write`.
   - An undo or redo: `restore_and_follow`, after the restore's operation, with `Cause::Restore`.
-- **Who follows.** `RecordFollowers` (`model/edits/record_followers.*`) brings the engine's copy of each store to
-  what a restore put back. Today it acts on `Cause::Restore` alone: a forward write still updates the engine's copy
-  itself, at the write. Each lane moves its own forward follow-ups onto the feed as it converts its writes (the
-  forward-mirror census), and `Cause` goes with the last one: then every change is followed the same way.
+- **Who follows.** `RecordFollowers` (`model/edits/record_followers.*`) brings the engine's copy of each store to what a
+  restore put back. The take store's follower is `TakeFollower` (`model/edits/take_follower.*`, P5-5 L2-b). Today both
+  act on `Cause::Restore` alone: a forward write still updates the engine's copy itself, at the write. Each lane moves
+  its own forward follow-ups onto the feed as it converts its writes (the forward-mirror census), and `Cause` goes with
+  the last one: then every change is followed the same way.
 - **Writes the feed does not see yet.** An apply with no step (no transaction), a commit no step takes that breaks the
   history (`commands::NoStep::BreakHistory`), a recording's instance copy with no RECORD step, a structure write with
   no structure step, and a take's made or dropped rows (erased from the pairs before delivery). A lane moving a follow-up onto the feed adds the delivery there first.

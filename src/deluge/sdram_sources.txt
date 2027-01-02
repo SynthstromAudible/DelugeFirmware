@@ -107,6 +107,8 @@ model/edits/shift_note_row.cpp
 model/edits/shift_song_time.cpp
 model/edits/square.cpp
 model/edits/structure_write.cpp
+model/edits/take_edits.cpp
+model/edits/take_follower.cpp
 model/edits/take_writes.cpp
 model/edits/track_edits.cpp
 model/edits/version_visit.cpp

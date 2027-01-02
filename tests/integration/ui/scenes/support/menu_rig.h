@@ -6,9 +6,9 @@
 
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/registry.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
-#include "ui/widgets/core/frame_context.h"
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 namespace deluge::ui::scenes::spec {
 

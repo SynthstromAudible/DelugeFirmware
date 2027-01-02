@@ -20,22 +20,6 @@
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/services/view_state.h"
 #include "ui/scenes/services/waveform_paint.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/views/grid/marker.h"
-#include "ui/views/grid/playhead.h"
-#include "ui/views/grid/waveform.h"
-#include "ui/views/grid/zoom_slide.h"
-#include "ui/views/oled/marker.h"
-#include "ui/views/waveform/peaks.h"
-#include "ui/views/waveform/view.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/waveform.h"
-#include "ui/widgets/grid/zoom_transition.h"
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
@@ -44,6 +28,22 @@ import deluge.ui.gfx.grid.tween;
 import deluge.ui.gfx.palette;
 import deluge.base.numeric.divide;
 import deluge.serialization.value;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.waveform;
+import deluge.ui.widgets.grid.zoom_transition;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.grid.marker;
+import deluge.ui.views.grid.playhead;
+import deluge.ui.views.grid.waveform;
+import deluge.ui.views.grid.zoom_slide;
+import deluge.ui.views.waveform.peaks;
+import deluge.ui.views.waveform.view;
+import deluge.ui.views.oled.marker;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::marker {
 
@@ -957,7 +957,7 @@ Result MarkerScene::handle(const UiEvent& event, const UiContext& ctx) {
 		return r;
 	}
 
-	// The MIDI kinds (the transport in `ui/shell/scene.h`) are declined here for the reason
+	// The MIDI kinds (the transport in `ui/shell/scene.cppm`) are declined here for the reason
 	// every scene declines them: claiming one means answering `learnable_at(pad)`,
 	// which is the timeline scenes' work. Declining lets `Router::run_chain` carry the
 	// message on to `services::MidiLearn`, which is where legacy's `view.` fallback puts it.

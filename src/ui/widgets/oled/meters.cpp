@@ -1,14 +1,12 @@
-#include "ui/widgets/oled/meters.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/text.h"
-
+module deluge.ui.widgets.oled.meters;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.gfx.oled.icons;
 import deluge.base.text.number_format;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.text;
 
 namespace deluge::ui::widgets::oled {
 
@@ -377,7 +375,7 @@ void meter(OledFrame& f, Rect slot, Hint hint, float norm, int32_t raw, int32_t 
 		return slider(f, slot, norm);
 	case Hint::LengthSlider:
 		// min_pos defaults to true, matching legacy's only call site (see the note on
-		// length_slider in meters.h).
+		// length_slider in meters.cppm).
 		return length_slider(f, slot, norm);
 	case Hint::Pan:
 		return pan(f, slot, raw);

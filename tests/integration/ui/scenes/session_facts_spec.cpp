@@ -27,9 +27,6 @@
 #include <variant>
 #include <vector>
 
-#include "ui/views/oled/clip_name.h"
-#include "ui/views/oled/session_main.h"
-
 #include "definitions_cxx.hpp"
 #include "project/arrangement.h"
 #include "project/clip_address.h"
@@ -39,6 +36,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.views.oled.clip_name;
+import deluge.ui.views.oled.session_main;
 
 namespace script = deluge::ui::test::scene_steps;
 namespace ss = deluge::ui::test::session;

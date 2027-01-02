@@ -7,12 +7,12 @@
 #include "ui/scenes/menu/nodes/patch_cables.h"
 #include "ui/scenes/menu/nodes/sound_root.h"
 
-#include "ui/widgets/core/response.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "cppspec.hpp"
 
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.response;
 
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::MenuState;

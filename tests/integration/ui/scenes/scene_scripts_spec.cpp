@@ -34,8 +34,8 @@
 /// `ModKnobs::push` read `stack_.input_top()`; `GlobalControls::handle` gates
 /// its `View::buttonAction` group on `stack_.input_top().is_root()`; `MidiLearn::handle` reads the
 /// same. The only `SceneStack` and `InputLowering` in an application are the ones the `Shell`
-/// **owns** (`ui/shell/shell.h`'s `stack_`, `lowering_`), so a real service cannot be built before the
-/// shell it serves. `Shell::set_services` (`ui/shell/shell.h`) re-seats all three of the things that
+/// **owns** (`ui/shell/shell.cppm`'s `stack_`, `lowering_`), so a real service cannot be built before the
+/// shell it serves. `Shell::set_services` (`ui/shell/shell.cppm`) re-seats all three of the things that
 /// hold the slots -- the shell's copy, the `Router`'s, and the deduplicated `service_list_` -- and
 /// `RealServices::installer()` calls it from `after_construct`, handing the shell `Services{}` at
 /// construction, exactly as an application does.
@@ -117,10 +117,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 
 #include "model/clip/audio_clip.h"
 #include "model/sample/sample.h"
@@ -140,7 +136,6 @@
 
 #include "support/real_services.h"
 #include "support/slicer_host_open.h"
-#include "ui/widgets/core/style.h"
 
 #include <cstdint>
 #include <cstring>
@@ -156,6 +151,11 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 import deluge.dsp.fixed.sample_format;
+import deluge.ui.widgets.core.style;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using deluge::dsp::fixed::kMaxSampleValue;
 
@@ -565,7 +565,7 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 		// The popup is a process singleton, and the run's last frame is the one AFTER its deadline
 		// passed -- so it must have taken itself down. Asserted rather than cleared: a popup still
 		// showing here is a `Remove` that did not fire, which is exactly the defect this script's
-		// last frame exists to catch (`ui/shell/scene.h`'s warning on `Pop` vs `Remove`).
+		// last frame exists to catch (`ui/shell/scene.cppm`'s warning on `Pop` vs `Remove`).
 		expect(overlay::param_popup_scene().remaining_ms()).to_equal(uint32_t{0});
 		expect(overlay::param_popup_scene().has_pending()).to_be_false();
 		// It drew something, and it drew the SECOND value. An empty name is the shape a popup pushed

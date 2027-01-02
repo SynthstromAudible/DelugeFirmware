@@ -153,9 +153,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
 
 #include "io/midi/device_registry.h"
 #include "io/midi/midi_device.h"
@@ -224,6 +221,9 @@
 import deluge.midi.protocol;
 import deluge.ui.l10n.id;
 import deluge.instruments.classic.patch;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
 
 using namespace deluge;
 
@@ -669,7 +669,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		expect(menu_scene().focused()).to_equal(&nodes::osc_sync);
 		expect(static_cast<uint32_t>(menu_scene().focused()->name)).to_equal(static_cast<uint32_t>(sid(TextId::OscillatorSync)));
 		// `toggle`'s turn selects the row in the turn's direction: one detent toward ON flips it.
-		// The later SelectEnc press reports `entered` and leaves `changed` false (`ui/widgets/oled/values.h`),
+		// The later SelectEnc press reports `entered` and leaves `changed` false (`ui/widgets/oled/values.cppm`),
 		// and GoldUpper is unclaimed by this widget, so the value stays flipped, not flipped twice.
 		expect(bindings::read(nodes::osc_sync, ctx)).to_equal(int32_t{1});
 	});

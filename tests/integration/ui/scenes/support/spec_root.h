@@ -6,10 +6,10 @@
 #include "project/clip_address.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/root_scene.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/scene_stack.h"
 
 import std.compat;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.scene_stack;
 
 namespace deluge::ui::scenes::spec {
 

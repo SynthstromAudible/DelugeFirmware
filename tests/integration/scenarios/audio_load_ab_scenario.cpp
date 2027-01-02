@@ -72,10 +72,8 @@
 #include "storage/browse/sample_preview.h" // the loader the scenes browser previews through
 #include "storage/byte_channel.h"          // bytes::interactionTierIo
 #include "ui/scenes/browser/browser_scene.h"
-#include "ui/views/waveform/peaks.h"
 #include "util/menu_entry.h"
 
-#include "ui/views/waveform/peaks.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -87,6 +85,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+import deluge.ui.views.waveform.peaks;
 
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases `printf` to the embedded
 // `printf_`. That implementation emits through `putchar_`, which this harness does not provide, so

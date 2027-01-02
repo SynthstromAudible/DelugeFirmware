@@ -5,7 +5,6 @@
 ///        writes it.
 
 #include "support/frames.h"
-#include "ui/widgets/grid/param_shortcut_overview.h"
 
 #include "support/printers/color_printer.h"
 
@@ -19,6 +18,7 @@
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.grid.param_shortcut_overview;
 
 using deluge::ui::gfx::Color;
 

@@ -11,4 +11,4 @@ support = [
     "../../../src/deluge/model/channel/arrangement_take_length.cpp",
     "../../../src/deluge/processing/render_scratch.cpp",
 ]
-deps = ["instruments_classic_audio", "app_for_specs", "midi", "music", "project", "argon", "neon", "gfx_grid", "gfx_oled", "deluge_ui_l10n", "instruments_classic_public", "serialization"]
+deps = ["instruments_classic_audio", "app_for_specs", "midi", "music", "project", "argon", "neon", "gfx_grid", "gfx_oled", "deluge_ui_l10n", "instruments_classic_public", "serialization", "widgets_core"]

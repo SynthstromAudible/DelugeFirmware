@@ -24,7 +24,7 @@ inline constexpr int8_t kQuantizePrecision = 10;
 /// @brief Which rows a quantize reaches: the held audition rows, or every row (legacy's `NudgeMode`).
 enum class QuantizeReach : uint8_t { Held, All };
 
-/// @brief A quantize popup's words and its legacy `PopupType`, as a bare number (`shell/notices.h`).
+/// @brief A quantize popup's words and its legacy `PopupType`, as a bare number (`shell/notices.cppm`).
 struct QuantizeWords {
 	std::string text;
 	uint8_t popup_type = 0;

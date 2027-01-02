@@ -85,10 +85,10 @@
 #include <utility>
 
 #include "ui/scenes/root_kinds.h"
-#include "ui/shell/gesture.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.shell.gesture;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace ar = deluge::ui::test::arranger;
@@ -1197,6 +1197,61 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		expect(undo()).to_be_true();
 		expect(std::to_underlying(f.clip->armState)).to_equal(std::to_underlying(ArmState::ON_TO_SOLO));
 		f.clip->armState = ArmState::OFF;
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("hands a replaced clip's launch over and back twice", _ {
+		spec::SongFixture made = spec::make_kit_song();
+		spec::SongFixture& f = kit_song(made);
+		f.clip->armState = ArmState::ON_TO_SOLO;
+		f.clip->activeIfNoSolo = true;
+		Instrument* synth = fresh_synth();
+		expect(synth).not_().to_be_null();
+		if (synth == nullptr) {
+			return;
+		}
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		expect(deluge::edits::replace_track(ctx, *f.instrument, *synth, deluge::edits::kTrackStep)).to_equal(Error::NONE);
+		Clip* const copy = f.song->live.clips.session_clips[0];
+		for (int round = 0; round < 2; ++round) {
+			expect(undo()).to_be_true();
+			expect(std::pair{std::to_underlying(f.clip->armState), f.clip->activeIfNoSolo})
+			    .to_equal(std::pair{std::to_underlying(ArmState::ON_TO_SOLO), true});
+			expect(redo()).to_be_true();
+			expect(std::pair{std::to_underlying(copy->armState), copy->activeIfNoSolo})
+			    .to_equal(std::pair{std::to_underlying(ArmState::ON_TO_SOLO), true});
+		}
+		copy->armState = ArmState::OFF;
+		f.clip->armState = ArmState::OFF;
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("converts a clip to audio and back with its launch as on next", _ {
+		spec::SongFixture made = spec::make_synth_song();
+		spec::SongFixture& f = with_active_clip(made);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+		actionLogger.deleteAllLogs();
+		const Transport saved;
+		f.clip->activeIfNoSolo = true;
+		f.clip->soloingInSessionMode = true;
+		f.song->anyClipsSoloing = true;
+		playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		const auto audio = deluge::edits::convert_to_audio(ctx, *f.instrument, f.clip, deluge::edits::kTrackStep);
+		expect(audio.has_value()).to_be_true();
+		Clip* const converted = f.song->live.clips.session_clips[0];
+		// The audio clip starts silent while playing (its solo flag as makeAudioClipFrom left it); the undo gives the
+		// original its launch back, and each redo lists the audio clip again silent and unsoloed, as on next
+		expect(converted->activeIfNoSolo).to_be_false();
+		const std::pair<bool, bool> silent{false, false};
+		for (int round = 0; round < 2; ++round) {
+			expect(undo()).to_be_true();
+			expect(std::pair{f.clip->activeIfNoSolo, f.clip->soloingInSessionMode}).to_equal(std::pair{true, true});
+			expect(redo()).to_be_true();
+			expect(std::pair{converted->activeIfNoSolo, converted->soloingInSessionMode}).to_equal(silent);
+		}
 		actionLogger.deleteAllLogs();
 		spec::make_current(nullptr);
 	});

@@ -54,7 +54,7 @@
 ///      lock from `on_exit()` (which returns `void`) and the lock is one bare global bool with no
 ///      owner, so an external `Pop` mid-listing left the entire device deaf. It is also the wrong
 ///      lock: it *drops* events where legacy's `waitingForSDRoutineToEnd` defers and retries. See
-///      the warning on `Action` in `ui/shell/scene.h`.
+///      the warning on `Action` in `ui/shell/scene.cppm`.
 ///
 #include "base/error.h"
 #include "base/notify/dirty_set.h"
@@ -68,32 +68,32 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/services/waveform_paint.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/views/grid/blink.h"
-#include "ui/views/grid/favourites.h"
-#include "ui/views/grid/keyboard.h"
-#include "ui/views/grid/pad_image.h"
-#include "ui/views/oled/browser.h"
-#include "ui/views/waveform/peaks.h"
-#include "ui/views/waveform/view.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/core/style.h"
-#include "ui/widgets/grid/effects.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/keyboard.h"
-#include "ui/widgets/grid/slides.h"
-#include "ui/widgets/grid/waveform.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/text_edit.h"
 
 import std.compat;
 
 import deluge.ui.gfx.oled.canvas;
 import deluge.base.numeric.int_limits;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.grid.effects;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.keyboard;
+import deluge.ui.widgets.grid.slides;
+import deluge.ui.widgets.grid.waveform;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.text_edit;
+import deluge.ui.views.grid.blink;
+import deluge.ui.views.grid.favourites;
+import deluge.ui.views.grid.keyboard;
+import deluge.ui.views.grid.pad_image;
+import deluge.ui.views.waveform.peaks;
+import deluge.ui.views.waveform.view;
+import deluge.ui.views.oled.browser;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::browser {
 

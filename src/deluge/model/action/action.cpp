@@ -17,16 +17,19 @@
 
 #include "model/action/action.h"
 #include "model/edits/record_pairs.h"
+#include "model/edits/reversible_edit.h"
+#include "project/capture_stores.h"
+#include "project/captured_versions.h"
 
 #include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
+#include "model/consequence/consequence_edit.h"
 #include "model/edits/lane_states.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/record_states.h"
-#include "model/edits/take_facts.h"
 #include "modulation/action/action_type.h"
 #include "project/baselines.h"
 #include "project/lane_write_scope.h"
@@ -114,77 +117,35 @@ std::size_t Action::memory_bytes() const noexcept {
 	for (const Consequence* consequence = firstConsequence; consequence != nullptr; consequence = consequence->next) {
 		bytes += consequence->memory_bytes();
 	}
-	return bytes + facts_.capacity() * sizeof(deluge::edits::TakeFact);
+	return bytes;
 }
 
-bool Action::add_fact(deluge::edits::TakeFact fact) noexcept {
-	try {
-		facts_.push_back(fact);
-	} catch (...) {
-		return false;
+const deluge::project::VersionPair<deluge::project::TakeKey, deluge::project::TakeMark>*
+Action::sole_take_of(deluge::project::ClipId clip) const {
+	namespace project = deluge::project;
+	if (firstConsequence == nullptr || firstConsequence->next != nullptr
+	    || firstConsequence->type != Consequence::CONSEQUENCE_EDIT) {
+		return nullptr;
 	}
-	return true;
-}
-
-bool Action::add_fact_oldest(deluge::edits::TakeFact fact) noexcept {
-	try {
-		facts_.insert(facts_.begin(), fact);
-	} catch (...) {
-		return false;
+	const deluge::edits::ReversibleEdit* inverse = static_cast<const ConsequenceEdit*>(firstConsequence)->inverse();
+	if (inverse == nullptr || inverse->merge_key() != deluge::edits::MergeKey::RECORD_PAIRS) {
+		return nullptr;
 	}
-	return true;
-}
-
-std::optional<deluge::project::ClipId> Action::sole_take_began() const noexcept {
-	if (firstConsequence != nullptr || facts_.size() != 1) {
-		return std::nullopt;
+	const project::CapturedVersions& pairs = static_cast<const deluge::edits::RecordPairs*>(inverse)->pairs();
+	const project::PairsOf<project::TakeRecords>& takes = pairs.of<project::TakeRecords>();
+	if (takes.size() != 1 || takes.front().key != project::TakeKey{.kind = project::TakeKind::Take, .clip = clip}) {
+		return nullptr;
 	}
-	const auto* take = std::get_if<deluge::edits::TakeBegan>(&facts_.front());
-	return take != nullptr ? std::optional{take->clip} : std::nullopt;
-}
-
-void Action::take_facts_of(Action& newer) {
-	if (facts_.empty()) {
-		std::swap(facts_, newer.facts_); // no allocation
-		return;
-	}
-	try {
-		facts_.insert(facts_.end(), newer.facts_.begin(), newer.facts_.end());
-	} catch (...) {
-		actionLogger.note_record_failed(); // no room for them: the take's undo is lost
-	}
-	newer.facts_.clear();
-}
-
-void Action::hand_facts(TimeType time, ::Song& song, bool before_records) {
-	if (facts_.empty()) {
-		return;
-	}
-	deluge::edits::TakeHandler* const handler = deluge::edits::take_handler();
-	if (handler == nullptr) {
-		deluge::contract::fail("E491"_f); // no app installed what a take's undo does
-		return;
-	}
-	const bool undo = time == BEFORE;
-	// A take's start is the step's oldest: undo reaches it last, redo first. The others are its newest
-	const bool takes = undo != before_records;
-	const auto hand = [&](deluge::edits::TakeFact& fact) {
-		if (std::holds_alternative<deluge::edits::TakeBegan>(fact) != takes) {
-			return;
+	bool alone = true;
+	project::for_each_store(project::CapturedStores{}, [&]<class S>(S /*store*/) {
+		if constexpr (!std::is_same_v<S, project::TakeRecords>) {
+			alone = alone && pairs.of<S>().empty();
 		}
-		if (undo) {
-			handler->undo(song, fact);
-		}
-		else {
-			handler->redo(song, fact);
-		}
-	};
-	if (undo) {
-		std::ranges::for_each(facts_ | std::views::reverse, hand);
+	});
+	if (!alone) {
+		return nullptr;
 	}
-	else {
-		std::ranges::for_each(facts_, hand);
-	}
+	return &takes.front();
 }
 
 void Action::add_consequence(ConsequenceRecord record) {
@@ -265,7 +226,6 @@ Error Action::revert(TimeType time, ModelStack* modelStack) {
 	// Records freeing what others need (a route's slot) go first, records reading what the step's versions put back go
 	// last, the rest between, each pass in the list's order (a record following the step's lane record after it). Which
 	// pass a record is in is read before any reverts: a reverted record holds its way back, which may not free.
-	hand_facts(time, *modelStack->song, true);
 	for (Consequence* c = firstConsequence; c != nullptr; c = c->next) {
 		c->reverts_in_pass = c->revert_pass();
 	}
@@ -295,8 +255,5 @@ Error Action::revert(TimeType time, ModelStack* modelStack) {
 		thisConsequence = nextConsequence;
 	}
 	firstConsequence = newFirstConsequence;
-	if (error == Error::NONE) {
-		hand_facts(time, *modelStack->song, false);
-	}
 	return error;
 }

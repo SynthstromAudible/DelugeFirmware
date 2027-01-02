@@ -38,12 +38,6 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/mod_knobs.h"
 
-#include "ui/shell/gesture.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/service.h"
-#include "ui/shell/shell.h"
-
 #include "app/guest.h"
 #include "app/ui_host.h"
 #include "ports/shell_guest_services.h"
@@ -60,7 +54,6 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/flash_storage.h"
-#include "ui/views/waveform/view.h"
 
 #include "support/popup_capture.h"
 #include "support/printers/knob_focus_printer.h"
@@ -82,6 +75,12 @@
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+import deluge.ui.views.waveform.view;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.service;
+import deluge.ui.shell.shell;
 
 using deluge::project::ShortcutsVersion;
 namespace menu = deluge::ui::scenes::menu;

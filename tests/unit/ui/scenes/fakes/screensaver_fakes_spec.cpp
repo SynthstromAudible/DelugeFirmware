@@ -5,7 +5,6 @@
 #include "ui/scenes/overlay/screensaver_scene.h"
 
 #include "project/device_settings.h"
-#include "ui/shell/scene.h"
 
 #include "fakes.h"
 
@@ -15,6 +14,7 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.shell.scene;
 
 using Mode = deluge::project::ScreensaverMode;
 using deluge::project::device_path;

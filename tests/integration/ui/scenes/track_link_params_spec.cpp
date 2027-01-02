@@ -47,12 +47,12 @@
 #include <vector>
 
 #include "ui/scenes/root_kinds.h"
-#include "ui/shell/gesture.h"
 
 #include "cppspec.hpp"
 
 import deluge.instruments.classic.params;
 import deluge.serialization.value;
+import deluge.ui.shell.gesture;
 
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;

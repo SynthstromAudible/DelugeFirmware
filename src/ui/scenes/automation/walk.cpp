@@ -12,11 +12,11 @@
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/services/clip_notices.h"
 #include "ui/scenes/services/note_edit_session.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::automation {
 

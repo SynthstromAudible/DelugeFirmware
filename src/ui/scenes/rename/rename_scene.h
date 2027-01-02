@@ -22,20 +22,20 @@
 /// allocates: the edited name lives in a fixed buffer on the scene.
 
 #include "ui/scenes/menu/context.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/views/grid/keyboard.h"
-#include "ui/views/oled/rename.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/grid/effects.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/keyboard.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/text_edit.h"
 
 import std.compat;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.grid.effects;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.keyboard;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.text_edit;
+import deluge.ui.views.grid.keyboard;
+import deluge.ui.views.oled.rename;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::rename {
 
@@ -173,7 +173,7 @@ private:
 	deluge::ui::widgets::grid::KeyboardLayoutKind layout_ = deluge::ui::widgets::grid::KeyboardLayoutKind::Qwerty;
 
 	/// The end-of-string cursor's blink, `OLED::setupBlink`'s square wave as the toolkit spells it
-	/// (`ui/widgets/core/state.h`'s `Blink`, and `values.cpp`'s decimal cursor for the same idiom).
+	/// (`ui/widgets/core/state.cppm`'s `Blink`, and `values.cpp`'s decimal cursor for the same idiom).
 	deluge::ui::widgets::core::Blink cursor_blink_{};
 	/// `cursor_blink_.period_ms` doubles as "armed", exactly as `show_decimal`'s does; this is the
 	/// clock the render pass last saw, so `next_timer()` can answer without one of its own.

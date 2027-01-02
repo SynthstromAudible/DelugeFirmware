@@ -23,6 +23,7 @@
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
+#include "model/action/history.h"
 #include "model/action/step_owner.h"
 #include "model/action/step_views.h"
 #include "model/channel/instance_copy.h"
@@ -53,9 +54,12 @@
 #include "playback/playhead_checks.h"
 #include "playback/recording_pass.h"
 #include "processing/engines/audio_engine.h"
+#include "project/lane_write_scope.h"
+#include "project/shared.h"
 #include "project/topology/ids.h"
 #include "util/notify.h"
 import std.compat;
+import deluge.project.takes;
 
 using namespace deluge::log::literals;
 using deluge::model::model_log;
@@ -577,6 +581,10 @@ void ActionLogger::deleteAllLogs() {
 	free_redo_steps(std::exchange(fold_redo_aside_, nullptr));
 	preview_serial_ = 0;
 	history_broken_ = false; // nothing is left that a failed record broke
+	if (currentSong != nullptr) {
+		currentSong->live.takes.forget(); // no redo is left to turn an undone overdub on again
+	}
+	deluge::model::end_pass_runs();
 }
 
 void ActionLogger::drop_newest_step_if_empty() {
@@ -675,9 +683,6 @@ void ActionLogger::close_fold() {
 			}
 			last->next = into->firstConsequence;
 			into->firstConsequence = std::exchange(newest->firstConsequence, nullptr);
-		}
-		if (held) {
-			into->take_facts_of(*newest);
 		}
 		deleteLastAction();
 	}
@@ -830,7 +835,14 @@ void ActionLogger::drop_step_of_start_only(deluge::project::ClipId clip) {
 	for (Action** link = &firstAction[BEFORE]; *link != nullptr; link = &(*link)->nextAction) {
 		Action* const step = *link;
 		if (step->type == ActionType::RECORD) {
-			if (step->sole_take_began() == clip) {
+			if (const auto* const take = step->sole_take_of(clip); take != nullptr) {
+				// Where the store still holds the mark the step wrote, what it replaced goes back unfollowed (the take
+				// is aborted already), so an older step's pair of the clip still finds the version it left. A newer
+				// step's mark of the key stands: its own pair puts back the version it found
+				if (currentSong != nullptr && currentSong->project.takes.version(take->key) == take->after) {
+					const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Undo};
+					currentSong->project.takes.restore(take->key, take->before, {});
+				}
 				delete_step(link);
 				return;
 			}

@@ -1,5 +1,4 @@
-#include "ui/widgets/grid/grid_cell.h"
-
+module deluge.ui.widgets.grid.grid_cell;
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
 

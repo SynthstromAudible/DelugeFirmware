@@ -22,7 +22,6 @@
 #include "base/notify/dirty_set.h"
 #include "model/clip/instrument_clip.h"
 #include "processing/sound/sound_drum.h"
-#include "ui/shell/profile.h"
 
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/menu/context.h"
@@ -30,9 +29,6 @@
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/widgets/core/input.h"
 
 #include "support/global_guest_menu.h"
 #include "support/root_input.h"
@@ -47,6 +43,9 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 // `origin/main:src/deluge/gui/ui/ui.cpp`: the pending-grid-render accumulators `uiNeedsRendering` writes, which
 // its header does not export, declared here.

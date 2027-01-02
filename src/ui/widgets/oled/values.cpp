@@ -1,22 +1,18 @@
-#include "ui/widgets/oled/values.h"
-
-#include "ui/widgets/core/blink.h"
-
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/core/style.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/list.h"
-#include "ui/widgets/oled/scroll_text.h"
-#include "ui/widgets/oled/text.h"
-#include "ui/widgets/oled/value_steps.h"
-
+module deluge.ui.widgets.oled.values;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
 import deluge.base.text.number_format;
+import deluge.ui.widgets.core.blink;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.list;
+import deluge.ui.widgets.oled.scroll_text;
+import deluge.ui.widgets.oled.text;
+import deluge.ui.widgets.oled.value_steps;
 
 namespace deluge::ui::widgets::oled {
 
@@ -52,7 +48,8 @@ void continuous_bar(OledFrame& f, int32_t value, Range range) {
 ///
 /// The composite widgets below (`show_enum`, `show_toggle`) read no turn (the scene applied it) and own the
 /// select press themselves, and draw a `list` only for its window and highlight. An unfocused frame is the contract's
-/// way to say exactly that (ui/widgets/core/frame_context.h rule 3): the list paints pixel for pixel as it would have
+/// way to say exactly that (ui/widgets/core/frame_context.cppm rule 3): the list paints pixel for pixel as it would
+/// have
 /// -- the clock is not masked, so its label still scrolls -- but reads no turn and no press, and claims nothing,
 /// because the outer widget owns the press and the turn is the scene's.
 ///
@@ -65,7 +62,7 @@ void render_unfocused(OledFrame& f, F&& body) {
 }
 
 /// `MidiFollowChannel`'s three Apple rows, laid out as `MidiCommandItem` lays the same rows: legacy's canvas rows 20 /
-/// 29 / 38 in the Apple face's 7-row line (`ui/widgets/core/metrics.h`).
+/// 29 / 38 in the Apple face's 7-row line (`ui/widgets/core/metrics.cppm`).
 void int_lines_impl(OledFrame& f, const IntLines& lines, core::ScrollText& scroll) {
 	constexpr gfx::oled::FontId kRowFont = gfx::oled::FontId::Apple7;
 	const bool tall = f.style.menu_base_y == core::kMenuBaseY64;
@@ -175,7 +172,7 @@ void draw_decimal(OledFrame& f, Rect rect, int32_t value, uint8_t places, int8_t
 
 	// The x arithmetic is relative to `rect`, which at f.bounds() on the root frame spans the whole panel width. The
 	// two y constants are canvas-absolute (`Decimal::drawPixelsForOled`'s rows 20 and 41) and converted to frame-local
-	// by subtracting the frame's origin -- see the canvas-absolute note in values.h.
+	// by subtracting the frame's origin -- see the canvas-absolute note in values.cppm.
 	const int32_t local_y = 20 - f.origin.y;
 	const int32_t cursor_y = 41 - f.origin.y;
 	const int32_t local_end_x = rect.right();
@@ -308,7 +305,7 @@ void draw_range(OledFrame& f, Rect rect, RangeEdge edge, std::string_view left, 
 		}
 	}
 
-	// The *monospaced* width, not `measure()`'s. See values.h.
+	// The *monospaced* width, not `measure()`'s. See values.cppm.
 	const int32_t text_length = left_len + right_len + (right_len != 0 ? 1 : 0);
 	const int32_t string_w = digit_w * text_length;
 	const int32_t start_x = rect.x + ((rect.w - string_w) >> 1);

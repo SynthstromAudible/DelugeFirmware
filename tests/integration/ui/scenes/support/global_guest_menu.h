@@ -22,10 +22,10 @@
 #include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/root_kinds.h"
-#include "ui/shell/scene.h"
 
 #include "menu_context.h"
 #include "song_fixture.h"
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::spec {
 

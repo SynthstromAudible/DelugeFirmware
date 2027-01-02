@@ -66,8 +66,6 @@
 #include "ui/scenes/menu/relevance.h"
 
 #include "plugin/types/arp.h"
-#include "ui/widgets/oled/columns.h"
-#include "ui/widgets/oled/values.h"
 
 import std.compat;
 import deluge.ui.l10n;
@@ -75,6 +73,8 @@ import deluge.ui.l10n;
 import deluge.ui.gfx.oled.icons;
 import deluge.instruments.classic.params;
 import deluge.note_devices.arp.params;
+import deluge.ui.widgets.oled.columns;
+import deluge.ui.widgets.oled.values;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

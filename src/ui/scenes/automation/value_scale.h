@@ -11,9 +11,9 @@
 #include "project/interpolation.h"
 #include "ui/controls/knob_math.h"
 #include "ui/scenes/bind/ports/automation_types.h"
-#include "ui/widgets/grid/columns.h"
 
 import std.compat;
+import deluge.ui.widgets.grid.columns;
 
 namespace deluge::ui::scenes::automation {
 

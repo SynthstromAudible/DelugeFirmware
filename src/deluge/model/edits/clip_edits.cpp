@@ -35,11 +35,9 @@
 #include "project/clip_address.h"
 #include "project/doc_clip.h"
 #include "project/doc_clip_fields.h"
-#include "project/shared.h"
 #include "project/song.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
-#include "util/exceptions.h"
 
 import std.compat;
 
@@ -202,20 +200,6 @@ std::expected<Inverse, Error> ClipToSession::apply(Context& ctx) {
 	write_section(ctx, clip_, section_);
 	model::clip_writes::to_session(ctx.song, clip_, index_);
 	return Inverse{};
-}
-
-Inverse listing_of(::Song& song, ClipId clip) {
-	project::Shared<project::ClipPlace> place = song.project.clip_places.version(clip);
-	if (!place) {
-		return Inverse{};
-	}
-	try {
-		project::CapturedVersions pairs;
-		pairs.of<project::ClipPlaceRecords>().push_back({.key = clip, .before = {}, .after = std::move(place)});
-		return make_inverse<RecordPairs>(std::move(pairs), &song);
-	} catch (deluge::exception&) {
-		return Inverse{};
-	}
 }
 
 } // namespace deluge::edits

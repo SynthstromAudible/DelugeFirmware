@@ -18,13 +18,13 @@
 
 #include "support/host_flash.h"
 
-#include "ui/widgets/core/style.h"
 #include <cstdint>
 
 #include "app/pad_timing.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.style;
 
 namespace {
 namespace spec = deluge::ui::scenes::spec;

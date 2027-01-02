@@ -17,13 +17,13 @@
 #include "libdeluge/build_identity.h"
 #include "serialization/release_version.h"
 #include "ui/scenes/performance/performance_state.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/scene.h"
 
 #include "ui/scenes/bind/ports/ui_facts.h"
 import std.compat;
 import deluge.serialization.version;
 import deluge.serialization.version;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.scene;
 
 // The battery's voltage, which the main loop sets (src/deluge/deluge.cpp). Declared at global scope: a namespaced
 // declaration would name a different, unlinked variable.

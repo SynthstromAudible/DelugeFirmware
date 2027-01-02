@@ -19,7 +19,7 @@
 /// @file
 /// @brief A clip's status pad as the legacy pad code reads it: what `widgets::grid::status_colour` draws it from.
 
-#include "ui/widgets/grid/sidebar.h"
+import deluge.ui.widgets.grid.sidebar;
 
 class Clip;
 

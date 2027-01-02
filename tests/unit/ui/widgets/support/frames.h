@@ -1,10 +1,4 @@
 #pragma once
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/repaint_gate.h"
-#include "ui/widgets/core/style.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/oled/frame.h"
 #include "unit/ui/gfx/support/grid_state.h"
 #include "unit/ui/gfx/support/pbm.h"
 
@@ -13,6 +7,12 @@
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.oled.canvas;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.repaint_gate;
+import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::test {
 
@@ -113,7 +113,7 @@ using Rig64 = OledRig<deluge::ui::gfx::oled::Geometry{128, 64, 0}>;
 ///
 /// `input` is a live member, so a spec sets `r.input.pads` / `r.input.held_pads` *after*
 /// constructing the rig and `r.frame` still sees it -- frames read the snapshot through the
-/// reference they hold rather than copying the event span (see ui/widgets/grid/frame.h).
+/// reference they hold rather than copying the event span (see ui/widgets/grid/frame.cppm).
 ///
 /// @note As `OledRig`: the rig's root frame defaults to a focused root, and `begin_tick` must be
 ///       called once per simulated tick.

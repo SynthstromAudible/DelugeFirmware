@@ -1,15 +1,12 @@
-#include "ui/views/oled/menu_cables.h"
-
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/routing.h"
-#include "ui/widgets/oled/values.h"
-
+module deluge.ui.views.oled.menu_cables;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.routing;
+import deluge.ui.widgets.oled.values;
 
 namespace deluge::ui::views::oled {
 
@@ -45,8 +42,8 @@ constexpr int32_t kValueBandHeight = gfx::oled::kTextBigSizeY + 4;
 /// @brief The polarity switch's slot band, frame-local -- legacy's `startY = 34`
 ///        (`patch_cable_strength.cpp renderOLED`).
 ///
-/// `segmented_switch` inks two rows *above* this one for its bracket (`ui/widgets/oled/routing.h`), so the page's real
-/// ink starts at 27; the number's band ends at 21. Five clear rows between them, which is legacy's own gap.
+/// `segmented_switch` inks two rows *above* this one for its bracket (`ui/widgets/oled/routing.cppm`), so the page's
+/// real ink starts at 27; the number's band ends at 21. Five clear rows between them, which is legacy's own gap.
 constexpr int32_t kPolaritySwitchY = 29;
 /// @}
 

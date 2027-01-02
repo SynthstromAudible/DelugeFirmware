@@ -107,16 +107,16 @@
 
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
-#include "ui/shell/profile.h"
-#include "ui/views/oled/menu.h"
 
 #include "plugin/types/display_mapping.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/oled/values.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.oled.values;
+import deluge.ui.views.oled.menu;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::menu::nodes {
 

@@ -10,8 +10,8 @@
 #include "ports/view_actions.h"
 #include "ui/scenes/bind/ports/view_actions.h"
 #include "ui/scenes/root_kinds.h"
-#include "ui/shell/gesture.h"
 import std.compat;
+import deluge.ui.shell.gesture;
 
 namespace deluge::ports {
 namespace {

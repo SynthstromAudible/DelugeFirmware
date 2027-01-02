@@ -26,28 +26,27 @@
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/views/grid/keyboard.h"
-#include "ui/views/oled/rename.h"
-
-#include "ui/widgets/core/blink.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/metrics.h"
 
 #include "project/device_settings.h"
 #include "project/midi_command.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/device_reader.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/keyboard.h"
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 import deluge.base.text.ascii;
 import deluge.ui.l10n.id;
 import deluge.serialization.value;
+import deluge.ui.widgets.core.blink;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.keyboard;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.grid.keyboard;
+import deluge.ui.views.oled.rename;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::rename {
 
@@ -243,7 +242,7 @@ bool RenameScene::on_enter(const SceneId& id) {
 	kb_ = deluge::ui::widgets::grid::TextKeyboardState{};
 	resp_ = {};
 	// `keyboardChars[util::to_underlying(FlashStorage::keyboardLayout)]` (`QwertyUI::padAction`): the text keyboard's
-	// DEVICE row, whose choices are `KeyboardLayoutKind`'s values (`widgets/grid/keyboard.h`).
+	// DEVICE row, whose choices are `KeyboardLayoutKind`'s values (`widgets/grid/keyboard.cppm`).
 	layout_ = bind::read_device<deluge::ui::widgets::grid::KeyboardLayoutKind>(
 	    ctx_.ports.device, project::device_path::kTextKeyboardLayout);
 	// Unarm the blink: the first render arms it against that tick's clock, so the cursor is lit on
@@ -298,7 +297,7 @@ void RenameScene::render_oled(SurfaceRole role, deluge::ui::widgets::oled::OledF
 	edit_.cursor_lit = deluge::ui::widgets::core::blink_lit(cursor_blink_, now);
 	// Arm the panel's own gate at the cursor's *next flip*, which is what `next_timer()` cannot
 	// name: it answers one interval for the scene, this names the edge. `text_edit` cannot arm it
-	// itself either, because it takes no clock and owns no state (`ui/widgets/oled/text_edit.h`:
+	// itself either, because it takes no clock and owns no state (`ui/widgets/oled/text_edit.cppm`:
 	// "Render-only"). Without `Shell::tick`'s step 8b the host would wake on `next_timer()` while
 	// `RepaintGate` still said no, and the bar would be computed correctly and never drawn. Only while
 	// the bar exists at all: mid-string `cursor_lit` gates nothing.
@@ -489,7 +488,7 @@ Result RenameScene::handle(const UiEvent& event, const UiContext& ctx) {
 		}
 		break;
 
-	// The MIDI kinds (the transport in `ui/shell/scene.h`) are declined here for the reason
+	// The MIDI kinds (the transport in `ui/shell/scene.cppm`) are declined here for the reason
 	// every scene ported so far declines them: claiming one means answering `learnable_at(pad)`,
 	// which is the timeline scenes' work. Declining lets `Router::run_chain` carry the
 	// message on to `services::MidiLearn`, which is where legacy's `view.` fallback puts it.
@@ -569,7 +568,7 @@ Result RenameScene::enter_key_press() {
 	// (`display->displayPopup(...)` in all three subclasses) and then returns false, which leaves
 	// `enterKeyPress` doing nothing at all -- the editor stays open with the name still typed. The
 	// popup is raised here rather than in `write` because `Action::Kind::Popup` is how a scene
-	// spells a popup (`ui/shell/scene.h`) and a plain `bool (*)(...)` cannot return one; all three
+	// spells a popup (`ui/shell/scene.cppm`) and a plain `bool (*)(...)` cannot return one; all three
 	// targets raise the same string, so nothing is lost by hoisting it.
 	//
 	// The shell's own popup action is the direct port of `displayPopup`.
@@ -581,7 +580,7 @@ Result RenameScene::enter_key_press() {
 Result RenameScene::close() {
 	// `RenameUI::exitUI` -> `close()`. `Remove` naming this scene's own kind, not `Pop`: a notice
 	// overlay can legitimately be pushed above this scene between the tick that decided to close
-	// and the router applying it, and `Pop` would take that down too (`ui/shell/scene.h`'s note on
+	// and the router applying it, and `Pop` would take that down too (`ui/shell/scene.cppm`'s note on
 	// `Action::Kind::Pop`, and `MenuScene::handle`'s root-`Back` case).
 	Result r;
 	r.handled = true;

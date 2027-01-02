@@ -42,14 +42,6 @@
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
-#include "ui/widgets/core/input.h"
-
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -67,7 +59,6 @@
 
 #include "support/mocks/fake_surfaces.h"
 #include "support/printers/project_address_printer.h"
-#include "ui/widgets/core/style.h"
 
 #include <charconv>
 #include <cstdint>
@@ -91,6 +82,14 @@ import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
 import deluge.dsp.fixed.sample_format;
 import deluge.serialization.value;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.style;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 /// @brief `PlaybackHandler`'s "the swung-tick answer is zero" latch
 ///        (`currentlyActioningSwungTickOrResettingPlayPos` in `playback/playback_handler.cpp`, read at
@@ -519,8 +518,8 @@ struct Input {
 	uint32_t now_ms = 0;
 
 	UiContext ctx() const {
-		return UiContext{lowering.held(), lowering.held_pads(), lowering.shift(), lowering.sticky(),
-		                 now_ms,          lowering.profile(),   &lowering};
+		return UiContext{lowering.held(), lowering.held_pads(), lowering.shift(),   lowering.sticky(),
+		                 now_ms,          lowering.profile(),   lowering.presses(), lowering.hold_time_ms()};
 	}
 
 	/// @brief Press or release @p b at @p at_ms and hand every lowered event to the scene.

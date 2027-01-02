@@ -24,22 +24,22 @@
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/playback_edges.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/views/grid/clip_sidebar.h"
-#include "ui/views/grid/note_grid.h"
-#include "ui/views/oled/clip_name.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/row_collapse.h"
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.row_collapse;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.grid.clip_sidebar;
+import deluge.ui.views.grid.note_grid;
+import deluge.ui.views.oled.clip_name;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::instrument_clip {
 
@@ -411,7 +411,8 @@ shell::Result InstrumentClipScene::encoder_input(const shell::UiEvent& event, co
 		                                .sticky = ctx.sticky && !row_editor,
 		                                .now_ms = ctx.now_ms,
 		                                .profile = ctx.profile,
-		                                .lowering = ctx.lowering,
+		                                .presses = ctx.presses,
+		                                .hold_time_ms = ctx.hold_time_ms,
 		                                .acceleration_clock_ms = ctx.acceleration_clock_ms};
 		held = held_vertical(event.delta, vertical) || audition_vertical(event.delta, vertical)
 		       || nav_vertical(event.delta, vertical) || scroll_vertical(event.delta, vertical);

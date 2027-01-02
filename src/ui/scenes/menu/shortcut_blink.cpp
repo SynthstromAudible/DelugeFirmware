@@ -26,10 +26,10 @@
 #include "ui/scenes/menu/nodes/sound_actions.h"
 #include "ui/scenes/menu/nodes/sound_osc.h"
 #include "ui/scenes/menu/shortcuts.h"
-#include "ui/widgets/grid/frame.h"
 
 import std.compat;
 import deluge.instruments.classic.patch;
+import deluge.ui.widgets.grid.frame;
 
 namespace deluge::ui::scenes::menu {
 

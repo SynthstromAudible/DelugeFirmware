@@ -23,8 +23,6 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node.h"
-#include "ui/shell/scene.h"
-#include "ui/views/oled/menu_midi.h"
 
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/profile.h"
@@ -35,17 +33,18 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 
-#include "ui/shell/profile.h"
-
 #include "project/device_settings.h"
 #include "project/midi_channels.h"
 #include "project/midi_command.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.oled.menu_midi;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::menu::nodes {
 

@@ -36,16 +36,16 @@
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/scene_stack.h"
-#include "ui/shell/shell.h"
-#include "ui/widgets/core/input.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <string>
 #include <string_view>
+import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.scene_stack;
+import deluge.ui.shell.shell;
 
 namespace deluge::harness {
 

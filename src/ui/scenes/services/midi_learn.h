@@ -96,9 +96,9 @@
 /// blit at 60 ms forever (see `Scene::timer_repaints`).
 ///
 /// @note The three flashing LEDs are declared from `flash_on()` rather than as `LedState::Kind::Blink`, deliberately.
-///       `led_is_on` derives a blink's phase from `now_ms` (`ui/shell/leds.h`), which would let the LEDs and the pads
-///       fall out of step; legacy drives both from the one `midiLearnFlashOn` bit (`View::midiLearnFlash`) and so does
-///       this. The LEARN LED is the exception and *is* a `Blink`, because legacy drives that one from a separate
+///       `led_is_on` derives a blink's phase from `now_ms` (`ui/shell/leds.cppm`), which would let the LEDs and the
+///       pads fall out of step; legacy drives both from the one `midiLearnFlashOn` bit (`View::midiLearnFlash`) and so
+///       does this. The LEARN LED is the exception and *is* a `Blink`, because legacy drives that one from a separate
 ///       blinker with its own phase --
 ///       `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)` (`origin/main:src/deluge/hid/led/indicator_leds.h`)
 ///       (`View::startMIDILearn` in `origin/main:src/deluge/gui/views/view.cpp`), whose `blinkingType` 1 period is
@@ -131,15 +131,13 @@
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
 
-#include "ui/shell/gesture.h"
-#include "ui/widgets/core/led_frame.h"
-
-#include "ui/shell/scene.h"
-#include "ui/shell/scene_stack.h"
-#include "ui/shell/service.h"
-
 import std.compat;
 import deluge.midi.device_id;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.scene_stack;
+import deluge.ui.shell.service;
 
 namespace deluge::project {
 class Song;
@@ -230,7 +228,7 @@ struct LearnTarget {
 /// @brief MIDI learn: the mode, the pressed thing, the commit, and the flash phase.
 class MidiLearn final : public deluge::ui::shell::Service, public LearnMode {
 public:
-	/// @brief `kFastFlashTime` (`ui/widgets/core/metrics.h`) -- the MIDI-learn flash's half-period.
+	/// @brief `kFastFlashTime` (`ui/widgets/core/metrics.cppm`) -- the MIDI-learn flash's half-period.
 	///
 	/// `View::midiLearnFlash` re-arms `TimerName::MIDI_LEARN_FLASH` (`origin/main:src/deluge/gui/ui_timer_manager.h`)
 	/// with it (`origin/main:src/deluge/gui/views/view.cpp`), and `indicator_leds::blinkLed(IndicatorLED::LEARN, 255,

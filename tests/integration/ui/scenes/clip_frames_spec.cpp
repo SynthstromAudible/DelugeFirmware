@@ -35,13 +35,12 @@
 #include <string>
 #include <vector>
 
-#include "ui/shell/profile.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.ui.shell.profile;
 
 using deluge::ui::gfx::Color;
 

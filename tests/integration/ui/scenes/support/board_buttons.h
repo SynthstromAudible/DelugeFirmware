@@ -4,11 +4,11 @@
 /// @brief Where a button sits on the board's matrix, for specs that press it as the hardware would.
 
 #include "ui/scenes/profile.h"
-#include "ui/shell/profile.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <utility>
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::spec {
 

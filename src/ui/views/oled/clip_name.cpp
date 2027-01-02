@@ -1,14 +1,13 @@
-#include "ui/views/oled/clip_name.h"
-
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/misc.h"
-#include "ui/widgets/oled/scroll_text.h"
-#include "ui/widgets/oled/text.h"
+module deluge.ui.views.oled.clip_name;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.misc;
+import deluge.ui.widgets.oled.scroll_text;
+import deluge.ui.widgets.oled.text;
+import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::ui::views::oled {
 

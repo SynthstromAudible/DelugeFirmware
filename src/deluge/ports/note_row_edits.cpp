@@ -50,7 +50,6 @@
 #include "project/note_params.h"
 #include "project/topology/ids.h"
 #include "storage/flash_storage.h"
-#include "ui/shell/gesture.h"
 #include "util/outcome.h"
 #include "util/sound_menu_open.h"
 
@@ -63,6 +62,7 @@
 import std.compat;
 import deluge.base.numeric.divide;
 import deluge.base.containers.fixed_vector;
+import deluge.ui.shell.gesture;
 
 namespace deluge::ports {
 namespace {

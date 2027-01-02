@@ -1,11 +1,9 @@
-#include "ui/widgets/oled/text.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/oled/frame.h"
-
+module deluge.ui.widgets.oled.text;
 import std.compat;
-
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.font;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::widgets::oled {
 
@@ -125,7 +123,7 @@ void title(OledFrame& f, std::string_view s, bool underline) {
 	f.glyphs(s, 0, core::kTitleY, f.style.title_font);
 	if (underline) {
 		// The rule sits on the band's last row: `Style::title_height`, which is `kTitleSeparatorY`
-		// on both shipped profiles (pinned by the static_asserts in ui/widgets/core/style.h), so a profile
+		// on both shipped profiles (pinned by the static_asserts in ui/widgets/core/style.cppm), so a profile
 		// with a taller title face moves its separator down with it.
 		f.hline(f.style.title_height, 0, f.bounds().w - 1);
 	}

@@ -41,7 +41,6 @@
 #include "ui/scenes/bind/ports/view_actions.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/bind/target.h"
-#include "ui/views/waveform/peaks.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -57,6 +56,7 @@
 
 import deluge.midi.device_id;
 import deluge.serialization.value;
+import deluge.ui.views.waveform.peaks;
 
 using namespace deluge::ui::scenes::bind;
 using device_path = deluge::project::device_path;

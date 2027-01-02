@@ -123,14 +123,20 @@ def path_remap_flags(root: Path) -> list[str]:
     the repo root comes first and the more specific out-of-tree prefixes (a
     CARGO_HOME or sysroot outside the repo, as in CI) after it.
     """
-    sysroot = subprocess.run(
+    done = subprocess.run(
         ["rustc", "--print", "sysroot"],
         cwd=root,
         env=os.environ,
-        check=True,
+        check=False,
         capture_output=True,
         text=True,
-    ).stdout.strip()
+    )
+    if done.returncode:
+        # rustc may be rustup's, which installs a missing toolchain first and says here why it could not.
+        raise SystemExit(
+            f"`rustc --print sysroot` failed (exit status {done.returncode}):\n{done.stderr.strip()}"
+        )
+    sysroot = done.stdout.strip()
     flags = ["--remap-path-scope=macro", f"--remap-path-prefix={root}/="]
     # Inside the repo the root prefix already makes these repo-relative.
     cargo_home = os.environ.get("CARGO_HOME")

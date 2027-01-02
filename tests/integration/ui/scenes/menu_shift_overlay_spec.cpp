@@ -25,11 +25,6 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "support/printers/color_printer.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 
 #include "modulation/params/param.h"
 
@@ -39,9 +34,6 @@
 
 #include "support/mocks/fake_surfaces.h"
 #include "support/printers/color_printer.h"
-#include "ui/views/grid/pad_image.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/grid/frame.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include <algorithm>
@@ -56,6 +48,14 @@
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.views.grid.pad_image;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using deluge::ui::gfx::Color;
 

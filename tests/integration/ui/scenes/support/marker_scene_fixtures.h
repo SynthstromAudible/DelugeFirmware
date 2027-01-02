@@ -30,12 +30,6 @@
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/view_state.h"
 
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
-
 #include "memory/heaps.h"
 #include "model/clip/audio_clip.h"
 #include "model/project_bridge/slot_bridge.h"
@@ -61,6 +55,11 @@
 #include <utility>
 #include <vector>
 import deluge.dsp.fixed.sample_format;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 namespace deluge::ui::scenes::spec::marker_fx {
 
@@ -136,7 +135,7 @@ struct Rig {
 
 	/// @brief Tear the stack down, so every scene's `on_exit` always runs.
 	///
-	/// `MarkerScene` is a process singleton (`ui/shell/scene.h`'s `SceneState` cache): an example that
+	/// `MarkerScene` is a process singleton (`ui/shell/scene.cppm`'s `SceneState` cache): an example that
 	/// left it -- or anything pushed above it -- on the stack would make the NEXT example's
 	/// `on_enter` see stale state instead of a fresh one, the cross-contamination
 	/// `support/recorder_scene_fixtures.h`'s `~Rig` was written to stop (a leaked recorder there makes the next

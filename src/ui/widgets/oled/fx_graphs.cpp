@@ -1,9 +1,7 @@
-#include "ui/widgets/oled/fx_graphs.h"
-
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/page_drawing.h"
-
+module deluge.ui.widgets.oled.fx_graphs;
 import std.compat;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.page_drawing;
 
 namespace deluge::ui::widgets::oled {
 

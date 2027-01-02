@@ -4,9 +4,8 @@
 /// @brief The root views' scene kinds, apart from their scenes: what a caller compares the stack's root against
 ///        without taking in the scene itself.
 
-#include "ui/shell/scene.h"
-
 import std.compat;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::root_kind {
 

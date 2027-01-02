@@ -25,10 +25,11 @@ deluge_specs_driver(dsp_specs TREES host arm ubsan NEON
           ${DELUGE_REPO_ROOT}/src/deluge/bench/layered_drum_voicing.cpp
           ${DELUGE_REPO_ROOT}/src/deluge/processing/metronome/metronome.cpp
           ${DELUGE_DSP_SPEC_ASM}
-  # deluge_ui_gfx_oled, deluge_instruments_classic_public: the references include definitions_cxx.hpp, which imports
-  # deluge.ui.gfx.oled.font and deluge.instruments.classic.types.
+  # deluge_ui_gfx_oled, deluge_ui_widgets_core, deluge_instruments_classic_public: the references include
+  # definitions_cxx.hpp, which imports deluge.ui.gfx.oled.metrics, deluge.ui.widgets.core.metrics and
+  # deluge.instruments.classic.types.
   LIBRARIES deluge_instruments_classic_audio $<LINK_ONLY:deluge_effects> deluge_dsp_fixed deluge_dsp_fp deluge_test_dsp_closure
-            deluge_ui_gfx_oled deluge_instruments_classic_public etl::etl deluge_host_memory
+            deluge_ui_gfx_oled deluge_ui_widgets_core deluge_instruments_classic_public etl::etl deluge_host_memory
   INCLUDES ${DELUGE_DSP_SPEC_INCLUDES}
   DEFINITIONS ${DELUGE_DSP_SPEC_DEFINITIONS})
 if(TARGET dsp_specs)

@@ -1,9 +1,9 @@
-#include "ui/widgets/core/led_frame.h"
 #include <cstddef>
 #include <cstdint>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.led_frame;
 
 using namespace deluge::ui;
 

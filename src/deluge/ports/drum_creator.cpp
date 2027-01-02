@@ -58,7 +58,6 @@
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/drum_creator.h"
 #include "ui/scenes/bind/ports/error_code.h"
-#include "ui/shell/gesture.h"
 #include "util/menu_entry.h"
 
 #include "base/error.h"
@@ -71,6 +70,7 @@
 #include "project/note_params.h"
 #include "project/topology/ids.h"
 import std.compat;
+import deluge.ui.shell.gesture;
 
 namespace deluge::ports {
 namespace {

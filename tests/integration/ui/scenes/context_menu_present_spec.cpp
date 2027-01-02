@@ -12,12 +12,11 @@
 #include <string_view>
 #include <vector>
 
-#include "ui/widgets/oled/popup.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
 import deluge.ui.l10n;
+import deluge.ui.widgets.oled.popup;
 
 namespace {
 

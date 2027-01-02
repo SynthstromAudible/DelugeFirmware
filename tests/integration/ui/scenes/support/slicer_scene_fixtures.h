@@ -17,12 +17,6 @@
 #include "ui/scenes/registry.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
-
 #include "app/app.h"
 #include "app/composition.h"
 #include "memory/heaps.h"
@@ -43,6 +37,11 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 namespace deluge::ui::scenes::spec::slicer_fx {
 
@@ -216,7 +215,7 @@ struct Rig {
 	/// @return The text the shell's popup service last showed.
 	///
 	/// @warning This is a *record*, not a level -- `Notices::last_popup_text()` is "the text last
-	///          shown" and survives the popup's removal (`ui/shell/notices.h`). Ask
+	///          shown" and survives the popup's removal (`ui/shell/notices.cppm`). Ask
 	///          `popup_showing()` whether one is on screen.
 	std::string popup() { return shell.notices().last_popup_text(); }
 

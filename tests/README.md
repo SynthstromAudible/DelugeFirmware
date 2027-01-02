@@ -264,6 +264,7 @@ builds only `golden-vt-render`.
 | gates-selftest | unit | script | unit | gate | the shape gate holds each file to its baseline, the move gate refuses a copy out of src/deluge, the include gate combines the build configs' verdicts | tooling | pr | tooling | ~1s |
 | l10n-catalog-selftest | unit | script | unit | gate | the legacy string ids convert to the catalog's CamelCase keys in strings.h's order, refusing a shared key or a missing text | ui, tooling | pr | tooling | ~1s |
 | l10n-respell-selftest | unit | script | unit | gate | the l10n respell rewrites the legacy string names, lookups and includes as ui/l10n's, leaves respelled code alone and refuses what it cannot | ui, tooling | pr | tooling | ~1s |
+| header-imports-selftest | unit | script | unit | gate | an include of a header that became a module becomes its import after the includes, and a conditional include is refused | ui, tooling | pr | tooling | ~1s |
 | l10n-generate-selftest | unit | script | unit | gate | the l10n generator writes every text byte for byte at its offset and refuses a catalog it cannot generate | ui, tooling | pr | tooling | ~1s |
 | shape | unit | script | unit | gate | every library outside the legacy tree only loses principle-3 findings (house names, C arrays, mutable globals, macros, unscoped enums), over whole files | libraries, tidy | pr | tooling | ~260s |
 | moves | unit | script | unit | gate | no file on the branch is a copy of a file in src/deluge: code leaves the legacy tree by rewrite | all | pr | tooling | ~5s |
@@ -357,6 +358,15 @@ as before. A changed `tests/reach.toml` selects the tests whose record changed.
 tier unless names are given, which re-records only those) and writes `tests/reach.toml` with the commit it was recorded
 at. A test that fails while recording gets no record and is selected by its areas; `registry-selftest` lists the tests
 with no record and refuses a record for a test that is gone or does not run `golden_vt_render`.
+
+The coverage tree compiles every source by itself (CMake's `DELUGE_UNITY_BUILD=OFF`, Robin's `app-cov` profile with
+`unity = 0`). A unity batch is one object built from several sources, and its coverage can't say which of them a test
+needs, so the recorder stops with an error naming any object built from more than one.
+
+The record is the recorder's alone. A row that narrows when it is re-recorded narrowed because the test no longer runs
+the file: llvm-cov lists it with no line covered for that test. A branch keeps the recorded row and never puts back a
+wider one by hand. A row a branch writes for a moved or new file, carried over from the old file's row, is a guess
+until the next recording replaces it.
 
 `--since` prints `reach recorded N source commits ago` when `src/`, `include/` or `tests/` moved on since the record, and a warning past 300 or
 when the record's commit is not in the history. It uses the record however old: a stale record misses a test only

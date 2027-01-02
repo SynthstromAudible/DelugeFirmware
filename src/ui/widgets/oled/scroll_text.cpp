@@ -1,14 +1,11 @@
-#include "ui/widgets/oled/scroll_text.h"
-
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/oled/frame.h"
-
+module deluge.ui.widgets.oled.scroll_text;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::widgets::oled {
 
@@ -82,7 +79,7 @@ core::Response scroll_text(OledFrame& f, Rect rect, std::string_view s, FontId f
 	}
 
 	// clear_pad_x widens only the cleared rect; it never touches drawString's own end_x,
-	// invertArea's span, or the scroll bounds (see scroll_text.h's doc comment).
+	// invertArea's span, or the scroll bounds (see scroll_text.cppm's doc comment).
 	Rect clear_rect = rect;
 	clear_rect.w += clear_pad_x;
 	f.clear(clear_rect);
