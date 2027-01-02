@@ -117,7 +117,7 @@ public:
 	uint8_t paramShortcutBlinkFrequency;
 	uint32_t shortcutBlinkCounter;
 
-	/// The held shortcut pad whose name the 7SEG scrolls once the hold time has passed, or kNoSelection
+	/// The held shortcut pad whose name the 7SEG scrolls after kShortPressTime, or kNoSelection
 	uint8_t namedShortcutX = kNoSelection;
 	uint8_t namedShortcutY = kNoSelection;
 	bool shortcutPadNameShowing = false;

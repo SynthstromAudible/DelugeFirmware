@@ -1561,8 +1561,8 @@ void SoundEditor::shortcutPadHeld(int32_t x, int32_t y) {
 	}
 	namedShortcutX = x;
 	namedShortcutY = y;
-	// This seems like the right time to make sure it's intentional to peak the name, at the holdtime
-	// I triggered it by accident a lot
+	// kShortPressTime seems like the right length to make sure it's intentional to peak the name,
+	// at the holdtime I triggered it by accident a lot
 	uiTimerManager.setTimerSamples(TimerName::SHORTCUT_PAD_NAME, kShortPressTime);
 }
 
