@@ -113,6 +113,23 @@ inline int32_t gentleNotePasteLength(int32_t position, int32_t length, int32_t o
 	return otherPosition > position ? std::min(length, otherPosition - position) : length;
 }
 
+// As Learn + horizontal encoder does, a paste scales copied notes by the screen widths (in ticks) they were copied at
+// and are pasted at, so notes copied zoomed out keep their place on the grid when pasted zoomed in. offset is a note's
+// distance from the start of the copied pattern. A width that isn't positive leaves the notes as they are.
+inline int64_t scaleNotePasteOffset(int64_t offset, int32_t copiedWidth, int32_t pasteWidth) {
+	if (copiedWidth <= 0 || pasteWidth <= 0 || copiedWidth == pasteWidth) {
+		return offset;
+	}
+	return (offset * pasteWidth + copiedWidth / 2) / copiedWidth;
+}
+
+// Scaling both ends keeps notes that didn't overlap apart; only a note scaled to nothing keeps one tick.
+inline int32_t scaleNotePasteLength(int64_t offset, int32_t length, int32_t copiedWidth, int32_t pasteWidth) {
+	int64_t scaled = scaleNotePasteOffset(offset + length, copiedWidth, pasteWidth)
+	                 - scaleNotePasteOffset(offset, copiedWidth, pasteWidth);
+	return std::clamp<int64_t>(scaled, 1, INT32_MAX);
+}
+
 inline int32_t noteLengthAfterPasteClear(int32_t position, int32_t length, int32_t loopLength, int32_t clearStart,
                                          int64_t clearEnd) {
 	if (clearStart >= loopLength || clearEnd <= clearStart) {

@@ -96,6 +96,10 @@ private:
 	int32_t originVisual_ = 0; // Highest displayed row: the top edge of the copied pattern.
 	int32_t pastePos_ = 0;
 	int32_t pasteVisual_ = 0;
+	// Screen widths in ticks when the notes were copied and now. As with Learn + horizontal encoder, pasted notes are
+	// scaled by their ratio, so notes copied zoomed out keep their place on the grid when pasted zoomed in.
+	int32_t copiedScreenWidth_ = 0;
+	int32_t pasteScreenWidth_ = 0;
 	uint32_t consumedPads_[kDisplayHeight]{};
 
 	void clear();
@@ -107,6 +111,10 @@ private:
 	bool copySquare(int32_t x, int32_t y);
 	bool sourceStillMatches();
 	bool isSourceNote(int32_t rowId, int32_t pos) const;
+	static int32_t shownScreenWidth();
+	bool scaling() const { return pasteScreenWidth_ != copiedScreenWidth_; }
+	int64_t scaledOffset(int64_t ticks) const;
+	int32_t scaledLength(const Entry& entry) const;
 	bool destination(const Entry& entry, int32_t& rowId, int32_t& pos);
 	PasteCheck checkPaste();
 	bool canPaste() { return checkPaste() == PasteCheck::OK; }

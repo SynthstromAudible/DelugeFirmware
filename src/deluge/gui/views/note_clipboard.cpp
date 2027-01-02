@@ -291,6 +291,7 @@ bool NoteClipboard::captureSelection() {
 	sourceClip_ = getCurrentInstrumentClip();
 	sourceSong_ = currentSong;
 	kit_ = sourceClip_->output->type == OutputType::KIT;
+	copiedScreenWidth_ = shownScreenWidth();
 	for (const auto& target : instrumentClipView.get_note_edit_targets()) {
 		if (target.isActive && !appendTarget(target)) {
 			clear();
@@ -316,6 +317,7 @@ bool NoteClipboard::copySelection(bool cut) {
 	kit_ = captured.kit_;
 	originPos_ = captured.originPos_;
 	originVisual_ = captured.originVisual_;
+	copiedScreenWidth_ = captured.copiedScreenWidth_;
 	cut_ = cut;
 	instrumentClipView.dontDeleteNotesOnDepress();
 	uiNeedsRendering(&instrumentClipView, 0xFFFFFFFF, 0);
@@ -347,9 +349,22 @@ bool NoteClipboard::sourceStillMatches() {
 	return true;
 }
 
+int32_t NoteClipboard::shownScreenWidth() {
+	// Measured as Learn + horizontal encoder measures it, so the two clipboards scale notes alike.
+	return instrumentClipView.getPosFromSquare(kDisplayWidth) - instrumentClipView.getPosFromSquare(0);
+}
+
+int64_t NoteClipboard::scaledOffset(int64_t ticks) const {
+	return scaleNotePasteOffset(ticks, copiedScreenWidth_, pasteScreenWidth_);
+}
+
+int32_t NoteClipboard::scaledLength(const Entry& entry) const {
+	return scaleNotePasteLength(entry.note.pos - originPos_, entry.note.length, copiedScreenWidth_, pasteScreenWidth_);
+}
+
 bool NoteClipboard::destination(const Entry& entry, int32_t& rowId, int32_t& pos) {
 	auto* clip = getCurrentInstrumentClip();
-	int64_t position = static_cast<int64_t>(pastePos_) + entry.note.pos - originPos_;
+	int64_t position = static_cast<int64_t>(pastePos_) + scaledOffset(entry.note.pos - originPos_);
 	if (position < 0 || position > kMaxSequenceLength) {
 		return false;
 	}
@@ -364,18 +379,18 @@ bool NoteClipboard::destination(const Entry& entry, int32_t& rowId, int32_t& pos
 }
 
 int32_t NoteClipboard::pastedLength(const Entry& entry, int32_t rowId, int32_t pos) {
+	int32_t length = scaledLength(entry);
 	if (firmly_) {
-		return entry.note.length;
+		return length;
 	}
 	auto* clip = getCurrentInstrumentClip();
 	auto* row = findRow(clip, rowId);
 	if (!row) {
-		return entry.note.length;
+		return length;
 	}
 	char memory[MODEL_STACK_MAX_SIZE];
 	auto* stack = currentSong->setupModelStackWithCurrentClip(memory);
 	int32_t loopLength = stack->addNoteRow(rowId, row)->getLoopLength();
-	int32_t length = entry.note.length;
 	for (int32_t i = 0; i < row->notes.getNumElements(); ++i) {
 		auto* other = row->notes.getElement(i);
 		if (cut_ && isSourceNote(rowId, other->pos)) {
@@ -391,6 +406,8 @@ int32_t NoteClipboard::pastedLength(const Entry& entry, int32_t rowId, int32_t p
 
 NoteClipboard::PasteCheck NoteClipboard::checkPaste() {
 	auto* clip = getCurrentInstrumentClip();
+	// Every paste and preview checks first, so this is the zoom they place notes at.
+	pasteScreenWidth_ = shownScreenWidth();
 	if (!entries_ || sourceSong_ != currentSong) {
 		return PasteCheck::EMPTY;
 	}
@@ -413,25 +430,28 @@ NoteClipboard::PasteCheck NoteClipboard::checkPaste() {
 		}
 		auto* row = findRow(clip, rowId);
 		int32_t length = row ? stack->addNoteRow(rowId, row)->getLoopLength() : clip->loopLength;
-		if (!notePasteFits(pos, entry->note.length, length)) {
+		int32_t scaled = scaledLength(*entry);
+		if (!notePasteFits(pos, scaled, length)) {
 			return PasteCheck::DOESNT_FIT;
 		}
 		// An accidental keeps its semitone offset from the in-scale row it lands on, so it can land on the same pitch
 		// as another copied note (C# and D pasted where D lands on F: C# becomes E + 1 = F). Never stack two notes.
+		// Scaled down, notes from one source row can land on one another too: the pattern is too dense to paste zoomed
+		// out this far.
 		for (auto* other = entry->next; other; other = other->next) {
-			if (other->rowId == entry->rowId) {
+			if (other->rowId == entry->rowId && !scaling()) {
 				continue; // Notes from one source row keep their spacing, so they can't collide with each other.
 			}
 			int32_t otherRowId, otherPos;
 			if (destination(*other, otherRowId, otherPos) && otherRowId == rowId
-			    && pos < static_cast<int64_t>(otherPos) + other->note.length
-			    && otherPos < static_cast<int64_t>(pos) + entry->note.length) {
+			    && pos < static_cast<int64_t>(otherPos) + scaledLength(*other)
+			    && otherPos < static_cast<int64_t>(pos) + scaled) {
 				return PasteCheck::DOESNT_FIT;
 			}
 		}
 		int32_t addedLength = pastedLength(*entry, rowId, pos);
 		// A cut must move the complete selection, never discard a blocked source note.
-		if (cut_ && addedLength != entry->note.length) {
+		if (cut_ && addedLength != scaled) {
 			return PasteCheck::DOESNT_FIT;
 		}
 		anyFits |= addedLength > 0;
@@ -584,8 +604,8 @@ bool NoteClipboard::commit(bool deleteOnly) {
 	if (!deleteOnly && firmly_) {
 		int32_t bottom = pasteVisual_;
 		for (auto* entry = entries_; entry; entry = entry->next) {
-			firmEnd =
-			    std::max(firmEnd, static_cast<int64_t>(pastePos_) + entry->note.pos - originPos_ + entry->note.length);
+			firmEnd = std::max(firmEnd, static_cast<int64_t>(pastePos_) + scaledOffset(entry->note.pos - originPos_)
+			                                + scaledLength(*entry));
 			bottom = std::min(bottom, pasteVisual_ + entry->visual - originVisual_);
 		}
 		// Existing rows only, so staging can't create a row and move the array being walked.
@@ -764,6 +784,7 @@ bool NoteClipboard::copySquare(int32_t x, int32_t y) {
 		sourceClip_ = clip;
 		sourceSong_ = currentSong;
 		kit_ = clip->output->type == OutputType::KIT;
+		copiedScreenWidth_ = shownScreenWidth();
 	}
 	if (square.squareType == SQUARE_NOTE_TAIL && square.firstNote) {
 		if (!appendNote(*square.firstNote, rowStack, clip->yScroll + y)) {

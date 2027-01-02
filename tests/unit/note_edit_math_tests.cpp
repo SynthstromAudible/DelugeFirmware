@@ -219,6 +219,67 @@ TEST(NoteEditMath, FirmPasteClearsHeadsAndTrimsTailsWithinItsFootprint) {
 	CHECK_EQUAL(10, noteLengthAfterPasteClear(30, 10, 32, 36, 40));
 }
 
+// Screen widths: 16 columns of 4th notes, and of 16th notes.
+static constexpr int32_t kQuartersWide = 16 * 96;
+static constexpr int32_t kSixteenthsWide = 16 * 24;
+
+TEST(NoteEditMath, PasteZoomedInKeepsCopiedNotesOnTheirSquares) {
+	// Issue 5598: 4th notes copied zoomed out to 4th notes, pasted at 16th notes, land on the first four 16ths.
+	for (int32_t step = 0; step < 4; ++step) {
+		CHECK_EQUAL(step * 24, scaleNotePasteOffset(step * 96, kQuartersWide, kSixteenthsWide));
+		CHECK_EQUAL(24, scaleNotePasteLength(step * 96, 96, kQuartersWide, kSixteenthsWide));
+	}
+	// And back: 16ths pasted zoomed out to 4th notes spread over 4th notes.
+	CHECK_EQUAL(288, scaleNotePasteOffset(72, kSixteenthsWide, kQuartersWide));
+	CHECK_EQUAL(96, scaleNotePasteLength(72, 24, kSixteenthsWide, kQuartersWide));
+}
+
+TEST(NoteEditMath, PasteAtTheCopiedZoomLeavesNotesAsTheyAre) {
+	CHECK_EQUAL(37, scaleNotePasteOffset(37, kSixteenthsWide, kSixteenthsWide));
+	CHECK_EQUAL(5, scaleNotePasteLength(37, 5, kSixteenthsWide, kSixteenthsWide));
+	// No width to scale by: unchanged.
+	CHECK_EQUAL(37, scaleNotePasteOffset(37, 0, kSixteenthsWide));
+	CHECK_EQUAL(37, scaleNotePasteOffset(37, kSixteenthsWide, 0));
+	CHECK_EQUAL(5, scaleNotePasteLength(37, 5, 0, kSixteenthsWide));
+}
+
+TEST(NoteEditMath, PasteScalingRoundsToTheNearestTick) {
+	// 3 ticks at a quarter of the width: 0.75 rounds to 1, 0.5 rounds up, 0.25 rounds down.
+	CHECK_EQUAL(1, scaleNotePasteOffset(3, 4, 1));
+	CHECK_EQUAL(1, scaleNotePasteOffset(2, 4, 1));
+	CHECK_EQUAL(0, scaleNotePasteOffset(1, 4, 1));
+	// Fine timing scales with the notes: 5 ticks late at 16ths is 20 ticks late at 4th notes.
+	CHECK_EQUAL(20, scaleNotePasteOffset(5, kSixteenthsWide, kQuartersWide));
+}
+
+TEST(NoteEditMath, PasteScaledToNothingKeepsOneTick) {
+	CHECK_EQUAL(1, scaleNotePasteLength(0, 1, kQuartersWide, kSixteenthsWide));
+	CHECK_EQUAL(1, scaleNotePasteLength(1, 1, 4, 1));
+}
+
+TEST(NoteEditMath, PasteScalingKeepsNotesThatDidntOverlapApart) {
+	// Scaling each end of a note the same way means a scaled note ends where the scaled next note may start, never
+	// after it, unless it was scaled to nothing and kept its one tick.
+	for (int32_t copied = 1; copied <= 12; ++copied) {
+		for (int32_t pasted = 1; pasted <= 12; ++pasted) {
+			for (int32_t offset = 0; offset <= 24; ++offset) {
+				CHECK(scaleNotePasteOffset(offset, copied, pasted) <= scaleNotePasteOffset(offset + 1, copied, pasted));
+				for (int32_t length = 1; length <= 12; ++length) {
+					int64_t start = scaleNotePasteOffset(offset, copied, pasted);
+					int64_t end = scaleNotePasteOffset(offset + length, copied, pasted);
+					int32_t scaled = scaleNotePasteLength(offset, length, copied, pasted);
+					CHECK(start + scaled == end || (scaled == 1 && end == start));
+				}
+			}
+		}
+	}
+}
+
+TEST(NoteEditMath, PasteScalingCannotOverflow) {
+	CHECK_EQUAL(int64_t{INT32_MAX} * 2, scaleNotePasteOffset(INT32_MAX, 1, 2));
+	CHECK_EQUAL(INT32_MAX, scaleNotePasteLength(0, INT32_MAX, 1, INT32_MAX));
+}
+
 TEST(NoteEditMath, GentlePasteAddsOnlyUnoccupiedTicksWithoutChangingExistingNotes) {
 	for (int loop = 1; loop <= 16; ++loop) {
 		for (int start = 0; start < loop; ++start) {
