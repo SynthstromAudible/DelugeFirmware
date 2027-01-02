@@ -437,6 +437,10 @@ bool checkSDInitialized();
 Instrument* createNewInstrument(OutputType newOutputType, ParamManager* getParamManager = nullptr);
 Error loadInstrumentFromFile(Song* song, InstrumentClip* clip, OutputType outputType, bool mayReadSamplesFromFiles,
                              Instrument** getInstrument, FilePointer* filePointer, String* name, String* dirPath);
+/// What loadInstrumentFromFile() does once it has opened the file: reads an instrument from reader, opened at its first
+/// tag, and closes reader. The caller names the instrument and loads its audio files.
+Error loadInstrumentFromReader(FileDeserializer& reader, Song* song, InstrumentClip* clip, OutputType outputType,
+                               Instrument** getInstrument);
 Instrument* createNewNonAudioInstrument(OutputType outputType, int32_t slot, int32_t subSlot);
 
 Error openMidiDeviceDefinitionFile(FilePointer* filePointer);
@@ -453,6 +457,9 @@ Error loadFavouriteFile(FilePointer* filePointer, String* fileName);
 Drum* createNewDrum(DrumType drumType);
 Error loadSynthToDrum(Song* song, InstrumentClip* clip, bool mayReadSamplesFromFiles, SoundDrum** getInstrument,
                       FilePointer* filePointer, String* name, String* dirPath);
+/// What loadSynthToDrum() does once it has opened the file: reads a synth preset into a new sound drum from reader,
+/// opened at its first tag, and closes reader
+Error loadSynthToDrumFromReader(FileDeserializer& reader, Song* song, InstrumentClip* clip, SoundDrum** getInstrument);
 void openFilePointer(FilePointer* fp, FileReader& reader);
 
 Error checkSpaceOnCard();

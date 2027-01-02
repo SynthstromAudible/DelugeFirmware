@@ -338,17 +338,38 @@ Error StorageManager::loadInstrumentFromFile(Song* song, InstrumentClip* clip, O
 		return error;
 	}
 
+	Instrument* newInstrument = nullptr;
+	error = loadInstrumentFromReader(smDeserializer, song, clip, outputType, &newInstrument);
+	if (error != Error::NONE) {
+		D_PRINTLN("loading instrument file failed -  %s", name->get());
+		return error;
+	}
+
+	newInstrument->name.set(name);
+	newInstrument->dirPath.set(dirPath);
+	newInstrument->mightExistOnCard = true;
+	newInstrument->loadAllAudioFiles(mayReadSamplesFromFiles); // Needs name, directory and slots set first, above.
+
+	*getInstrument = newInstrument;
+	return Error::NONE;
+}
+
+// Returns error status
+// clip may be NULL
+Error StorageManager::loadInstrumentFromReader(FileDeserializer& reader, Song* song, InstrumentClip* clip,
+                                               OutputType outputType, Instrument** getInstrument) {
 	AudioEngine::logAction("loadInstrumentFromFile");
 	Instrument* newInstrument = createNewInstrument(outputType);
 
 	if (!newInstrument) {
-		smDeserializer.closeWriter();
-		D_PRINTLN("Allocating instrument file failed -  %d", name->get());
+		reader.closeWriter();
+		D_PRINTLN("Allocating instrument failed");
 		return Error::INSUFFICIENT_RAM;
 	}
 
+	Error error = Error::NONE;
 	try {
-		error = newInstrument->readFromFile(smDeserializer, song, clip, 0);
+		error = newInstrument->readFromFile(reader, song, clip, 0);
 	} catch (deluge::exception e) {
 		// Reading an instrument also allocates through the STL - drum names, for one - and that goes through
 		// the throwing operator new (memory/operators.cpp), not the checked allocator calls guarded below.
@@ -358,17 +379,17 @@ Error StorageManager::loadInstrumentFromFile(Song* song, InstrumentClip* clip, O
 		error = Error::INSUFFICIENT_RAM;
 	}
 
-	FRESULT fileSuccess = activeDeserializer->closeWriter();
+	FRESULT fileSuccess = reader.closeWriter();
 
 	// If that somehow didn't work...
 	if (error != Error::NONE || fileSuccess != FR_OK) {
-		D_PRINTLN("reading instrument file failed -  %s", name->get());
+		D_PRINTLN("reading instrument file failed");
 		if (fileSuccess != FR_OK) {
 			error = Error::SD_CARD;
 		}
 
 deleteInstrumentAndGetOut:
-		D_PRINTLN("abandoning load -  %s", name->get());
+		D_PRINTLN("abandoning load");
 		newInstrument->deleteBackedUpParamManagers(song);
 		// Instrument isn't the first base of SoundInstrument, so the allocation starts before newInstrument
 		void* toDealloc = dynamic_cast<void*>(newInstrument);
@@ -399,7 +420,7 @@ deleteInstrumentAndGetOut:
 		}
 		else {
 paramManagersMissing:
-			D_PRINTLN("creating param manager failed -  %s", name->get());
+			D_PRINTLN("creating param manager failed");
 			error = Error::FILE_CORRUPTED;
 			goto deleteInstrumentAndGetOut;
 		}
@@ -433,11 +454,6 @@ paramManagersMissing:
 			}
 		}
 	}
-
-	newInstrument->name.set(name);
-	newInstrument->dirPath.set(dirPath);
-	newInstrument->mightExistOnCard = true;
-	newInstrument->loadAllAudioFiles(mayReadSamplesFromFiles); // Needs name, directory and slots set first, above.
 
 	*getInstrument = newInstrument;
 	return Error::NONE;
@@ -583,36 +599,43 @@ Error StorageManager::loadFavouriteFile(FilePointer* filePointer, String* fileNa
 Error StorageManager::loadSynthToDrum(Song* song, InstrumentClip* clip, bool mayReadSamplesFromFiles,
                                       SoundDrum** getInstrument, FilePointer* filePointer, String* name,
                                       String* dirPath) {
-	OutputType outputType = OutputType::SYNTH;
-	SoundDrum* newDrum = (SoundDrum*)createNewDrum(DrumType::SOUND);
-	if (!newDrum) {
-		return Error::INSUFFICIENT_RAM;
-	}
-
 	AudioEngine::logAction("loadSynthDrumFromFile");
 
-	Error error = openInstrumentFile(outputType, filePointer);
+	Error error = openInstrumentFile(OutputType::SYNTH, filePointer);
 	if (error != Error::NONE) {
-		goto deleteDrumAndGetOut;
+		return error;
+	}
+	return loadSynthToDrumFromReader(smDeserializer, song, clip, getInstrument);
+}
+
+/**
+ * Reads a synth preset into a sound drum from reader, opened at its first tag, and closes reader
+ */
+Error StorageManager::loadSynthToDrumFromReader(FileDeserializer& reader, Song* song, InstrumentClip* clip,
+                                                SoundDrum** getInstrument) {
+	SoundDrum* newDrum = (SoundDrum*)createNewDrum(DrumType::SOUND);
+	if (!newDrum) {
+		reader.closeWriter();
+		return Error::INSUFFICIENT_RAM;
 	}
 
 	AudioEngine::logAction("loadInstrumentFromFile");
 
+	Error error = Error::NONE;
 	try {
-		error = newDrum->readFromFile(smDeserializer, song, clip, 0);
+		error = newDrum->readFromFile(reader, song, clip, 0);
 	} catch (deluge::exception e) {
 		// Out of memory in an STL allocation while reading - see the catch in loadInstrumentFromFile() above.
 		error = Error::INSUFFICIENT_RAM;
 	}
 
 	// If that somehow didn't work...
-	if (activeDeserializer->closeWriter() != FR_OK && error == Error::NONE) {
+	if (reader.closeWriter() != FR_OK && error == Error::NONE) {
 		error = Error::SD_CARD;
 	}
 	if (error != Error::NONE) {
 		// readFromFile() may already have backed up a ParamManager keyed by this drum
 		song->deleteBackedUpParamManagersForModControllable(newDrum);
-deleteDrumAndGetOut:
 		newDrum->~SoundDrum();
 		delugeDealloc(newDrum);
 		return error;
