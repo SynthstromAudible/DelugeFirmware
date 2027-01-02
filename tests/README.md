@@ -359,6 +359,15 @@ tier unless names are given, which re-records only those) and writes `tests/reac
 at. A test that fails while recording gets no record and is selected by its areas; `registry-selftest` lists the tests
 with no record and refuses a record for a test that is gone or does not run `golden_vt_render`.
 
+The coverage tree compiles every source by itself (CMake's `DELUGE_UNITY_BUILD=OFF`, Robin's `app-cov` profile with
+`unity = 0`). A unity batch is one object built from several sources, and its coverage can't say which of them a test
+needs, so the recorder stops with an error naming any object built from more than one.
+
+The record is the recorder's alone. A row that narrows when it is re-recorded narrowed because the test no longer runs
+the file: llvm-cov lists it with no line covered for that test. A branch keeps the recorded row and never puts back a
+wider one by hand. A row a branch writes for a moved or new file, carried over from the old file's row, is a guess
+until the next recording replaces it.
+
 `--since` prints `reach recorded N source commits ago` when `src/`, `include/` or `tests/` moved on since the record, and a warning past 300 or
 when the record's commit is not in the history. It uses the record however old: a stale record misses a test only
 where code started running that it did not reach before, and CI's whole tiers catch that. Re-record when merging a

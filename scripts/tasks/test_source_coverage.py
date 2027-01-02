@@ -6,6 +6,7 @@ Run directly with:
     python3 scripts/tasks/test_source_coverage.py
 """
 
+import os
 import re
 import sys
 import tempfile
@@ -160,6 +161,54 @@ class ShownTest(unittest.TestCase):
             counts = source_coverage._shown(Path(show))
             with self.assertRaisesRegex(FileNotFoundError, r"src/deluge/a\.cpp"):
                 counts("src/deluge/a.cpp")
+
+
+class FunctionNameTest(unittest.TestCase):
+    def test_a_static_function_s_name_loses_its_source_file(self):
+        for name in (
+            "sample.cpp:deluge::dsp::(anonymous namespace)::increment_of(unsigned int)",
+            "pitch.cppm:deluge::dsp::(anonymous namespace)::increment_of(unsigned int)",
+            "ff.c:deluge::dsp::(anonymous namespace)::increment_of(unsigned int)",
+            "unity_0_cxx.cxx:deluge::dsp::(anonymous namespace)::increment_of(unsigned int)",
+        ):
+            self.assertEqual(
+                source_coverage._without_file(name),
+                "deluge::dsp::(anonymous namespace)::increment_of(unsigned int)",
+            )
+
+    def test_a_name_with_no_file_is_kept(self):
+        for name in (
+            "deluge::dsp::Stretcher::render(int)",
+            "void deluge::f<a.cpp:x>(int)",
+        ):
+            self.assertEqual(source_coverage._without_file(name), name)
+
+
+class RepoPathTest(unittest.TestCase):
+    def test_a_relative_name_is_read_from_the_coverage_tree_not_the_working_directory(
+        self,
+    ):
+        # The compile cache's relative-path launcher leaves the coverage mapping's names relative to the tree.
+        tree = source_coverage.ROOT / source_coverage.COVERAGE_TREE
+        name = f"{'../' * len(source_coverage.COVERAGE_TREE.parts)}src/dsp/fixed/timestretch/stretcher.cpp"
+        with tempfile.TemporaryDirectory() as elsewhere:
+            cwd = Path.cwd()
+            try:
+                os.chdir(elsewhere)
+                self.assertEqual(
+                    source_coverage._repo_path(name),
+                    "src/dsp/fixed/timestretch/stretcher.cpp",
+                )
+            finally:
+                os.chdir(cwd)
+        self.assertEqual(
+            source_coverage._repo_path(str(tree / name)),
+            "src/dsp/fixed/timestretch/stretcher.cpp",
+        )
+
+    def test_a_name_outside_the_repository_is_refused(self):
+        with self.assertRaises(ValueError):
+            source_coverage._repo_path("/usr/include/c++/16/vector")
 
 
 if __name__ == "__main__":
