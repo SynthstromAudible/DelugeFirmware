@@ -74,3 +74,16 @@ Instrument* loadPreset(Song& song, OutputType type, std::string& text) {
 	            static_cast<int>(StorageManager::loadInstrumentFromReader(reader, &song, nullptr, type, &instrument)));
 	return instrument;
 }
+
+std::string saveDrumPreset(SoundDrum& drum, ParamManager& manager) {
+	return writtenToMemory([&] { drum.writeToFileAsInstrument(false, &manager); }, nullptr);
+}
+
+SoundDrum* loadDrumPreset(Song& song, InstrumentClip* clip, std::string& text) {
+	XmlInMemory reader(text);
+	CHECK(reader.openXMLFile(nullptr, "sound", "synth") == Error::NONE);
+	SoundDrum* drum = nullptr;
+	LONGS_EQUAL(static_cast<int>(Error::NONE),
+	            static_cast<int>(StorageManager::loadSynthToDrumFromReader(reader, &song, clip, &drum)));
+	return drum;
+}

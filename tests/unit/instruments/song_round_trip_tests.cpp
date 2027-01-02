@@ -6,177 +6,27 @@
 #include "instruments.h"
 #include "loaded_song.h"
 #include "model/clip/clip.h"
+#include "model/clip/clip_instance.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/param_node.h"
 #include "modulation/patch/patch_cable.h"
+#include "param_contents.h"
+#include "playback/mode/arrangement.h"
+#include "playback/playback_handler.h"
 #include "song_files.h"
+#include <array>
+#include <cmath>
 #include <format>
 #include <string>
 #include <vector>
 
-namespace {
-// A value for each parameter, unlike any other in the song and unlike any default. The count wraps, in unsigned
-// arithmetic, and each value is its bits as a signed one.
-int32_t distinct(uint32_t& next) {
-	next += 0x00A5A5A5U;
-	return static_cast<int32_t>(next);
-}
-
-// The parameters a set's owner has: a sound's unpatched set has room for an output's.
-int32_t usedParams(ParamSet& set) {
-	return set.getParamKind() == params::Kind::UNPATCHED_SOUND ? params::UNPATCHED_SOUND_MAX_NUM : set.getNumParams();
-}
-
-// A parameter whose own value nothing sets, so a file doesn't hold it: a sound's volumes which only routes reach,
-// velocity's and the sidechain's, fixed at 0 (Sound::initParams()); and the song's tempo, which follows the song's
-// (Song::setBPM()).
-bool isFixed(ParamSet& set, int32_t p) {
-	switch (set.getParamKind()) {
-	case params::Kind::PATCHED:
-		return p == params::LOCAL_VOLUME || p == params::GLOBAL_VOLUME_POST_REVERB_SEND;
-	case params::Kind::UNPATCHED_GLOBAL:
-		return p == params::UNPATCHED_TEMPO;
-	default:
-		return false;
-	}
-}
-
-// A curve's current value isn't saved: a loaded one starts at what it plays at the loop start, the value of its node
-// there or else of its last node, held across the loop to the first. A MIDI clip's CC instead starts at its clip value.
-int32_t valueAtLoopStart(AutoParam& param) {
-	const ParamNode* first = param.nodeAt(0);
-	if (first->pos == 0) {
-		return param.getNodeValue(first);
-	}
-	// Ramping into the first node, the value at the loop start would be part way between.
-	CHECK_FALSE(first->interpolated);
-	return param.getNodeValue(param.nodeAt(param.nodeCount() - 1));
-}
-
-// A parameter's value as saved, as a load gives it back, or as it was read.
-int32_t current(AutoParam& param, bool saved) {
-	return saved && param.isAutomated() ? valueAtLoopStart(param) : param.getCurrentValue();
-}
-
-std::string nodes(AutoParam& param) {
-	std::string text;
-	for (int32_t i = 0; i < param.nodeCount(); ++i) {
-		const ParamNode* node = param.nodeAt(i);
-		text += std::format(" {}:{}{}", node->pos, param.getNodeValue(node), node->interpolated ? "~" : "");
-	}
-	return text;
-}
-
-// Sets each parameter of each of a parameter manager's collections to a distinct value: its parameter sets, its
-// routes' strengths and its MIDI CCs.
-void setAll(ParamManager& manager, uint32_t& next) {
-	for (int32_t i = 0; i < PARAM_COLLECTIONS_STORAGE_NUM && manager.summaries[i].paramCollection != nullptr; ++i) {
-		ParamCollection* collection = manager.summaries[i].paramCollection;
-		switch (collection->getParamKind()) {
-		case params::Kind::PATCH_CABLE: {
-			auto* cables = static_cast<PatchCableSet*>(collection);
-			for (int32_t c = 0; c < cables->numPatchCables; ++c) {
-				// A route's strength is within +-2^30.
-				cables->patchCables[c].param.setCurrentValueBasicForSetup(distinct(next) >> 2);
-			}
-			break;
-		}
-		case params::Kind::MIDI: {
-			auto* ccs = static_cast<MIDIParamCollection*>(collection);
-			for (int32_t c = 0; c < ccs->params.getNumElements(); ++c) {
-				ccs->params.getElement(c)->param.setCurrentValueBasicForSetup(distinct(next));
-			}
-			break;
-		}
-		default: {
-			auto* set = static_cast<ParamSet*>(collection);
-			for (int32_t p = 0; p < usedParams(*set); ++p) {
-				if (!isFixed(*set, p)) {
-					set->params[p].setCurrentValueBasicForSetup(distinct(next));
-				}
-			}
-		}
-		}
-	}
-}
-
-// Everything a parameter manager holds, a line for each parameter: its value and its automation's nodes. Saved, an
-// automated parameter's value is the one a load gives it.
-std::vector<std::string> contents(std::string const& owner, ParamManager& manager, bool saved) {
-	std::vector<std::string> lines;
-	for (int32_t i = 0; i < PARAM_COLLECTIONS_STORAGE_NUM && manager.summaries[i].paramCollection != nullptr; ++i) {
-		ParamCollection* collection = manager.summaries[i].paramCollection;
-		const auto kind = static_cast<int32_t>(collection->getParamKind());
-		switch (collection->getParamKind()) {
-		case params::Kind::PATCH_CABLE: {
-			auto* cables = static_cast<PatchCableSet*>(collection);
-			for (int32_t c = 0; c < cables->numPatchCables; ++c) {
-				PatchCable& cable = cables->patchCables[c];
-				lines.push_back(std::format("{} route {}->{:x} {} {}{}", owner, static_cast<int32_t>(cable.from),
-				                            cable.destinationParamDescriptor.data,
-				                            static_cast<int32_t>(Polarity{cable.polarity}), current(cable.param, saved),
-				                            nodes(cable.param)));
-			}
-			break;
-		}
-		case params::Kind::MIDI: {
-			auto* ccs = static_cast<MIDIParamCollection*>(collection);
-			for (int32_t c = 0; c < ccs->params.getNumElements(); ++c) {
-				MIDIParam* cc = ccs->params.getElement(c);
-				lines.push_back(
-				    std::format("{} CC {} {}{}", owner, cc->cc, cc->param.getCurrentValue(), nodes(cc->param)));
-			}
-			break;
-		}
-		default: {
-			auto* set = static_cast<ParamSet*>(collection);
-			for (int32_t p = 0; p < usedParams(*set); ++p) {
-				lines.push_back(std::format("{} kind {} param {} {}{}", owner, kind, p, current(set->params[p], saved),
-				                            nodes(set->params[p])));
-			}
-		}
-		}
-	}
-	return lines;
-}
-
-// Everything the song's parameter managers hold: the song's, each clip's in the order the song has them, and each of a
-// kit clip's rows'.
-std::vector<std::string> contents(Song& song, bool saved) {
-	std::vector<std::string> lines = contents("song", song.paramManager, saved);
-	for (int32_t c = 0; c < song.sessionClips.getNumElements(); ++c) {
-		Clip* clip = song.sessionClips.getClipAtIndex(c);
-		std::string owner = std::format("clip {}", c);
-		std::ranges::copy(contents(owner, clip->paramManager, saved), std::back_inserter(lines));
-		if (clip->type == ClipType::INSTRUMENT) {
-			auto* instrument_clip = static_cast<InstrumentClip*>(clip);
-			for (int32_t r = 0; r < instrument_clip->noteRows.getNumElements(); ++r) {
-				std::ranges::copy(contents(std::format("{} row {}", owner, r),
-				                           instrument_clip->noteRows.getElement(r)->paramManager, saved),
-				                  std::back_inserter(lines));
-			}
-		}
-	}
-	// A sound's routes load in the order the file lists them, not the order they were made.
-	std::ranges::sort(lines);
-	return lines;
-}
-
-// Adds a route to a sound's patch cables.
-void addRoute(ParamManager& manager, PatchSource source, int32_t param) {
-	ParamDescriptor destination;
-	destination.setToHaveParamOnly(param);
-	CHECK(manager.getPatchCableSet()->getPatchCableIndex(source, destination, nullptr, true) != 255);
-}
-
-// Automates a parameter over a step of a clip, as the automation editor writes a pad's step.
-void automate(ModelStackWithAutoParam* stack, int32_t value, int32_t pos) {
-	CHECK(stack->autoParam != nullptr);
-	stack->autoParam->setLiveValuePossiblyForRegion(value, stack, pos, 12);
-}
-} // namespace
+using param_contents::addRoute;
+using param_contents::automate;
+using param_contents::contents;
+using param_contents::distinct;
+using param_contents::setAll;
 
 TEST_GROUP(SongRoundTripTests){};
 
@@ -241,20 +91,95 @@ TEST(SongRoundTripTests, EveryParameterLoadsBackAsSaved) {
 	loaded->~Song();
 	delugeDealloc(loaded);
 
-	std::vector<std::string> lost;
-	std::ranges::set_difference(saved, read, std::back_inserter(lost));
-	std::vector<std::string> gained;
-	std::ranges::set_difference(read, saved, std::back_inserter(gained));
-	std::string differences;
-	for (std::string const& line : lost) {
-		differences += "saved " + line + "\n";
-	}
-	for (std::string const& line : gained) {
-		differences += " read " + line + "\n";
-	}
+	std::string differences = param_contents::differences(saved, read);
 	if (!differences.empty()) {
 		FAIL(("loaded otherwise than saved:\n" + differences).c_str());
 	}
+}
+
+// A song's tempo automation, saved and loaded back, plays in the arrangement: arrangement playback
+// (Arrangement::setupPlayback(), resetPlayPos(), doTickForward()) gives the song each node's tempo, holding it until
+// the next, and started part way up a ramp, the tempo part way up it. A song loads into session playback, which plays
+// the song's own tempo, and leaving the arrangement plays it again.
+TEST(SongRoundTripTests, ASongsTempoAutomationPlaysInTheArrangement) {
+	Instruments world;
+	// The song's own tempo, as its tempo knob sets it.
+	world.song->setBPM(97.5F, false);
+	// Tempo automation, in hundredths of a BPM (playback/tempo.h): 120 from the start, ramping to 137.25 by tick 192,
+	// then 90.5 from tick 384.
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	ModelStackWithAutoParam* tempo = world.song->getModelStackWithParam(
+	    world.song->addToModelStack(setupModelStackWithSong(memory.data(), world.song)), params::UNPATCHED_TEMPO);
+	if (tempo == nullptr || tempo->autoParam == nullptr) {
+		FAIL("the song has no tempo to automate");
+		return;
+	}
+	int32_t old_value = tempo->autoParam->getCurrentValue();
+	CHECK(tempo->autoParam->setNodeAtPos(0, 12000, false) >= 0);
+	CHECK(tempo->autoParam->setNodeAtPos(192, 13725, true) >= 0);
+	CHECK(tempo->autoParam->setNodeAtPos(384, 9050, false) >= 0);
+	tempo->paramCollection->notifyParamModifiedInSomeWay(tempo, old_value, true, false, true);
+	// The synth's clip in the arrangement, past the automation's last node: with nothing left to play, arrangement
+	// playback stops (Arrangement::doTickForward()).
+	const int32_t i = world.synth->clipInstances.insertAtKey(0);
+	ClipInstance* instance = world.synth->clipInstances.getElement(i);
+	if (instance == nullptr) {
+		FAIL("the synth took no clip instance");
+		return;
+	}
+	instance->length = 960;
+	instance->clip = world.synth_clip;
+
+	std::string text = save(*world.song);
+	Song* loaded = load(text);
+	if (loaded == nullptr) {
+		FAIL("the song didn't load");
+		return;
+	}
+	DOUBLES_EQUAL(97.5, loaded->calculateBPM(), 0.01);
+
+	// The arrangement plays the current song on the internal clock, made the playback mode as the playback handler
+	// makes it to play the arrangement (PlaybackHandler::switchToArrangement()): the song plays its automation only
+	// then (Song::isPlayingAutomationNow()).
+	Song* const session_song = currentSong;
+	PlaybackMode* const session_mode = currentPlaybackMode;
+	const int32_t ticks_til_next_event = playbackHandler.swungTicksTilNextEvent;
+	currentSong = loaded;
+	currentPlaybackMode = &arrangement;
+	playbackHandler.playbackState = PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+	arrangement.setupPlayback();
+	// The tempo the song's clock runs at, in hundredths of a BPM, once played to pos as the playback handler plays a
+	// swung tick (PlaybackHandler::actionSwungTick()).
+	auto play_to = [&](int32_t pos) {
+		playbackHandler.swungTicksTilNextEvent = 2147483647;
+		arrangement.doTickForward(pos - arrangement.lastProcessedPos);
+		CHECK(playbackHandler.isEitherClockActive());
+		return static_cast<int32_t>(std::lround(loaded->calculateBPM() * 100));
+	};
+	auto start_at = [&](int32_t pos) {
+		arrangement.resetPlayPos(pos);
+		return play_to(pos);
+	};
+	// Rendering moves a ramp along between ticks (Song::renderAudio()), which these tests don't run, so the ramp is
+	// checked where playback starts: half way up it, the song plays the tempo half way between its nodes', and after
+	// it, its end node's.
+	LONGS_EQUAL(12000, start_at(0));
+	LONGS_EQUAL((12000 + 13725) / 2, start_at(96));
+	LONGS_EQUAL(13725, start_at(288));
+	// Played on to the step, the song plays the step's tempo, and holds it.
+	LONGS_EQUAL(9050, play_to(384));
+	LONGS_EQUAL(9050, play_to(480));
+
+	// Leaving the arrangement, the song plays its own tempo again.
+	playbackHandler.playbackState = 0;
+	currentPlaybackMode = session_mode;
+	loaded->setParamsInAutomationMode(false);
+	DOUBLES_EQUAL(97.5, loaded->calculateBPM(), 0.01);
+
+	currentSong = session_song;
+	playbackHandler.swungTicksTilNextEvent = ticks_til_next_event;
+	loaded->~Song();
+	delugeDealloc(loaded);
 }
 
 namespace {

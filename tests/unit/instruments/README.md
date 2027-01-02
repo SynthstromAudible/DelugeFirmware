@@ -269,6 +269,7 @@ recorded.
 | `ANewSongsTracksAreCreatedWithTrackLinkOn` | A new song's synth, kit, audio track, MIDI track and CV track, each made as the firmware makes a new one, have Track Link on |
 | `ASongFromBeforeTrackLinkLoadsWithItOn` | A song saved before Track Link, which writes no `trackLink`, loads with every track's Track Link on |
 | `EachTracksTrackLinkLoadsBackAsSaved` | Each track's Track Link, on or off, loads back as saved |
+| `ASongsTempoAutomationPlaysInTheArrangement` | A song with its own tempo of 97.50 BPM, tempo automation (120 from the start, ramping to 137.25 by tick 192, 90.50 from tick 384) and its synth's clip in the arrangement, saved and loaded back: it plays its own tempo in session, and in arrangement playback (`Arrangement::setupPlayback()`, `resetPlayPos()`, `doTickForward()`, on the internal clock with the arrangement the playback mode) each node's tempo, 128.62 started half way up the ramp, 137.25 after it, and 90.50 played on to the step; leaving the arrangement, its own tempo again. Rendering moves a ramp along between ticks (`Song::renderAudio()`), which the tests don't run, so the ramp is checked where playback starts. |
 
 ### Recorded values
 
@@ -365,6 +366,7 @@ operation and checks every collection. A collection of a kind the tests give no 
 | `AFlattenedCloneOfAReversedClipReversesEveryCollection` | A reversed clip's flattened clone has every collection's automation reversed |
 | `ChangingAClipsTypeAndBackRestoresEveryCollection` | A synth clip changed to MIDI and back gets back its collections from the song's backups, and the MIDI clip's CCs from the clip's; expression stays with the clip |
 | `EveryCollectionsAutomationLoadsBack` | A saved song loads back with every collection's automation |
+| `EveryParametersAutomationAndExpressionInEveryClipAndTheSongLoadsBack` | Every parameter of every collection automated, with three nodes and a ramp: a synth's, a kit's, its row's drum's, an audio clip's, a MIDI clip's CCs 0 to 119 (`kNumRealCCNumbers`), each sound's, row's, MIDI and CV clip's expression (all three dimensions), each route, and the song's own parameters, its tempo given tempos in hundredths of a BPM. Saved and loaded back, each value and node loads as saved. Only what nothing sets is left unautomated: a sound's volumes which only routes reach, and a kit's and an audio output's own tempo. The song's parameters load at their own values, not where their automation starts: a song loads into session playback, and only arrangement playback plays its automation (`Song::readFromFile()`). Presets keep neither automation nor expression, so this is where both are checked. |
 
 ## Preset files
 
@@ -375,6 +377,13 @@ reading of a preset (`loadPreset()`: `StorageManager::loadInstrumentFromReader()
 | Test | Shows |
 | --- | --- |
 | `ASynthsPresetLoadsBackWithItsValues` | A synth's preset loads back with its unpatched and patched parameters and a route's strength as they were saved |
+| `EverySynthParameterLoadsBackFromItsPreset` | A synth with every parameter set apart and three routes, saved as the preset save screen saves it: its clip keeps each value as the saved values become its baselines (`Output::captureSavedPreset()`), and the preset loads back with each value and route |
+| `EveryKitParameterLoadsBackFromItsPreset` | The same for a kit: every parameter of its own and of its row's drum, with routes on the drum |
+| `EveryDrumParameterLoadsBackFromItsKitRowPreset` | The same for a kit row's drum saved as a preset of its own, as the kit row save screen saves it (`Kit::captureSavedDrumPreset()`), loaded back into a drum as loading a preset to a kit row does (`loadDrumPreset()`: `StorageManager::loadSynthToDrumFromReader()`) |
+| `EveryMidiCCsValueLoadsBackFromItsPreset` | The same for a MIDI clip's CCs 0 to 119, which load back as the preset's MIDI values |
+
+A preset keeps values, not automation or expression, so the preset tests compare each value of every other
+collection, listed by `param_contents.h`, which the song round trip tests list theirs with too.
 
 ## How it's built
 
