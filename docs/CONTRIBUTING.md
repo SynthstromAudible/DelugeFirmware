@@ -67,6 +67,46 @@ appreciated.
 * Final decisions about merging of Pull requests is up to the code owners, see [Governance](GOVERNANCE.md).
 * If you have a contribution to make then review the [Guidelines for Repository Contributions](/docs/dev/guidelines.md). 
 
+## Checking a change
+
+Before you open a pull request which changes the firmware (`src/`) or its tests (`tests/`):
+
+* **Format it.** `./dbt format --changed` formats the staged files, as the pre-commit hook does.
+* **Build and run the tests.** `./dbt test`: see [the tests' README](/tests/README.md).
+* **Check it with clang-tidy.** `./dbt tidy`, and fix what it finds.
+
+### `./dbt tidy`
+
+* **What it checks.** The lines your branch changes since main, committed or not, in the firmware and the tests, as
+  CI's clang-tidy review does. It configures the firmware and tests builds for their compile commands if they aren't
+  configured yet, checks a source built in a unity build (as `src/dsp/`'s are) through its unity file, and a changed
+  header through a source which includes it.
+* **Installing clang-tidy.** CI uses clang-tidy 19: `apt install clang-tidy-19`, or `brew install llvm@19` on macOS.
+  Another version works, but a few of its findings may differ from CI's.
+* **What it can't check.** A changed file no build here compiles, such as on macOS the tests which build only on
+  Linux. `./dbt tidy` lists them last and fails, so they aren't missed: run it on Linux for them, or leave them to
+  CI's review.
+* **Its settings.** `.clang-tidy`, with a folder's own `.clang-tidy` adding to it: `src/dsp/` checks more, and
+  `tests/` turns off the checks test code can't meet.
+
+### What to fix
+
+Fix each finding on your lines, but for the few below. The usual ones:
+
+* **Names.** Variables in `lower_case`, local constants and lambdas too; functions and methods in `camelBack`, but in
+  `lower_case` under `src/dsp/`; classes in `CamelCase`; enum values and macros in `UPPER_CASE`.
+* **Values left unset.** Give variables and members a value where they're declared, `{}` for a struct or array.
+* **Mixed types.** Cast one side of a comparison between signed and unsigned values, and make narrowing conversions
+  explicit with `static_cast`.
+* **Arithmetic.** Put parentheses around a multiplication or division inside an addition.
+* **In a test**, a pointer which may be null: see [the tests' README](/tests/README.md).
+
+### What to leave
+
+* **Include order** (`llvm-include-order`): the repo puts a file's own header first, as clang-format keeps it.
+* **A finding which doesn't match the code**, such as a variable said to be uninitialised where it's initialised.
+  clang couldn't fully read the file. Don't change correct code for it: say so in the pull request.
+
 ## Labels
 
 Labels are grouped by prefix:
