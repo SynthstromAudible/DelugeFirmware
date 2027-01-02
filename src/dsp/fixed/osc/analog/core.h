@@ -155,6 +155,38 @@ using Vec4 = Argon<T>;
 template <class T>
 using Vec8 = Pair<Argon<T>>;
 
+/// x + y, wrapping round as a phase does. Signed lanes mustn't overflow, so they're added as unsigned: the same bits,
+/// and the same instruction
+template <class T>
+[[gnu::always_inline]] inline Argon<T> wrapping_add(Argon<T> x, Argon<T> y) {
+	if constexpr (std::is_integral_v<T> && std::is_signed_v<T>) {
+		using U = std::make_unsigned_t<T>;
+		return (x.template As<U>() + y.template As<U>()).template As<T>();
+	}
+	else {
+		return x + y;
+	}
+}
+template <class T>
+[[gnu::always_inline]] inline Vec8<T> wrapping_add(Vec8<T> x, Vec8<T> y) {
+	return {wrapping_add(x.a, y.a), wrapping_add(x.b, y.b)};
+}
+/// x − y, wrapping round (wrapping_add())
+template <class T>
+[[gnu::always_inline]] inline Argon<T> wrapping_subtract(Argon<T> x, Argon<T> y) {
+	if constexpr (std::is_integral_v<T> && std::is_signed_v<T>) {
+		using U = std::make_unsigned_t<T>;
+		return (x.template As<U>() - y.template As<U>()).template As<T>();
+	}
+	else {
+		return x - y;
+	}
+}
+template <class T>
+[[gnu::always_inline]] inline Vec8<T> wrapping_subtract(Vec8<T> x, Vec8<T> y) {
+	return {wrapping_subtract(x.a, y.a), wrapping_subtract(x.b, y.b)};
+}
+
 namespace core_internal {
 template <class V, class T>
 struct Rebind;

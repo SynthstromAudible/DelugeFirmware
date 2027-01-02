@@ -403,10 +403,20 @@ struct StreamedRamp {
 	    : StreamedRamp{Argon<float>{ends.GetLane<0>()},
 	                   (Argon<float>{ends.GetLane<1>()} - Argon<float>{ends.GetLane<0>()}) * per_n} {}
 	/// From its value before the block and its step a sample, each in every lane
-	StreamedRamp(Argon<T> start, Argon<T> per_sample)
-	    : lanes{start.MultiplyAdd(Argon<T>{T{1}, T{2}, T{3}, T{4}}, per_sample)} {
-		Argon<uint32_t> bits = (per_sample * T{4}).template As<uint32_t>(); // (not const: GetLane() needs it so)
-		step = bits.GetLane<0>();
+	StreamedRamp(Argon<T> start, Argon<T> per_sample) {
+		if constexpr (kWraps) {
+			const Argon<Unsigned> from = start.template As<Unsigned>();
+			const Argon<Unsigned> by = per_sample.template As<Unsigned>();
+			lanes = from.MultiplyAdd(Argon<Unsigned>{Unsigned{1}, Unsigned{2}, Unsigned{3}, Unsigned{4}}, by)
+			            .template As<T>();
+			Argon<uint32_t> bits = (by * Unsigned{4}).template As<uint32_t>(); // (not const: GetLane() needs it so)
+			step = bits.GetLane<0>();
+		}
+		else {
+			lanes = start.MultiplyAdd(Argon<T>{T{1}, T{2}, T{3}, T{4}}, per_sample);
+			Argon<uint32_t> bits = (per_sample * T{4}).template As<uint32_t>(); // (not const: GetLane() needs it so)
+			step = bits.GetLane<0>();
+		}
 	}
 	/// The values for the next 4 or 8 samples (@p V), and on past them. (The step broadcast where it's used,
 	/// splat_here(), so the loop holds no register for it)
@@ -415,12 +425,12 @@ struct StreamedRamp {
 		const Argon<T> by = splat_here(step).template As<T>(); // once: each splat_here() is an instruction
 		if constexpr (std::is_same_v<V, Argon<T>>) {
 			const V now = lanes;
-			lanes = lanes + by;
+			lanes = wrapping_add(lanes, by);
 			return now;
 		}
 		else {
-			const V now{lanes, lanes + by};
-			lanes = now.b + by;
+			const V now{lanes, wrapping_add(lanes, by)};
+			lanes = wrapping_add(now.b, by);
 			return now;
 		}
 	}
@@ -429,6 +439,12 @@ struct StreamedRamp {
 	/// NEON register stalls the A9. Held as a float, GCC kept it in a VFP register as well and moved it again after the
 	/// loop
 	uint32_t step;
+
+private:
+	/// An integer ramp may be a phase, which wraps round, and signed arithmetic mustn't: so it's worked out as
+	/// unsigned, which has the same bits and the same instructions (wrapping_add())
+	static constexpr bool kWraps = std::is_integral_v<T> && std::is_signed_v<T>;
+	using Unsigned = std::make_unsigned_t<std::conditional_t<kWraps, T, int32_t>>;
 };
 
 /// A unit rendered a vector at a time, one sample late: next() renders the next 4 or 8 output samples, the held one
@@ -658,7 +674,7 @@ template <OscillatorCore C, bool kAdd, class Source>
 		}
 		Q q = (samples * samples_level).template ConvertTo<int32_t>();
 		if constexpr (kAdd) {
-			q = q + Q::Load(added + i);
+			q = wrapping_add(q, Q::Load(added + i)); // as NEON adds: past full scale, it wraps round
 		}
 		q.StoreTo(out + i);
 		if constexpr (std::is_same_v<V, Argon<float>>) {

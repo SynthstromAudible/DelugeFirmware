@@ -180,7 +180,7 @@ private:
 	}
 	/// u (1 − |u|). (−1's magnitude wraps, and what's taken away saturates: it comes to 2^-15, near enough its 0)
 	[[gnu::always_inline]] static Two lean_at(Two u) {
-		return u - u.MultiplyRoundFixedQMax(Two{u.a.Absolute(), u.b.Absolute()});
+		return wrapping_subtract(u, u.MultiplyRoundFixedQMax(Two{u.a.Absolute(), u.b.Absolute()}));
 	}
 	/// v (15 − 10v² + 3v⁴) / 8, as v + v (½w + ⅜w²), w = 1 − v²: every part of it below 1
 	[[gnu::always_inline]] static Two step_at(Two v, Argon<int16_t> one) {
@@ -234,8 +234,8 @@ private:
 				const Vec8<int32_t> cycle1 = cycle.next();
 				lean = lean_at(tops_down(cycle0, cycle1));
 				const Argon<int16_t> in_bends = lean_levels.in_bends();
-				theta0 = theta0 + products(lean.a, in_bends).template ShiftLeft<6>();
-				theta1 = theta1 + products(lean.b, in_bends).template ShiftLeft<6>();
+				theta0 = wrapping_add(theta0, products(lean.a, in_bends).template ShiftLeft<6>());
+				theta1 = wrapping_add(theta1, products(lean.b, in_bends).template ShiftLeft<6>());
 			}
 			// v = g θ, held to ±1 as it's narrowed: the shift is 3 short of 16, which is the eighth put back
 			const Vec8<int32_t> eighth0 = theta0.MultiplyRoundFixedQMax(sharpnesses.next());

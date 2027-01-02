@@ -15,6 +15,12 @@ The firmware's tests, built for the computer you work on rather than the Deluge.
 
 - The tests built on the firmware, and the 32-bit ones, build only on Linux, as their sources need 32-bit pointers.
   On macOS they're left out, and CI runs them.
+- `-DTESTS_UBSAN=ON` stops a test at the first undefined behaviour it reaches. CI builds the unit, instrument and
+  parameter tests so, but not the specs: configure with it and run `ctest -R _spec` to check a change to `src/dsp`.
+- **On a computer which isn't x86**, such as an ARM one running the 32-bit tests through QEMU, a spec can fail where
+  it passes on x86: `va_part_spec` fails 57 comparisons. The 32-bit build does its floating point maths with x87
+  instructions, and QEMU's emulation of them doesn't give exactly an x86 processor's results. Built with SSE2 maths
+  instead (`CFLAGS="-msse2 -mfpmath=sse" CXXFLAGS="-msse2 -mfpmath=sse"`), it passes, as it does on x86 in CI.
 
 ## clang-tidy in the tests
 
