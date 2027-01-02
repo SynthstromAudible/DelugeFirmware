@@ -387,6 +387,15 @@ bool selfTestRetire() {
 	return keptOneBlock && g_markerFreed;
 }
 
+/// A job's end: the lanes the job changed published and handed over in its batch, then the render block that takes it.
+void endJob() {
+	deluge::modulation::publishDirtyLanes(true);
+	static_cast<void>(currentSong->live.rows.publish(*currentSong));
+	static DelugeStereoSample silence[kRenderBlockFrames]{};
+	static DelugeStereoSample output[kRenderBlockFrames]{};
+	scenarios::renderCodecBlock(silence, output, kRenderBlockFrames);
+}
+
 /// Out of memory building a snapshot: the old one stays published, the failure is counted, the next publish point
 /// publishes the lane, and once what was replaced is reclaimed the published lanes hold what they held before.
 bool selfTestPublishOutOfMemory() {
@@ -410,8 +419,8 @@ bool selfTestPublishOutOfMemory() {
 		}
 	};
 	edit(0);
-	deluge::modulation::publishDirtyLanes(true);
-	const deluge::modulation::LaneSnapshot* first = set.published();
+	endJob();
+	const deluge::modulation::LaneSnapshot* first = set.newest();
 
 	edit(1000);
 	bool counted = true;
@@ -420,26 +429,24 @@ bool selfTestPublishOutOfMemory() {
 #endif
 	deluge::memory::failNextAllocationOfSize(sizeof(deluge::modulation::PublishedLane)
 	                                         + (kNodes * sizeof(deluge::project::RelativeParamNode)));
-	deluge::modulation::publishDirtyLanes(true);
+	endJob();
 #if ALPHA_OR_BETA_VERSION
 	counted = deluge::modulation::publishFailures == failuresBefore + 1;
 #endif
-	const bool kept = set.published() == first;
+	const bool kept = set.newest() == first;
 
-	deluge::modulation::publishDirtyLanes(true);
-	const deluge::modulation::PublishedLane* now = (set.published() != nullptr) ? set.published()->find(p) : nullptr;
-	const bool republished = set.published() != first && now != nullptr && now->equals(*set.docForParam(p));
+	endJob();
+	const deluge::modulation::PublishedLane* now = (set.newest() != nullptr) ? set.newest()->find(p) : nullptr;
+	const bool republished = set.newest() != first && now != nullptr && now->equals(*set.docForParam(p));
 
 	{
 		const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 		*set.docForParam(p) = before;
 	}
-	deluge::modulation::publishDirtyLanes(true);
-	// What the publishes replaced is freed two render blocks on
-	static DelugeStereoSample silence[kRenderBlockFrames]{};
-	static DelugeStereoSample output[kRenderBlockFrames]{};
+	endJob();
+	// The next job's end retires what the last take replaced, which is freed two render blocks on
 	for (int32_t block = 0; block < 3; block++) {
-		scenarios::renderCodecBlock(silence, output, kRenderBlockFrames);
+		endJob();
 	}
 	AudioEngine::reclaimRetired();
 	bool released = true;
@@ -794,9 +801,9 @@ void move() {
 		for (int32_t block = 0; block < kBlocksToEvent; block++) {
 			renderBlock(false);
 		}
-		// As the app loop does: the render's requests before a job, the lanes they changed published at its end
+		// As the app loop does: the render's requests before a job, the lanes they changed handed over at its end
 		deluge::playback::applyRenderRequests();
-		deluge::modulation::publishDirtyLanes(true);
+		endJob();
 		break;
 	case Leg::ClipStop: {
 		// Armed to stop: the render stops it at the next launch
@@ -805,9 +812,9 @@ void move() {
 		for (int32_t block = 0; block < kBlocksToEvent; block++) {
 			renderBlock(false);
 		}
-		// As the app loop does: the render's requests before a job, the lanes they changed published at its end
+		// As the app loop does: the render's requests before a job, the lanes they changed handed over at its end
 		deluge::playback::applyRenderRequests();
-		deluge::modulation::publishDirtyLanes(true);
+		endJob();
 		break;
 	}
 	case Leg::Done:
@@ -923,8 +930,8 @@ void runTick() {
 			g_stage = Stage::Summary;
 			break;
 		}
-		// The setup's lanes, published as the app loop does when a job ends: these steps run outside it.
-		deluge::modulation::publishDirtyLanes(true);
+		// The setup's lanes, handed over as the app loop does when a job ends: these steps run outside it.
+		endJob();
 		startClock();
 		g_timerAtStart = AudioEngine::audioSampleTimer;
 		g_blocks = 0;

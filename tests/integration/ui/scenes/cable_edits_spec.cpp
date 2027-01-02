@@ -199,7 +199,7 @@ std::optional<int64_t> model_offset(const spec::SongFixture& f, PatchSource sour
 /// as a load hands it: its published offset over its published baseline.
 std::optional<int64_t> published_strength(Song& song, PatchCableSet& set, PatchSource source, int32_t destination) {
 	(void)deluge::modulation::publishSongLanes(song);
-	const deluge::modulation::LaneSnapshot* published = set.published();
+	const deluge::modulation::LaneSnapshot* published = set.newest();
 	if (published == nullptr) {
 		return std::nullopt;
 	}

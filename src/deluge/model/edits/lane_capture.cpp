@@ -17,21 +17,31 @@
 #include "model/edits/lane_capture.h"
 #include "model/edits/write_recorder.h"
 
+#include "base/error.h"
 #include "model/action/action_logger.h"
+#include "model/action/history.h"
 #include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 
 import std.compat;
+import deluge.commands.history;
+import deluge.commands.steps;
 
 namespace deluge::edits {
 
 LaneCapture::LaneCapture(Action& step, ::Song& song)
     : step_{&step}, song_{song}, transaction_{song.project}, recording_{RecordInto::nested(transaction_)},
+      shield_{song.project}, scope_{project::LaneWrite::Edit} {
+}
+
+LaneCapture::LaneCapture(commands::Run& run, ::Song& song)
+    : step_{nullptr}, run_{&run}, song_{song}, transaction_{song.project}, recording_{RecordInto::nested(transaction_)},
       shield_{song.project}, scope_{project::LaneWrite::Edit} {
 }
 
@@ -44,6 +54,17 @@ LaneCapture::~LaneCapture() {
 	try {
 		if (step_ != nullptr) {
 			record_pairs(*step_, song_, transaction_.take());
+		}
+		else if (run_ != nullptr) {
+			// No room for the pass's step: the newest holds the pairs, as a take with no step of its own did
+			const std::expected<commands::StepId, Error> step =
+			    model::history().commit(std::move(transaction_), run_, commands::NoStep::FoldIntoNewest);
+			if (!step) {
+				actionLogger.note_record_failed();
+			}
+			else if (*step != commands::kNoStep) {
+				model::label_step(*step, ActionType::RECORD);
+			}
 		}
 		else {
 			fold_into_newest(song_, transaction_.take());

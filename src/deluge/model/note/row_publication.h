@@ -23,6 +23,7 @@
 
 #include "model/clip/clip_view.h"
 #include "model/note/row_params.h"
+#include "modulation/params/lane_batch.h"
 #include "processing/engines/render_domain.h"
 #include "project/doc_note_row.h"
 #include "project/shared.h"
@@ -97,6 +98,8 @@ public:
 	bool tracks{false};
 	/// Whether a settings part was staged with the batch, taken with it.
 	bool settings{false};
+	/// The lanes and next repeats the jobs since the last batch built (modulation::LanePublication), taken with it.
+	modulation::LaneBatch lanes;
 
 	RowBatch() = default;
 	RowBatch(const RowBatch&) = delete;

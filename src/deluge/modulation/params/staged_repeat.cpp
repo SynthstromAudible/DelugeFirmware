@@ -222,7 +222,7 @@ void stageRepeats(TakeRepeats& repeats, ManagerWalk walk) {
 		         [&](ParamCollection& collection, ParamCollection& other, const ParamCollectionSummary& otherSummary) {
 			         collections++;
 			         reserveRepeatInCopies(collection, other, otherSummary);
-			         const uint32_t sourcePublications = other.publications();
+			         const uint32_t sourcePublications = other.newestPublications();
 			         if (!rebuild && LanePublication::stagedAgainst(collection, sourcePublications)) {
 				         return;
 			         }
@@ -235,7 +235,7 @@ void stageRepeats(TakeRepeats& repeats, ManagerWalk walk) {
 								                                args.reverseThisRepeatWithLength,
 								                                args.pingpongingGenerally, visit);
 				             },
-				             sourcePublications);
+				             sourcePublications, next);
 			         } catch (...) {
 				         // out of memory: the loop end counts the repeat as missed
 			         }
@@ -253,14 +253,16 @@ void stageRepeats(TakeRepeats& repeats, ManagerWalk walk) {
 bool swapRepeats(TakeRepeats& repeats, int32_t offset, ManagerWalk walk) {
 	const uint32_t expected = repeats.stagedCollections.load(std::memory_order_relaxed);
 	const bool staged = repeats.staged.exchange(false, std::memory_order_acq_rel);
+	const uint32_t appended = repeats.appended.load(std::memory_order_acquire);
+	// A collection's next repeat counts only once a batch has handed it over, and only built for this repeat
 	uint32_t found = 0;
 	walk(offset, [&](ParamManagerForTimeline& mine, ParamManagerForTimeline&, const RepeatArgs&) {
-		forEachCollection(mine,
-		                  [&](ParamCollection& collection) { found += LanePublication::canSwap(collection) ? 1 : 0; });
+		forEachCollection(mine, [&](ParamCollection& collection) {
+			found += LanePublication::canSwap(collection, appended) ? 1 : 0;
+		});
 	});
 	// Staged for this repeat on every collection it appends to, or none is swapped
-	if (!staged || found != expected
-	    || repeats.stagedFor.load(std::memory_order_relaxed) != repeats.appended.load(std::memory_order_acquire)) {
+	if (!staged || found != expected || repeats.stagedFor.load(std::memory_order_relaxed) != appended) {
 #if ALPHA_OR_BETA_VERSION
 		stagedRepeatMisses += expected != 0 ? 1 : 0;
 #endif
@@ -268,7 +270,7 @@ bool swapRepeats(TakeRepeats& repeats, int32_t offset, ManagerWalk walk) {
 	}
 	walk(offset, [&](ParamManagerForTimeline& mine, ParamManagerForTimeline&, const RepeatArgs&) {
 		forEachCollection(mine, [&](ParamCollection& collection) {
-			if (LanePublication::canSwap(collection)) {
+			if (LanePublication::canSwap(collection, appended)) {
 				LanePublication::swap(collection);
 				collection.scheduleNow();
 				mine.scheduleNow();
@@ -360,12 +362,13 @@ void stage(Song& song, InstrumentClip& take) {
 	                             });
 }
 
-/// Drop what is staged for @p take and its rows, and retire what their swaps replaced.
+/// Drop the next repeats of @p take and its rows (the next batch clears those the render holds), and reclaim what
+/// their swaps handed back.
 void drop(InstrumentClip& take) {
 	bool settled = true;
 	const auto settle = [&](ParamManagerForTimeline& manager, TakeRepeats& repeats) {
 		forEachCollection(manager, [&](ParamCollection& collection) {
-			settled = LanePublication::settleStaged(collection) && settled;
+			settled = LanePublication::dropRepeat(collection) && settled;
 		});
 		repeats.staged.store(false, std::memory_order_relaxed);
 	};
@@ -400,7 +403,7 @@ void stageAudioSpare(Song& song, AudioClip& take) {
 		return;
 	}
 	const ParamCollection* sourceParams = source->paramManager.summaries[0].paramCollection;
-	const uint32_t against = sourceParams != nullptr ? sourceParams->publications() : 0;
+	const uint32_t against = sourceParams != nullptr ? sourceParams->newestPublications() : 0;
 	if (take.spare.load(std::memory_order_relaxed) != nullptr) {
 		if (take.spareAgainst == against) {
 			return;
@@ -413,7 +416,7 @@ void stageAudioSpare(Song& song, AudioClip& take) {
 		return;
 	}
 	auto* spare = static_cast<AudioClip*>(stack->getTimelineCounter());
-	if (!publishParamManager(spare->paramManager)) {
+	if (!installUnreached(spare->paramManager)) {
 		song.deleteClipObject(spare, false, InstrumentRemoval::NONE);
 		return;
 	}

@@ -21,6 +21,7 @@
 #include "definitions_cxx.hpp"
 #include "memory/heaps.h"
 #include "model/baselines.h"
+#include "model/note/row_publication.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_tree.h"
 #include "model/song/song.h"
@@ -148,6 +149,7 @@ describe render_model_reads("the render's reads of a song's lanes", ${
 				expect(deluge::notedStructuralEdits(deluge::StructuralContainer::PARAM_STORE)).to_be_greater_than(noted);
 				deluge::modulation::markLanesChanged(*cables);
 				deluge::modulation::publishDirtyLanes(true);
+				f.song->live.rows.settle(*f.song); // the render takes the job's batch
 				const int32_t paramId = PatchCableSet::getParamId(resonance, PatchSource::Random);
 				const uint32_t reads = deluge::modulation::renderModelReads;
 				std::size_t played = 0;

@@ -214,7 +214,19 @@ constexpr Event script[] = {
 /// A probe failed: the run exits 3 once it has dumped everything.
 bool probeFailed = false;
 
-// What the render does at the start of a block, as a render block: write the values the interaction tier recorded.
+/// The render's block top: the last job's batch taken, the lanes it hands over among it.
+void takeBatch() {
+	currentSong->live.rows.take(*currentSong);
+}
+
+/// A job's end: the lanes the job changed handed over in its batch, for the render's next block to take.
+void endJob() {
+	deluge::modulation::publishDirtyLanes(true);
+	static_cast<void>(currentSong->live.rows.publish(*currentSong));
+}
+
+// What the render does at the start of a block, as a render block: take the last job's batch, then write the values
+// the interaction tier recorded.
 void renderBlockStart() {
 	const uint32_t allocations = deluge::memory::audioTierAllocations();
 #if ALPHA_OR_BETA_VERSION
@@ -222,10 +234,13 @@ void renderBlockStart() {
 #endif
 	{
 		deluge::memory::RenderBlock block;
+		takeBatch();
 		deluge::modulation::applyRecordEvents(*currentSong);
 	}
-	// As the app does before its next job: what the render recorded reaches the model this driver reads
+	// As the app does before its next job: what the render recorded reaches the model this driver reads; the job's
+	// end hands what it changed over
 	deluge::modulation::commitBeforeJob(*currentSong);
+	endJob();
 	if (deluge::memory::audioTierAllocations() != allocations) {
 		std::fprintf(io.err, "the render allocated writing recorded values\n");
 		probeFailed = true;
@@ -294,6 +309,7 @@ uint32_t renderUndoCallsNow() {
 // Step @p lane at its clip's position as the render's block steps it: its start (the players bind and follow what
 // changed), then the player playing its set (its lanes all due now). No manager steps a lane on the render.
 void stepLane(ModelStackWithAutoParam* lane, bool reversed) {
+	takeBatch();
 	deluge::players::playBlock(*currentSong); // the block's start: the player follows what changed, as the render's
 	deluge::players::Binding* player = lane->paramCollection->binding();
 	if (player == nullptr) {

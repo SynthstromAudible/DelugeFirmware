@@ -265,6 +265,8 @@ unsafe extern "C" {
     fn deluge_topology_mismatch_sites() -> *const c_char;
     fn deluge_topology_missing() -> u32;
     fn deluge_render_model_reads() -> u32;
+    fn deluge_render_lane_releases() -> u32;
+    fn deluge_lane_direct_installs_in_reach() -> u32;
     fn deluge_render_note_row_faults() -> u32;
     fn deluge_render_row_read_faults() -> u32;
     fn deluge_render_clip_field_read_faults() -> u32;
@@ -897,6 +899,26 @@ fn hard_exit(mut code: i32) -> ! {
     let render_model_reads = unsafe { deluge_render_model_reads() };
     if render_model_reads != 0 {
         println!("RENDER-MODEL-READ n={render_model_reads}");
+        if code == 0 {
+            code = 3;
+        }
+    }
+    // Collections that went on the render, whose lane snapshots it left unfreed: only the interaction tier counts a
+    // published lane's holders (`modulation/params/lane_publication.h`), so any fails an otherwise passing run.
+    // SAFETY: a host C-ABI getter reading a plain counter; safe at any point.
+    let render_lane_releases = unsafe { deluge_render_lane_releases() };
+    if render_lane_releases != 0 {
+        println!("RENDER-LANE-RELEASE n={render_lane_releases}");
+        if code == 0 {
+            code = 3;
+        }
+    }
+    // Lane snapshots installed directly on a collection the render may be reading: a reached collection's lanes ride
+    // the song batch (`modulation/params/lane_publication.h`, DirectInstall), so any fails an otherwise passing run.
+    // SAFETY: a host C-ABI getter reading a plain counter; safe at any point.
+    let direct_installs = unsafe { deluge_lane_direct_installs_in_reach() };
+    if direct_installs != 0 {
+        println!("LANE-DIRECT-INSTALL n={direct_installs}");
         if code == 0 {
             code = 3;
         }

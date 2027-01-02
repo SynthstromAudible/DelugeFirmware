@@ -27,6 +27,10 @@ import deluge.project.transaction;
 class Action;
 class Song;
 
+namespace deluge::commands {
+class Run;
+} // namespace deluge::commands
+
 namespace deluge::bridge {
 struct LaneTarget;
 } // namespace deluge::bridge
@@ -34,12 +38,15 @@ struct LaneTarget;
 namespace deluge::edits {
 
 /// @brief While it lives, the lanes written under it (and the other captured records, but the param managers, whose
-///        lanes are this store's) are noted; when it ends, its step holds them as pairs, or with no step of its own
-///        the newest step does (fold_into_newest(): a take's commit with no take step, an arrangement record's). Writes
-///        under a recorded scope only (an Edit's where no scope is open).
+///        lanes are this store's) are noted; when it ends, its step holds them as pairs, a recording pass's run commits
+///        them into the pass's step (made by the first commit, behind newer steps after), or with no step of its own
+///        the newest step does (fold_into_newest(): an arrangement record's, which opens no step). Writes under a
+///        recorded scope only (an Edit's where no scope is open).
 class LaneCapture {
 public:
 	LaneCapture(Action& step, ::Song& song);
+	/// @brief Into @p run, a recording pass's records-behind run (model::pass_run()): the pass's step, a RECORD one.
+	LaneCapture(commands::Run& run, ::Song& song);
 	/// @brief With no step of its own: what it notes folds into the newest step.
 	explicit LaneCapture(::Song& song);
 	~LaneCapture();
@@ -55,6 +62,7 @@ public:
 
 private:
 	Action* step_;
+	commands::Run* run_ = nullptr;
 	::Song& song_;
 	project::Transaction transaction_;
 	RecordInto recording_;

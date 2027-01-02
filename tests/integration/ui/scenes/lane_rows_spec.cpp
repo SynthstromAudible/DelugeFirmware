@@ -36,9 +36,12 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "project/param_layers.h"
+#include "support/current_song.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
+#include <tuple>
 #include <vector>
 
 #include "support/song_fixture.h"
@@ -178,8 +181,8 @@ describe lane_rows("a publish built from one read of its collection", ${
 		LaneSnapshot* walked = walked_snapshot(set, nullptr);
 		LaneSnapshot* built = rows_snapshot(set, walked); // shares every lane, all unchanged
 		expect_same_snapshot(self, *built, *walked);
-		modulation::discardSnapshot(built, walked);
-		modulation::discardSnapshot(walked, nullptr);
+		modulation::discardSnapshot(built);
+		modulation::discardSnapshot(walked);
 	});
 
 	it("builds a cable set's snapshot as the separate walks build it, out of cable order", _ {
@@ -189,26 +192,27 @@ describe lane_rows("a publish built from one read of its collection", ${
 		LaneSnapshot* walked = walked_snapshot(cables, nullptr);
 		LaneSnapshot* built = rows_snapshot(cables, walked);
 		expect_same_snapshot(self, *built, *walked);
-		modulation::discardSnapshot(built, walked);
-		modulation::discardSnapshot(walked, nullptr);
+		modulation::discardSnapshot(built);
+		modulation::discardSnapshot(walked);
 	});
 
 	it("leaves an unchanged collection's snapshot in place when the song publishes again", _ {
 		spec::SongFixture f = spec::make_synth_song();
+		deluge::test::make_current(nullptr); // a song not yet current, as a load's before its swap
 		PatchedParamSet& set = *f.clip->paramManager.getPatchedParamSet();
 		automate(set, kAutomatedParam);
 		add_cables_higher_key_first(f);
 		PatchCableSet& cables = *f.clip->paramManager.getPatchCableSet();
 		expect(modulation::publishSongLanes(*f.song)).to_be_true();
 		expect(modulation::checkPublished(*f.song)).to_equal(0);
-		const LaneSnapshot* setSnapshot = set.published();
-		const LaneSnapshot* cableSnapshot = cables.published();
+		const LaneSnapshot* setSnapshot = set.newest();
+		const LaneSnapshot* cableSnapshot = cables.newest();
 		const uint32_t setPublications = set.publications();
 		const uint32_t cablePublications = cables.publications();
 		expect(setSnapshot->count).to_be_greater_than(0u); // the automated lane is an entry the compare walks
 		expect(modulation::publishSongLanes(*f.song)).to_be_true();
-		expect(set.published()).to_equal(setSnapshot);
-		expect(cables.published()).to_equal(cableSnapshot);
+		expect(set.newest()).to_equal(setSnapshot);
+		expect(cables.newest()).to_equal(cableSnapshot);
 		expect(set.publications()).to_equal(setPublications);
 		expect(cables.publications()).to_equal(cablePublications);
 	});
@@ -225,12 +229,13 @@ describe lane_rows("a publish built from one read of its collection", ${
 		}
 		LaneSnapshot* next = rows_snapshot(set, old);
 		expect(next->find(kAutomatedParam)).to_equal(old->find(kAutomatedParam));
-		modulation::discardSnapshot(next, old);
-		modulation::discardSnapshot(old, nullptr);
+		modulation::discardSnapshot(next);
+		modulation::discardSnapshot(old);
 	});
 
 	it("publishes a fresh song so that every snapshot matches its model", _ {
 		spec::SongFixture f = spec::make_synth_song();
+		deluge::test::make_current(nullptr); // a song not yet current, as a load's before its swap
 		uint32_t collections = 0;
 		expect(modulation::publishSongLanes(*f.song, collections)).to_be_true();
 		expect(collections).to_be_greater_than(0u);
@@ -255,6 +260,48 @@ describe lane_rows("a publish built from one read of its collection", ${
 		for (const LaneRow& row : rows) {
 			expect(row.baseline).to_equal(0);
 		}
+	});
+	it("frees a lane three snapshots share with the last of them, whichever order they go in", _ {
+		ParamCollectionSummary summary{};
+		PatchedParamSet set{&summary};
+		automate(set, kAutomatedParam);
+		const uint32_t bytes = modulation::publishedBytes.load();
+		for (const std::array<int, 3> order : {std::array{0, 1, 2}, std::array{2, 1, 0}, std::array{1, 0, 2}}) {
+			std::array<LaneSnapshot*, 3> snapshots{};
+			snapshots[0] = rows_snapshot(set, nullptr);
+			snapshots[1] = rows_snapshot(set, snapshots[0]); // shares the lane
+			snapshots[2] = rows_snapshot(set, snapshots[1]); // shares it again
+			const modulation::PublishedLane* lane = snapshots[0]->find(kAutomatedParam);
+			const std::tuple shared{snapshots[1]->find(kAutomatedParam), snapshots[2]->find(kAutomatedParam), lane->holders()};
+			modulation::discardSnapshot(snapshots[order[0]]);
+			modulation::discardSnapshot(snapshots[order[1]]);
+			const modulation::PublishedLane* left = snapshots[order[2]]->find(kAutomatedParam);
+			const std::tuple after_two{left, left->holders()};
+			modulation::discardSnapshot(snapshots[order[2]]);
+			expect(std::tuple{shared, after_two}).to_equal(std::tuple{std::tuple{lane, lane, uint32_t{3}}, std::tuple{lane, uint32_t{1}}});
+		}
+		expect(modulation::publishedBytes.load()).to_equal(bytes);
+	});
+
+	it("frees a changed lane with its snapshot, keeping the lane the next snapshot shares", _ {
+		ParamCollectionSummary summary{};
+		PatchedParamSet set{&summary};
+		automate(set, kAutomatedParam);
+		automate(set, kEditedParam);
+		const uint32_t bytes = modulation::publishedBytes.load();
+		LaneSnapshot* old = rows_snapshot(set, nullptr);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh};
+			const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
+			(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *set.docForParam(kEditedParam), 192, 1 << 27, false);
+		}
+		LaneSnapshot* next = rows_snapshot(set, old);
+		const std::tuple holders{next->find(kAutomatedParam)->holders(), next->find(kEditedParam)->holders()};
+		modulation::discardSnapshot(old);
+		const std::tuple kept{next->find(kAutomatedParam)->holders(), next->find(kEditedParam)->holders()};
+		modulation::discardSnapshot(next);
+		expect(std::tuple{holders, kept, modulation::publishedBytes.load()})
+		    .to_equal(std::tuple{std::tuple{uint32_t{2}, uint32_t{1}}, std::tuple{uint32_t{1}, uint32_t{1}}, bytes});
 	});
 });
 // clang-format on

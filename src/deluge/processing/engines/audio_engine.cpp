@@ -665,7 +665,8 @@ void init() {
 	// render reads
 	sampleForPreview->writeRecord().routing().side_chain_send = deluge::project::SoundRouting::kFullSend;
 	sampleForPreview->applyRouting();
-	(void)deluge::modulation::publishParamManager(*paramManagerForSamplePreview);
+	// Its first snapshots: the render is not started, and reaches it through its player alone
+	(void)deluge::modulation::installUnreached(*paramManagerForSamplePreview);
 	bindPreviewPlayer(); // the render reads the preview from its player
 
 	// Before the first render reads it.
@@ -2126,11 +2127,13 @@ void soundPreview(PreviewVolume const& volume) {
 	// The volume post FX (kVolumePostFX) is a Sound-level param with no patch cables on the preview drum, so its final
 	// value won't update on its own - recompute it before we note-on. The volume (kVolume) is per-voice and is picked
 	// up when the new voice is patched during noteOn().
-	// The levels just written, published (no walk of the song reaches the preview's params) and bound afresh in the
-	// player the render reads
-	(void)deluge::modulation::publishParamManager(*paramManagerForSamplePreview);
+	// The levels just written, built here and installed where the player is bound afresh: the note-on below plays
+	// them, before any batch could carry them
+	deluge::modulation::DirectInstall levels;
+	(void)levels.build(*paramManagerForSamplePreview);
 	{
 		AudioExcludedSection section;
+		levels.install(deluge::modulation::DirectInstall::Reach::Held);
 		bindPreviewPlayer();
 	}
 	sampleForPreview->recalculatePatchingToParam(

@@ -33,7 +33,7 @@ project::LaneView PublishedSource::lane(int32_t key) const {
 }
 
 int32_t PublishedSource::base(int32_t key) const {
-	const modulation::LaneSnapshot* published = collection_->published();
+	const modulation::LaneSnapshot* published = snapshot();
 	if (published != nullptr) {
 		if (const std::optional<int32_t> value = published->base_value(key)) {
 			return *value;
@@ -56,10 +56,12 @@ project::ParamRange PublishedSource::range() const {
 }
 
 const modulation::LaneSnapshot* PublishedSource::snapshot() const {
-	return collection_->published();
+	return memory::onRenderTier() ? collection_->played() : collection_->newest();
 }
 
 uint32_t PublishedSource::generation() const {
+	// Counted at each change of either snapshot, so it follows the one either tier reads, with no tier check on the
+	// render's every look
 	return (collection_->publications() << 16) ^ collection_->workingCopyChanges();
 }
 

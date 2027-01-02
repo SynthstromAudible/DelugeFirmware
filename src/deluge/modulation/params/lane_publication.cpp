@@ -35,16 +35,12 @@
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/arp_param_set.h" // IWYU pragma: keep — defines ArpParamSet, whose pointer converts to its base ParamCollection
 #include "modulation/params/cable_structure.h"
-#include "modulation/params/lane_retire.h"
 #include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_collection_summary.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/staged_repeat.h"
 #include "modulation/params/structure_follow.h"
-#include "modulation/patch/patch_cable_set.h"
-#include "playback/move_section.h"
-#include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/address_index.h"
 #include "processing/players/binding.h"
@@ -65,6 +61,7 @@ using namespace deluge::site::literals;
 namespace deluge::modulation {
 
 #if ALPHA_OR_BETA_VERSION
+uint32_t renderLaneReleases = 0;
 uint32_t renderUnpublishedReads = 0;
 uint32_t renderModelReads = 0;
 uint32_t staleLanes = 0;
@@ -75,6 +72,22 @@ uint32_t renderMadeCollections = 0;
 #endif
 
 namespace {
+#ifdef DELUGE_HOST
+/// [interaction] directInstallsInReach()
+uint32_t g_directInstallsInReach = 0;
+/// [interaction] laneEntriesDropped()
+uint32_t g_laneEntriesDropped = 0;
+#endif
+
+/// [interaction] The current song's lanes and next repeats built since the last batch, for the next one.
+LaneBatch g_held;
+/// [interaction] The song g_held's entries are of (null while it is empty): a batch for another song drops them.
+const Song* g_heldSong = nullptr;
+/// [interaction] The batches handed over with lanes, while they live, newest first (LaneBatch::nextWaiting_): a going
+/// collection withdraws its entries from each the render has not taken. One per song that hands lanes over: a song's
+/// publish refuses while its last batch is staged, and a song swapped out may leave one the render never takes.
+LaneBatch* g_waiting = nullptr;
+
 /// Whether a collection was marked or made since the last walk of the song (written by either tier).
 std::atomic<bool> g_anyPending{false};
 /// [interaction] Operations in progress: none may publish until the outermost ends.
@@ -89,32 +102,10 @@ bool mayPublish() {
 	       && deluge_audio_excluded_depth() == 0 && g_operations == 0;
 }
 
-/// Whether @p kept holds @p entry's lane itself: a lane shared between snapshots is the same object under the same key.
-bool shares(const LaneSnapshot* kept, const LaneSnapshot::Entry& entry) {
-	return kept != nullptr && kept->find(entry.key) == entry.lane;
-}
-
-/// Free a snapshot never published, @p next, and the lanes it was built with (@p built) that @p old does not share.
-void discard(std::span<const LaneSnapshot::Entry> built, LaneSnapshot* next, const LaneSnapshot* old) {
-	for (const LaneSnapshot::Entry& entry : built) {
-		if (!shares(old, entry)) {
-			PublishedLane::destroy(const_cast<PublishedLane*>(entry.lane));
-		}
-	}
-	LaneSnapshot::destroy(next);
-}
-
-/// The retireMemory() calls retiring @p snapshot and its lanes @p kept does not share takes.
-size_t retirementsFor(const LaneSnapshot& snapshot, const LaneSnapshot* kept) {
-	return 1 + std::ranges::count_if(snapshot.entries(), [&](const LaneSnapshot::Entry& entry) {
-		       return !shares(kept, entry);
-	       });
-}
-
-/// Call @p visit with every collection of every param manager the render can play -- @p song's own, each clip's, each
-/// note row's, each track's and sound drum's clipless set, and the sample preview's -- and that manager. A collection
-/// parked in undo history or awaiting retirement is not among them: its stores may already be gone. Nor is a
-/// hibernating instrument's clipless set: nothing plays it.
+/// Call @p visit with every collection of every param manager of @p song the render can play -- its own, each clip's,
+/// each note row's, each track's and sound drum's clipless set -- and that manager. A collection parked in undo history
+/// or awaiting retirement is not among them: its stores may already be gone. Nor is a hibernating instrument's clipless
+/// set: nothing plays it. Nor is the sample preview's, which is not song state: its rebind installs it directly.
 void forEachPlayedCollection(Song& song,
                              deluge::base::function_ref<void(ParamCollection&, ParamManagerForTimeline&)> visit) {
 	auto visitManager = [&](ParamManagerForTimeline& manager) {
@@ -149,9 +140,6 @@ void forEachPlayedCollection(Song& song,
 				}
 			}
 		}
-	}
-	if (AudioEngine::paramManagerForSamplePreview != nullptr) {
-		visitManager(*AudioEngine::paramManagerForSamplePreview);
 	}
 }
 /// What the render asks the interaction tier to do to a lane.
@@ -254,6 +242,16 @@ void applyLaneRequests() {
 	}
 }
 
+#ifdef DELUGE_HOST
+uint32_t laneEntriesDropped() noexcept {
+	return g_laneEntriesDropped;
+}
+
+uint32_t directInstallsInReach() noexcept {
+	return g_directInstallsInReach;
+}
+#endif
+
 void noteRenderUnpublishedRead() {
 #if ALPHA_OR_BETA_VERSION
 	if (deluge::memory::onRenderTier()) {
@@ -289,84 +287,359 @@ void LanePublication::made(ParamCollection& /*collection*/) {
 }
 
 void LanePublication::gone(ParamCollection& collection) {
-	// The player reading this set stops before its snapshots are freed
+	const bool render = deluge::memory::onRenderTier();
+	// The player reading this set stops before its snapshots are freed, and a waiting batch lets go of it: the render
+	// takes a batch only at a block's top
 	if (deluge::players::Binding* binding = collection.binding()) {
 		AudioExcludedSection section;
 		binding->sourceGone(collection);
+		if (!render) {
+			[[maybe_unused]] const uint32_t dropped = withdraw(collection);
+#ifdef DELUGE_HOST
+			g_laneEntriesDropped += dropped;
+#endif
+		}
+	}
+	else if (!render) {
+		// Held alone, the render reaches none of it; a waiting batch the render may be taking is held off
+		std::optional<AudioExcludedSection> section;
+		if (waitingNames(collection)) {
+			section.emplace();
+		}
+		[[maybe_unused]] const uint32_t dropped = withdraw(collection);
+#ifdef DELUGE_HOST
+		g_laneEntriesDropped += dropped;
+#endif
 	}
 	// Freed now, not retired: the render reaches a snapshot only through its collection, within a block, and a
 	// collection being destroyed is already out of the render's reach (or the collection itself would be read freed).
-	// Retiring would also hold back a load's wait for the outgoing song, whose collections go when it is freed.
-	// The staged and superseded snapshots share lanes with the published one, and the superseded one with the staged:
-	// each lane is freed with the last snapshot holding it, so each check still reads the snapshots it compares with
-	// (the superseded first, then the staged, then the published).
-	const auto held = collection.lanes_.release_all();
-	const LaneSnapshot* published = held.current;
-	const LaneSnapshot* staged = held.staged;
-	const LaneSnapshot* superseded = held.displaced;
-	if (superseded != nullptr) {
-		for (const LaneSnapshot::Entry& entry : superseded->entries()) {
-			if (!shares(published, entry) && !shares(staged, entry)) {
-				PublishedLane::destroy(const_cast<PublishedLane*>(entry.lane));
+	// Retiring would also hold back a load's wait for the outgoing song, whose collections go when it is freed. Each
+	// snapshot lets go of its lanes, a lane going with the last snapshot holding it, whichever order they go in.
+	const std::array held{collection.handed_back_.exchange(nullptr, std::memory_order_acq_rel),
+	                      collection.next_repeat_.exchange(nullptr, std::memory_order_acq_rel),
+	                      collection.played_.exchange(nullptr, std::memory_order_acq_rel)};
+	collection.newest_ = nullptr;
+	if (render) {
+#if ALPHA_OR_BETA_VERSION
+		renderLaneReleases++; // the interaction tier alone counts lanes' holders: these are left unfreed
+#endif
+		return;
+	}
+	for (LaneSnapshot* snapshot : held) {
+		if (snapshot != nullptr) {
+			LaneSnapshot::release(snapshot);
+		}
+	}
+}
+
+uint32_t LanePublication::withdraw(ParamCollection& collection) noexcept {
+	uint32_t dropped = 0;
+	// Held: never handed over, so the render reaches none of it
+	dropped += static_cast<uint32_t>(std::erase_if(g_held.lanes, [&](const LaneBatch::Lane& lane) {
+		if (lane.collection != &collection) {
+			return false;
+		}
+		discardSnapshot(lane.snapshot);
+		return true;
+	}));
+	dropped += static_cast<uint32_t>(std::erase_if(g_held.repeats, [&](const LaneBatch::Repeat& repeat) {
+		if (repeat.collection != &collection) {
+			return false;
+		}
+		if (repeat.snapshot != nullptr) {
+			discardSnapshot(repeat.snapshot);
+		}
+		return true;
+	}));
+	// Waiting: the caller holds the render off, so no take can run meanwhile
+	for (LaneBatch* waiting = g_waiting; waiting != nullptr; waiting = waiting->nextWaiting_) {
+		if (waiting->taken()) {
+			continue;
+		}
+		for (LaneBatch::Lane& lane : waiting->lanes) {
+			if (lane.collection == &collection) {
+				discardSnapshot(std::exchange(lane.snapshot, nullptr));
+				lane.collection = nullptr;
+				dropped++;
 			}
 		}
-		LaneSnapshot::destroy(const_cast<LaneSnapshot*>(superseded));
+		for (LaneBatch::Repeat& repeat : waiting->repeats) {
+			if (repeat.collection == &collection) {
+				if (LaneSnapshot* snapshot = std::exchange(repeat.snapshot, nullptr)) {
+					discardSnapshot(snapshot);
+				}
+				repeat.collection = nullptr;
+				dropped++;
+			}
+		}
 	}
-	if (staged != nullptr) {
-		discardSnapshot(staged, published);
+	return dropped;
+}
+
+bool LanePublication::waitingNames(const ParamCollection& collection) noexcept {
+	for (const LaneBatch* waiting = g_waiting; waiting != nullptr; waiting = waiting->nextWaiting_) {
+		if (waiting->taken()) {
+			continue;
+		}
+		if (std::ranges::any_of(waiting->lanes, [&](const LaneBatch::Lane& l) { return l.collection == &collection; })
+		    || std::ranges::any_of(waiting->repeats,
+		                           [&](const LaneBatch::Repeat& r) { return r.collection == &collection; })) {
+			return true;
+		}
 	}
-	if (published != nullptr) {
-		discardSnapshot(published, nullptr);
+	return false;
+}
+
+void LanePublication::newer(ParamCollection& collection, const LaneSnapshot* snapshot) noexcept {
+	collection.newest_ = snapshot;
+	collection.newestPublications_++;
+	// Either snapshot changing is a publication: a player refreshed on either tier sees the one that tier reads
+	collection.publications_.fetch_add(1, std::memory_order_release);
+	collection.repeatBuilt_ = false; // a next repeat holds the collection's own lanes too
+}
+
+bool LanePublication::reclaim(ParamCollection& collection) {
+	if (collection.handed_back_.load(std::memory_order_acquire) == nullptr) {
+		return true;
 	}
+	try {
+		AudioEngine::reserveRetirements(1);
+	} catch (...) {
+		return false; // no room to retire it: it stays, and the render swaps nothing more in meanwhile
+	}
+	// The render writes it only while it is empty: once taken here, a later swap hands back another
+	LaneSnapshot* replaced = collection.handed_back_.exchange(nullptr, std::memory_order_acq_rel);
+	if (collection.newest_ == replaced) {
+		// Nothing built since the swap: the repeat it swapped in is the newest. The render changes played_ again only
+		// at a take of a later batch, which a build here would have made newest, or at a swap whose hand-back the next
+		// reclaim takes
+		newer(collection, collection.played());
+	}
+	AudioEngine::retireMemoryReserved(replaced, &LaneSnapshot::release);
+	return true;
 }
 
 bool LanePublication::stagedAgainst(const ParamCollection& collection, uint32_t sourcePublications) {
-	return collection.lanes_.staged() != nullptr && collection.stagedAgainst_ == sourcePublications;
+	return collection.repeatBuilt_ && collection.stagedAgainst_ == sourcePublications;
 }
 
-bool LanePublication::stage(ParamCollection& collection, LaneSource lanes, uint32_t sourcePublications) {
-	if (!settleStaged(collection)) {
+bool LanePublication::stage(ParamCollection& collection, LaneSource lanes, uint32_t sourcePublications,
+                            uint32_t builtFor) {
+	if (!reclaim(collection)) {
 		return false;
 	}
-	// Nothing is staged now, so the render cannot swap: the published snapshot stays as it is while this builds
 	// The bases are the collection's own: a repeat appends nodes, never a base
 	LaneSnapshot* staged = buildSnapshot(
-	    lanes, [&](BaseVisit visit) { collection.forEachBase(visit); }, collection.published(),
+	    lanes, [&](BaseVisit visit) { collection.forEachBase(visit); }, collection.newest(),
 	    collection.cableStructure(), collection.paramRange());
 	if (staged == nullptr) {
 		return false;
 	}
+	const LaneBatch::Repeat repeat{.collection = &collection, .snapshot = staged, .built_for = builtFor};
+	holdForCurrentSong(); // a job's end stages the current song's takes alone
+	const auto held = std::ranges::find(g_held.repeats, &collection, &LaneBatch::Repeat::collection);
+	if (held != g_held.repeats.end()) {
+		if (held->snapshot != nullptr) {
+			discardSnapshot(held->snapshot); // never handed over
+		}
+		*held = repeat;
+	}
+	else {
+		try {
+			g_held.repeats.push_back(repeat);
+		} catch (...) {
+			discardSnapshot(staged);
+			return false;
+		}
+	}
 	collection.stagedAgainst_ = sourcePublications;
-	collection.lanes_.stage(ParamCollection::LaneSlot::Owned{staged}); // settled: it replaces and retires nothing
+	collection.repeatBuilt_ = true;
 	return true;
 }
 
-bool LanePublication::canSwap(const ParamCollection& collection) {
-	return collection.lanes_.staged() != nullptr && !collection.lanes_.displaced_held();
+bool LanePublication::dropRepeat(ParamCollection& collection) {
+	if (!reclaim(collection)) {
+		return false;
+	}
+	collection.repeatBuilt_ = false;
+	holdForCurrentSong();
+	const auto held = std::ranges::find(g_held.repeats, &collection, &LaneBatch::Repeat::collection);
+	if (held != g_held.repeats.end()) {
+		if (LaneSnapshot* snapshot = std::exchange(held->snapshot, nullptr)) {
+			discardSnapshot(snapshot); // never handed over: the entry clears what the render holds
+		}
+		return true;
+	}
+	// The render's next repeat is its own: a batch's take clears it. Nothing to clear where it holds none, nor will
+	if (collection.next_repeat_.load(std::memory_order_acquire) == nullptr && !waitingNames(collection)) {
+		return true;
+	}
+	try {
+		g_held.repeats.push_back({.collection = &collection, .snapshot = nullptr, .built_for = 0});
+	} catch (...) {
+		return false;
+	}
+	return true;
+}
+
+bool LanePublication::canSwap(const ParamCollection& collection, uint32_t appended) {
+	return collection.next_repeat_.load(std::memory_order_relaxed) != nullptr && collection.nextRepeatFor_ == appended
+	       && collection.handed_back_.load(std::memory_order_acquire) == nullptr;
 }
 
 void LanePublication::swap(ParamCollection& collection) {
-	if (!collection.lanes_.take_staged([](const LaneSnapshot&) noexcept { return true; })) {
-		return; // canSwap() said it could: only the render takes, and the interaction tier stages nothing over one
+	// The render's own: only a batch's take installs one, and only the render takes
+	LaneSnapshot* next = collection.next_repeat_.exchange(nullptr, std::memory_order_acq_rel);
+	if (next == nullptr) {
+		return;
 	}
+	collection.handed_back_.store(collection.played_.exchange(next, std::memory_order_acq_rel),
+	                              std::memory_order_release);
 	collection.publications_.fetch_add(1, std::memory_order_release);
 	ParamCollection::noteSetChanged();
 }
 
-bool LanePublication::settleStaged(ParamCollection& collection) {
-	if (collection.lanes_.staged() == nullptr && !collection.lanes_.displaced_held()) {
-		return true;
+bool LanePublication::holding() noexcept {
+	return !g_held.empty();
+}
+
+LaneBatch LanePublication::handOver() {
+	g_held.seal();
+	g_heldSong = nullptr;
+	return std::move(g_held); // the move leaves it empty
+}
+
+void LanePublication::handedOver(LaneBatch& lanes) noexcept {
+	if (lanes.empty()) {
+		return; // names no collection: nothing to withdraw from it
+	}
+	lanes.nextWaiting_ = g_waiting;
+	g_waiting = &lanes;
+}
+
+void LanePublication::holdForCurrentSong() noexcept {
+	if (g_heldSong != nullptr && g_heldSong != currentSong) {
+		untaken(g_held); // built for a song swapped out since: never handed over with the current song's
+	}
+	g_heldSong = currentSong;
+}
+
+void LanePublication::untaken(LaneBatch& lanes) noexcept {
+	for (LaneBatch::Lane& lane : lanes.lanes) {
+		LaneSnapshot* snapshot = std::exchange(lane.snapshot, nullptr);
+		if (lane.collection != nullptr && lane.collection->newest_ == snapshot) {
+			newer(*lane.collection, lane.collection->played()); // nothing newer held: the render plays on what it does
+			mark(*lane.collection);
+		}
+		if (snapshot != nullptr) {
+			discardSnapshot(snapshot);
+		}
+	}
+	for (LaneBatch::Repeat& repeat : lanes.repeats) {
+		if (LaneSnapshot* snapshot = std::exchange(repeat.snapshot, nullptr)) {
+			discardSnapshot(snapshot);
+		}
+		if (repeat.collection != nullptr) {
+			repeat.collection->repeatBuilt_ = false; // the next restage builds it again
+		}
+	}
+	lanes.lanes.clear();
+	lanes.repeats.clear();
+}
+
+void LanePublication::dropHeldNotOf(const Song& song) noexcept {
+	if (g_heldSong == nullptr || g_heldSong == &song) {
+		return;
+	}
+	untaken(g_held);
+	g_heldSong = nullptr;
+}
+
+void LanePublication::forget(LaneBatch& lanes) noexcept {
+	for (LaneBatch** link = &g_waiting; *link != nullptr; link = &(*link)->nextWaiting_) {
+		if (*link == &lanes) {
+			*link = lanes.nextWaiting_;
+			lanes.nextWaiting_ = nullptr;
+			return;
+		}
+	}
+}
+
+void LanePublication::retireDisplaced(const LaneBatch& lanes) noexcept {
+	if (!lanes.taken()) {
+		return; // the render may still be writing them
+	}
+	const auto held = static_cast<std::size_t>(
+	    std::ranges::count_if(lanes.displaced_, [](const LaneSnapshot* s) { return s != nullptr; }));
+	if (held == 0) {
+		return;
 	}
 	try {
-		collection.lanes_.reserve_stage();
+		AudioEngine::reserveRetirements(held);
 	} catch (...) {
-		return false; // no room to retire them: both stay
+		return; // no room: the batch frees them when it goes
 	}
-	// With the render held off, so it cannot take the staged snapshot in between: the published one is then stable
-	AudioExcludedSection masked;
-	collection.lanes_.retire_displaced();
-	collection.lanes_.discard_staged();
-	return true;
+	// The render may still be in a block that reads one: retired, not freed
+	for (LaneSnapshot*& displaced : lanes.displaced_) {
+		if (displaced != nullptr) {
+			AudioEngine::retireMemoryReserved(std::exchange(displaced, nullptr), &LaneSnapshot::release);
+		}
+	}
+}
+
+void LanePublication::giveBack(LaneBatch&& lanes, const Song& song) noexcept {
+	forget(lanes);
+	if (&song != currentSong) {
+		untaken(lanes); // held for the current song alone
+		return;
+	}
+	dropHeldNotOf(song);
+	if (g_held.empty()) {
+		g_held = std::move(lanes);
+		// Entries withdrawn while it waited are no longer held
+		std::erase_if(g_held.lanes, [](const LaneBatch::Lane& lane) { return lane.collection == nullptr; });
+		std::erase_if(g_held.repeats, [](const LaneBatch::Repeat& repeat) { return repeat.collection == nullptr; });
+		g_heldSong = g_held.empty() ? nullptr : &song;
+		return;
+	}
+	// What was held since is newer, built from these: theirs go
+	const auto rehold = [](auto& entry, auto& into) noexcept {
+		if (entry.collection == nullptr) {
+			return true;
+		}
+		if (std::ranges::contains(into, entry.collection, [](const auto& e) { return e.collection; })) {
+			if (auto* snapshot = std::exchange(entry.snapshot, nullptr)) {
+				discardSnapshot(snapshot);
+			}
+			return true;
+		}
+		try {
+			into.push_back(entry);
+		} catch (...) {
+			return false;
+		}
+		entry.snapshot = nullptr;
+		return true;
+	};
+	for (LaneBatch::Lane& lane : lanes.lanes) {
+		if (!rehold(lane, g_held.lanes)) {
+			// No room to hold it: the render plays on what it plays, and the next walk builds it again
+			discardSnapshot(std::exchange(lane.snapshot, nullptr));
+			newer(*lane.collection, lane.collection->played());
+			mark(*lane.collection);
+		}
+	}
+	for (LaneBatch::Repeat& repeat : lanes.repeats) {
+		if (!rehold(repeat, g_held.repeats)) {
+			// No room: the next restage builds it again
+			if (LaneSnapshot* snapshot = std::exchange(repeat.snapshot, nullptr)) {
+				discardSnapshot(snapshot);
+			}
+			repeat.collection->repeatBuilt_ = false;
+		}
+	}
+	lanes.lanes.clear();
+	lanes.repeats.clear();
 }
 
 void LanePublication::mark(ParamCollection& collection) {
@@ -401,7 +674,7 @@ bool LanePublication::matches(ParamCollection& collection) {
 }
 
 bool LanePublication::matches(ParamCollection& collection, std::span<const LaneRow> rows) {
-	const LaneSnapshot* published = collection.published();
+	const LaneSnapshot* published = collection.newest();
 	if (published == nullptr) {
 		return false;
 	}
@@ -434,10 +707,15 @@ bool LanePublication::matches(ParamCollection& collection, std::span<const LaneR
 
 namespace {
 
-/// @p old's lane for @p key where it holds @p lane unchanged, else a copy of @p lane (nullptr when out of memory).
+/// @p old's lane for @p key, held once more, where it holds @p lane unchanged; else a copy of @p lane (nullptr when out
+/// of memory).
 const PublishedLane* sharedOrCopied(const LaneSnapshot* old, int32_t key, const project::DocAutoParam& lane) {
 	const PublishedLane* kept = (old != nullptr) ? old->find(key) : nullptr;
-	return (kept != nullptr && kept->equals(lane)) ? kept : PublishedLane::copyOf(lane);
+	if (kept != nullptr && kept->equals(lane)) {
+		PublishedLane::hold(*kept);
+		return kept;
+	}
+	return PublishedLane::copyOf(lane);
 }
 
 } // namespace
@@ -470,7 +748,7 @@ LaneSnapshot* buildSnapshot(std::span<const LaneRow> rows, const LaneSnapshot* o
 		}
 		const PublishedLane* published = sharedOrCopied(old, row.key, *row.lane);
 		if (published == nullptr) {
-			discard(entries.first(filled), next, old);
+			LaneSnapshot::release_filled(next, filled);
 			return nullptr;
 		}
 		entries[filled++] = {.key = row.key, .lane = published};
@@ -513,79 +791,51 @@ LaneSnapshot* buildSnapshot(LaneSource lanes, BaseSource bases, const LaneSnapsh
 		entries[filled++] = {.key = key, .lane = published};
 	});
 	if (outOfMemory) {
-		discard(entries.first(filled), next, old);
+		LaneSnapshot::release_filled(next, filled);
 		return nullptr;
 	}
+	// Both passes read the same collection: a release walks every entry, so none may be left unfilled
+	deluge::contract::check(filled == entries.size(), "E501"_f);
 	std::ranges::sort(entries, {}, &LaneSnapshot::Entry::key);
 	return next;
 }
 
-void discardSnapshot(const LaneSnapshot* snapshot, const LaneSnapshot* kept) {
-	discard(snapshot->entries(), const_cast<LaneSnapshot*>(snapshot), kept);
+void discardSnapshot(const LaneSnapshot* snapshot) {
+	LaneSnapshot::release(const_cast<LaneSnapshot*>(snapshot));
 }
 
-std::size_t LaneRetire::room_for(const LaneSnapshot& old, const LaneSnapshot* successor) noexcept {
-	return retirementsFor(old, successor);
-}
-
-void LaneRetire::reserve(std::size_t n) {
-	AudioEngine::reserveRetirements(n);
-}
-
-void LaneRetire::retire(LaneSnapshot* old, const LaneSnapshot* successor) noexcept {
-	for (const LaneSnapshot::Entry& entry : old->entries()) {
-		if (!shares(successor, entry)) {
-			AudioEngine::retireMemoryReserved(const_cast<PublishedLane*>(entry.lane), &PublishedLane::destroy);
-		}
-	}
-	AudioEngine::retireMemoryReserved(old, &LaneSnapshot::destroy);
-}
-
-void LaneSnapshotDelete::operator()(LaneSnapshot* snapshot) const noexcept {
-	LaneSnapshot::destroy(snapshot);
-}
-
-bool LanePublication::publish(ParamCollection& collection, ParamManagerForTimeline& manager) {
-	// The staged and superseded snapshots share lanes with the published one, which this retires
-	if (!settleStaged(collection)) {
+bool LanePublication::publish(ParamCollection& collection) {
+	// What the render's last swap handed back first: the newest may be the repeat it swapped in
+	if (!reclaim(collection)) {
 		return false;
 	}
-	// One read of the collection. Out of memory for it, the old snapshot stays published and the collection marked
+	// One read of the collection. Out of memory for it, the newest snapshot stays and the collection marked
 	if (!gatherScratch(collection)) {
 		return false;
 	}
 	const std::span<const LaneRow> rows = scratchRows();
-	if (collection.published() != nullptr && matches(collection, rows)) {
+	if (collection.newest() != nullptr && matches(collection, rows)) {
 		return true;
 	}
-	const LaneSnapshot* old = collection.published();
-	LaneSnapshot* next = buildSnapshot(rows, old, collection.cableStructure(), collection.paramRange());
+	LaneSnapshot* next = buildSnapshot(rows, collection.newest(), collection.cableStructure(), collection.paramRange());
 	if (next == nullptr) {
 		return false;
 	}
-
-	// Room to retire what the new snapshot replaces, made before the swap so retiring it cannot fail
-	try {
-		collection.lanes_.reserve_publish(next);
-	} catch (...) {
-		discardSnapshot(next, old);
-		return false;
+	// Held for the next batch, in place of one held since the last: that one never reached the render
+	holdForCurrentSong(); // the walk visits the current song alone
+	const auto held = std::ranges::find(g_held.lanes, &collection, &LaneBatch::Lane::collection);
+	if (held != g_held.lanes.end()) {
+		discardSnapshot(std::exchange(held->snapshot, next));
 	}
-
-	{
-		// The tick re-reads the collection's lanes at its next block, from the new snapshot. Not a MoveSection: its end
-		// would publish again from inside this publish.
-		AudioExcludedSection masked;
-		deluge::memory::NoAllocationScope noAllocation;
-		deluge::playback::MaskedSpan span{"publishLanes"};
-		collection.lanes_.publish(ParamCollection::LaneSlot::Owned{next}); // retires the old one, into the room made
-		collection.publications_.fetch_add(1, std::memory_order_release);
-		ParamCollection::noteSetChanged();
-		if (old != nullptr) { // a first publish replaces the model the render read, which holds the same lanes
-			collection.scheduleNow();
-			manager.scheduleNow();
+	else {
+		try {
+			g_held.lanes.push_back({.collection = &collection, .snapshot = next});
+		} catch (...) {
+			discardSnapshot(next);
+			return false;
 		}
 	}
+	newer(collection, next);
 	return true;
 }
 
@@ -624,10 +874,10 @@ void LanePublication::walkDirty(bool settle) {
 	// A collection stays marked until the job settles: a caller may still write a lane it holds after this publish,
 	// and the next publish point takes that write.
 	forEachPlayedCollection(*currentSong, [&](ParamCollection& collection, ParamManagerForTimeline& manager) {
-		if (!collection.lanesDirty_ && collection.published() != nullptr) {
+		if (!collection.lanesDirty_ && collection.newest() != nullptr) {
 			return;
 		}
-		if (!publish(collection, manager)) {
+		if (!publish(collection)) {
 			failed = true;
 #if ALPHA_OR_BETA_VERSION
 			publishFailures++;
@@ -649,53 +899,139 @@ void LanePublication::walkDirty(bool settle) {
 	}
 }
 
-bool LanePublication::publishSong(Song& song, uint32_t& collections) {
-	collections = 0;
-	if (!mayPublish()) {
-		return false;
-	}
-	bool published = true;
-	forEachPlayedCollection(song, [&](ParamCollection& collection, ParamManagerForTimeline& manager) {
-		collections++;
-		published = publish(collection, manager) && published;
-	});
-	return published;
-}
-
 int32_t LanePublication::check(Song& song) {
 	int32_t differing = 0;
 	forEachPlayedCollection(song, [&](ParamCollection& collection, ParamManagerForTimeline&) {
-		if (collection.published() != nullptr && !matches(collection)) {
+		if (collection.newest() != nullptr && !matches(collection)) {
 			differing++;
 		}
 	});
 	return differing;
 }
 
-bool LanePublication::publishManager(ParamManagerForTimeline& manager) {
-	if (!mayPublish()) {
+std::optional<LaneSnapshot*> LanePublication::buildDirect(ParamCollection& collection) {
+	if (!reclaim(collection) || !gatherScratch(collection)) {
+		return std::nullopt;
+	}
+	const std::span<const LaneRow> rows = scratchRows();
+	const bool newestIsLanes = collection.newest() != nullptr && matches(collection, rows);
+	// Inside an operation a bind builds only a set whose lanes are whole: one never built (made whole before it is
+	// bound: a preset's, a clone's, a replaced instrument's), or one the operation has not written since its lanes were
+	// last built
+	deluge::contract::check(
+	    g_operations == 0 || collection.newest() == nullptr || !collection.lanesDirty_ || newestIsLanes, "E499"_f);
+	// What the render plays is its lanes only where nothing newer is held or waits for it. The interaction tier reads
+	// played_ here with the render running: a take or swap only ever replaces it with a snapshot held alive meanwhile
+	const LaneSnapshot* played = collection.played_.load(std::memory_order_acquire);
+	if (played != nullptr && played == collection.newest() && newestIsLanes) {
+		return nullptr;
+	}
+	LaneSnapshot* next = buildSnapshot(rows, collection.newest(), collection.cableStructure(), collection.paramRange());
+	return next != nullptr ? std::optional{next} : std::nullopt;
+}
+
+void LanePublication::installDirect(ParamCollection& collection, ParamManagerForTimeline& manager,
+                                    LaneSnapshot* snapshot) noexcept {
+	// Nothing older may be taken after it: what is held or waits for the collection goes (built before it)
+	static_cast<void>(withdraw(collection));
+	newer(collection, snapshot);
+	LaneSnapshot* replaced = collection.played_.exchange(snapshot, std::memory_order_acq_rel);
+	if (replaced != nullptr) {
+		AudioEngine::retireMemoryReserved(replaced, &LaneSnapshot::release); // into the room its build made
+	}
+	collection.publications_.fetch_add(1, std::memory_order_release);
+	ParamCollection::noteSetChanged();
+	if (replaced != nullptr) { // a first install replaces the model the render read, which holds the same lanes
+		collection.scheduleNow();
+		manager.scheduleNow();
+	}
+}
+
+namespace {
+/// Whether a DirectInstall may build now: on the interaction tier, no section holding the render off (the build
+/// allocates). Inside an operation too: a bind there needs its snapshot at once, and builds only whole sets (E499).
+bool mayBuildDirect() {
+	return !deluge::memory::onRenderTier() && deluge_tier_current() == DELUGE_TIER_INTERACTION
+	       && deluge_audio_excluded_depth() == 0;
+}
+} // namespace
+
+DirectInstall::~DirectInstall() {
+	for (const Entry& entry : entries_) {
+		discardSnapshot(entry.snapshot);
+	}
+}
+
+bool DirectInstall::build(ParamCollection& collection, ParamManagerForTimeline& manager) {
+	if (!mayBuildDirect()) {
 		return false;
 	}
-	bool published = true;
+	const std::optional<LaneSnapshot*> built = LanePublication::buildDirect(collection);
+	if (!built) {
+		return false;
+	}
+	if (*built == nullptr) {
+		return true; // the render plays its lanes
+	}
+	try {
+		entries_.push_back({.collection = &collection, .manager = &manager, .snapshot = *built});
+		// Room to retire what each install replaces, made now so the install cannot fail
+		AudioEngine::reserveRetirements(entries_.size());
+	} catch (...) {
+		if (!entries_.empty() && entries_.back().snapshot == *built) {
+			entries_.pop_back();
+		}
+		discardSnapshot(*built);
+		return false;
+	}
+	return true;
+}
+
+bool DirectInstall::build(ParamManagerForTimeline& manager) {
+	bool built = true;
 	for (ParamCollectionSummary& summary : manager.summaries) {
 		if (summary.paramCollection == nullptr) {
 			break;
 		}
-		published = publish(*summary.paramCollection, manager) && published;
+		built = build(*summary.paramCollection, manager) && built;
 	}
-	return published;
+	return built;
+}
+
+void DirectInstall::install(Reach reach) noexcept {
+	const deluge::memory::NoAllocationScope noAllocation;
+	for (const Entry& entry : entries_) {
+#ifdef DELUGE_HOST
+		// Held with the render running; or Unreached, yet named by a batch handed over for the render to take. A song
+		// not yet current binds its own players, which the render does not play, and may keep entries held from when
+		// it was current, which never reached the render: neither is reach
+		const bool inReach = reach == Reach::Held ? deluge_audio_excluded_depth() == 0
+		                                          : LanePublication::waitingNames(*entry.collection);
+		g_directInstallsInReach += inReach ? 1 : 0;
+#else
+		static_cast<void>(reach);
+#endif
+		LanePublication::installDirect(*entry.collection, *entry.manager, entry.snapshot);
+	}
+	entries_.clear();
 }
 
 int32_t LanePublication::stagedLeft(Song& song) {
 	int32_t left = 0;
 	forEachPlayedCollection(song, [&](ParamCollection& collection, ParamManagerForTimeline&) {
-		left += (collection.lanes_.staged() != nullptr || collection.lanes_.displaced_held()) ? 1 : 0;
+		if (collection.next_repeat_.load(std::memory_order_acquire) != nullptr
+		    || collection.handed_back_.load(std::memory_order_acquire) != nullptr) {
+			left++;
+		}
 	});
 	return left;
 }
 
-bool publishParamManager(ParamManagerForTimeline& manager) {
-	return LanePublication::publishManager(manager);
+bool installUnreached(ParamManagerForTimeline& manager) {
+	DirectInstall direct;
+	const bool built = direct.build(manager);
+	direct.install(DirectInstall::Reach::Unreached);
+	return built;
 }
 
 int32_t stagedSnapshotsLeft(Song& song) {
@@ -727,6 +1063,8 @@ LaneOperation::~LaneOperation() {
 
 void publishOperationNow() {
 	try {
+		// The engine sets follow the operation's structural edits now, and its lanes are built, held for the job's
+		// batch: the render plays neither before it takes that batch
 		LanePublication::publishDirty(false);
 		deluge::bridge::refresh_topology_if_dirty();
 	} catch (...) {
@@ -743,17 +1081,106 @@ void markLanesChanged(ParamCollection& collection) {
 	}
 }
 
+LaneBatch::LaneBatch(LaneBatch&& other) noexcept
+    : lanes(std::move(other.lanes)), repeats(std::move(other.repeats)), displaced_(std::move(other.displaced_)),
+      taken_(other.taken_.exchange(false, std::memory_order_relaxed)) {
+	other.lanes.clear();
+	other.repeats.clear();
+	other.displaced_.clear();
+}
+
+LaneBatch& LaneBatch::operator=(LaneBatch&& other) noexcept {
+	if (this != &other) {
+		release();
+		lanes = std::exchange(other.lanes, {});
+		repeats = std::exchange(other.repeats, {});
+		displaced_ = std::exchange(other.displaced_, {});
+		taken_.store(other.taken_.exchange(false, std::memory_order_relaxed), std::memory_order_relaxed);
+	}
+	return *this;
+}
+
+LaneBatch::~LaneBatch() {
+	release();
+}
+
+void LaneBatch::release() noexcept {
+	LanePublication::forget(*this);
+	if (taken()) {
+		for (LaneSnapshot* displaced : displaced_) {
+			if (displaced != nullptr) {
+				LaneSnapshot::release(displaced);
+			}
+		}
+	}
+	else {
+		LanePublication::untaken(*this); // a collection whose newest it holds plays on, marked
+	}
+	lanes.clear();
+	repeats.clear();
+	displaced_.clear();
+	taken_.store(false, std::memory_order_relaxed);
+}
+
+void LaneBatch::seal() {
+	displaced_.assign(lanes.size() + repeats.size(), nullptr);
+}
+
+void LaneBatch::take() const noexcept {
+	std::size_t at = 0;
+	for (const Lane& lane : lanes) {
+		LaneSnapshot* displaced = nullptr;
+		if (lane.collection != nullptr) {
+			displaced = lane.collection->played_.exchange(lane.snapshot, std::memory_order_acq_rel);
+			lane.collection->publications_.fetch_add(1, std::memory_order_release);
+			if (displaced != nullptr) { // a first snapshot replaces nothing the render played
+				lane.collection->scheduleNow();
+				if (deluge::players::Binding* binding = lane.collection->binding()) {
+					binding->schedule_all_now(); // the player's engine too, as its manager's scheduleNow brings it
+				}
+			}
+		}
+		displaced_[at++] = displaced;
+	}
+	for (const Repeat& repeat : repeats) {
+		LaneSnapshot* displaced = nullptr;
+		if (repeat.collection != nullptr) {
+			displaced = repeat.collection->next_repeat_.exchange(repeat.snapshot, std::memory_order_acq_rel);
+			repeat.collection->nextRepeatFor_ = repeat.built_for;
+		}
+		displaced_[at++] = displaced;
+	}
+	if (!lanes.empty()) {
+		ParamCollection::noteSetChanged();
+	}
+	// Last: until it is stored, a going collection's withdrawal holds the render off, as the take may still reach it
+	taken_.store(true, std::memory_order_release);
+}
+
 void publishDirtyLanes(bool settle) {
 	LanePublication::publishDirty(settle);
 }
 
 bool publishSongLanes(Song& song) {
 	uint32_t collections = 0;
-	return LanePublication::publishSong(song, collections);
+	return publishSongLanes(song, collections);
 }
 
 bool publishSongLanes(Song& song, uint32_t& collections) {
-	return LanePublication::publishSong(song, collections);
+	collections = 0;
+	// The current song's lanes ride its batch, with its rows
+	deluge::contract::check(&song != currentSong, "E498"_f);
+	if (!mayBuildDirect()) {
+		return false;
+	}
+	DirectInstall direct;
+	bool built = true;
+	forEachPlayedCollection(song, [&](ParamCollection& collection, ParamManagerForTimeline& manager) {
+		collections++;
+		built = direct.build(collection, manager) && built;
+	});
+	direct.install(DirectInstall::Reach::Unreached); // the render reaches none of it before the swap
+	return built;
 }
 
 namespace {
@@ -819,6 +1246,26 @@ void markLanesChanged(::Song& song, const project::OwnerKey& owner, project::Par
 extern "C" uint32_t deluge_render_model_reads(void) {
 #if ALPHA_OR_BETA_VERSION
 	return deluge::modulation::renderModelReads;
+#else
+	return 0;
+#endif
+}
+
+/// @brief [task] DirectInstall installs of a collection the render may be reading (directInstallsInReach()), for the
+///        golden harness's exit check.
+extern "C" uint32_t deluge_lane_direct_installs_in_reach(void) {
+#ifdef DELUGE_HOST
+	return deluge::modulation::directInstallsInReach();
+#else
+	return 0;
+#endif
+}
+
+/// @brief [task] Collections that went on the render, their lane snapshots left unfreed, for the golden harness's exit
+///        check.
+extern "C" uint32_t deluge_render_lane_releases(void) {
+#if ALPHA_OR_BETA_VERSION
+	return deluge::modulation::renderLaneReleases;
 #else
 	return 0;
 #endif

@@ -35,13 +35,17 @@ extern std::atomic<uint32_t> publishedBytes;
 
 /// @brief One lane as the render plays it: its clip offset and nodes (offsets), immutable once made. Its values come
 ///        from its owner's baseline when it is played, so a baseline change publishes no lane. One allocation in
-///        SDRAM, the nodes after the header.
+///        SDRAM, the nodes after the header. Snapshots share it: it counts the snapshots holding it, and goes with the
+///        last of them.
 struct PublishedLane {
 	uint32_t clip_offset_low;
 	uint32_t clip_offset_high;
 	uint32_t count;
 	project::NodeStateId node_state; ///< the version of the lane's nodes it copies
 	bool absolute_nodes;
+	/// [interaction] The snapshots holding it: only the interaction tier builds, shares and frees snapshots, and the
+	/// render never reads it.
+	mutable uint32_t holders_{1};
 
 	/// @brief The lane's offset from its owner's baseline.
 	[[nodiscard]] int64_t clip_offset() const {
@@ -52,11 +56,16 @@ struct PublishedLane {
 	/// @brief Whether it holds exactly @p lane: the same clip offset and the same version of its nodes.
 	[[nodiscard]] bool equals(const project::DocAutoParam& lane) const;
 
-	/// @brief [interaction] A copy of @p lane.
+	/// @return [interaction] How many snapshots hold it.
+	[[nodiscard]] uint32_t holders() const noexcept { return holders_; }
+
+	/// @brief [interaction] A copy of @p lane, held by the snapshot it is made for.
 	/// @return The copy, or nullptr when out of memory.
 	static const PublishedLane* copyOf(const project::DocAutoParam& lane);
-	/// @brief Free a lane made by copyOf(); the destroy function AudioEngine::retireMemory() takes.
-	static void destroy(void* lane);
+	/// @brief [interaction] Another snapshot holds @p lane.
+	static void hold(const PublishedLane& lane) noexcept;
+	/// @brief [interaction] A snapshot holding @p lane lets go of it: freed when it was the last.
+	static void release(const PublishedLane& lane) noexcept;
 };
 
 #if ALPHA_OR_BETA_VERSION
@@ -130,8 +139,12 @@ struct alignas(alignof(void*)) LaneSnapshot {
 	[[nodiscard]] std::span<Entry> entriesToFill();
 	/// @brief The bases of a snapshot being built.
 	[[nodiscard]] std::span<Base> basesToFill();
-	/// @brief Free a snapshot made by make() (not its lanes); the destroy function AudioEngine::retireMemory() takes.
-	static void destroy(void* snapshot);
+	/// @brief [interaction] Free a snapshot made by make(), letting go of each of its lanes (PublishedLane::release()):
+	///        the destroy function AudioEngine::retireMemory() takes. Every entry must be filled.
+	static void release(void* snapshot);
+	/// @brief [interaction] Free a snapshot made by make() whose first @p filled entries alone hold lanes (a build
+	///        that ran out of memory part way), letting go of those.
+	static void release_filled(LaneSnapshot* snapshot, std::size_t filled) noexcept;
 };
 
 } // namespace deluge::modulation

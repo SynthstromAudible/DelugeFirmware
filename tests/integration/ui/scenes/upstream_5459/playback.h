@@ -5,9 +5,13 @@
 ///        interpolated as the render interpolates it, the rig's clock kept with it.
 
 #include "definitions_cxx.hpp"
+#include "libdeluge/system.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
+#include "model/note/row_publication.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "modulation/params/lane_publication.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
@@ -108,6 +112,14 @@ private:
 	}
 
 	static void block(uint32_t samples) {
+		// The jobs' end, as the app loop's service ends them, and the render's take of the batch they hand over: the
+		// shell's passes this drives run no service
+		deluge::modulation::publishDirtyLanes(true);
+		deluge::bridge::refresh_topology_if_dirty();
+		currentSong->live.rows.settle(*currentSong);
+		// The block this tier plays in the render's place, the render held: the clips it reaches play their rows as
+		// the render would (processing/players/row_player.h)
+		const AudioExcludedSection held;
 		run_transport_ticks_until(AudioEngine::audioSampleTimer + samples);
 		players::playBlock(*currentSong);
 		interpolate(samples);

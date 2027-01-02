@@ -482,6 +482,38 @@ describe lane_pairs("a param lane's undo as a version pair", ${
 		expect(volume_offset(*f.song)).to_equal(before);
 		actionLogger.deleteAllLogs();
 	});
+
+	it("commits a take's lane into a step of the pass's own, not the older step before it", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const int64_t pan = f.song->project.read_param(kPan)->clip_offset;
+		Run turn{[&](deluge::edits::Context& ctx) { ctx.model.resolve_param(kPan, deluge::edits::recorder())->clip_offset = pan + 1000; }};
+		Action* knob = nullptr;
+		expect(in_new_step(*f.song, turn, &knob)).to_equal(Error::NONE);
+		const int64_t before = volume_offset(*f.song);
+		const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_exact(*f.song, kVolume);
+		expect(lane.has_value()).to_equal(true);
+		project::DocAutoParam* copy = lane ? deluge::modulation::makeWorkingCopy(*lane, 8).copy : nullptr;
+		expect(copy).not_().to_be_null();
+		if (copy == nullptr) {
+			actionLogger.deleteAllLogs();
+			return;
+		}
+		{
+			deluge::memory::RenderBlock block; // the render writes the take into its copy
+			copy->clip_offset = before + 4321;
+			deluge::modulation::noteWorkingCopyWritten(*copy);
+		}
+		deluge::modulation::commitWorkingCopies();
+		deluge::modulation::releaseWorkingCopies();
+		actionLogger.closeAction(ActionType::RECORD);
+		expect(std::pair{lane_pairs_in(knob), lane_pairs_in(actionLogger.firstAction[BEFORE])}).to_equal(std::pair{1UZ, 1UZ});
+		expect(actionLogger.firstAction[BEFORE]).not_().to_equal(knob);
+		expect(undo()).to_equal(true);
+		expect(std::pair{volume_offset(*f.song), f.song->project.read_param(kPan)->clip_offset}).to_equal(std::pair{before, pan + 1000});
+		actionLogger.deleteAllLogs();
+	});
 });
 // clang-format on
 

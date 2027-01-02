@@ -30,8 +30,8 @@
 #include "base/function_ref.h"
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
-#include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/action/history.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/model_stack.h"
@@ -324,14 +324,14 @@ void commitWorkingCopies() {
 		if (currentSong != nullptr) {
 			catchUpArrangementTakes(*currentSong);
 		}
-		// The take's step holds each lane committed as a pair: its before is the lane before the render wrote anything,
-		// the render writing only its copies until a commit. A take with no step of its own (an arrangement record's)
-		// lands in the newest step. A commit an undo makes (releasing the copies) lands in none: the step reverting
-		// is the take's
+		// The pass's step holds each lane committed as a pair, through the pass's records-behind run: its before is
+		// the lane before the render wrote anything, the render writing only its copies until a commit. A record that
+		// opens no step (an arrangement record's) lands in the newest step. A commit an undo makes (releasing the
+		// copies) lands in none: the step reverting is the take's
 		std::optional<edits::LaneCapture> capture;
 		if (currentSong != nullptr && !actionLogger.reverting()) {
-			if (Action* step = actionLogger.open_step_of(playback::current_pass())) {
-				capture.emplace(*step, *currentSong);
+			if (actionLogger.may_open_step(ActionType::RECORD)) {
+				capture.emplace(model::pass_run(playback::current_pass()), *currentSong);
 			}
 			else {
 				capture.emplace(*currentSong);
@@ -482,7 +482,7 @@ void appendRepeatIntoCopies(ParamCollection& collection, ParamCollection& source
 	if (!collection.hasWorkingCopies()) {
 		return;
 	}
-	const LaneSnapshot* published = source.published();
+	const LaneSnapshot* published = source.played();
 	collection.forEachAppendedKey(source, sourceSummary, [&](int32_t key) {
 		Entry* entry = entryOf(collection, key);
 		if (entry == nullptr || !live(*entry)) {
@@ -516,15 +516,20 @@ void reserveRepeatInCopies(ParamCollection& collection, ParamCollection& source,
 	if (!collection.hasWorkingCopies()) {
 		return;
 	}
-	const LaneSnapshot* published = source.published();
+	// The render appends from what it plays: the newest once its batch is taken, what it played until then
+	const LaneSnapshot* newest = source.newest();
+	const LaneSnapshot* played = source.played();
 	collection.forEachAppendedKey(source, sourceSummary, [&](int32_t key) {
 		Entry* entry = entryOf(collection, key);
-		const PublishedLane* src = published != nullptr ? published->find(key) : nullptr;
-		if (entry == nullptr || !live(*entry) || src == nullptr) {
+		const PublishedLane* fromNewest = newest != nullptr ? newest->find(key) : nullptr;
+		const PublishedLane* fromPlayed = played != nullptr ? played->find(key) : nullptr;
+		if (entry == nullptr || !live(*entry) || (fromNewest == nullptr && fromPlayed == nullptr)) {
 			return;
 		}
+		const uint32_t count =
+		    std::max(fromNewest != nullptr ? fromNewest->count : 0U, fromPlayed != nullptr ? fromPlayed->count : 0U);
 		// Room for the repeat beside the room the copy keeps for recorded writes
-		const size_t room = project::appendParamRoom(src->count) + kNodesPerRecordedWrite;
+		const size_t room = project::appendParamRoom(count) + kNodesPerRecordedWrite;
 		AudioExcludedSection section;
 		if (entry->payload.copy->nodes().capacity() < entry->payload.copy->nodes().size() + room) {
 			(void)entry->payload.copy->write_nodes().reserveExtra(static_cast<int32_t>(room));

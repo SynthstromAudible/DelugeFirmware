@@ -557,7 +557,7 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		spec::make_current(loaded.song);
 		ParamCollection& set = *loaded.clips[0]->paramManager.getPatchedParamSet();
 		deluge::modulation::publishDirtyLanes(true);
-		const deluge::modulation::LaneSnapshot* before = set.published();
+		const deluge::modulation::LaneSnapshot* before = set.newest();
 		const deluge::modulation::PublishedLane* lane = before != nullptr ? before->find(params::LOCAL_LPF_FREQ) : nullptr;
 		expect(lane).not_().to_be_null();
 		const int32_t played = lane_at(loaded.clips[0], 0);
@@ -570,7 +570,7 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		}
 		deluge::modulation::publishDirtyLanes(true);
 
-		const deluge::modulation::LaneSnapshot* after = set.published();
+		const deluge::modulation::LaneSnapshot* after = set.newest();
 		expect(after).not_().to_be_null();
 		if (after != nullptr) {
 			expect(after->find(params::LOCAL_LPF_FREQ)).to_equal(lane);
@@ -812,7 +812,7 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		}
 		deluge::modulation::markLanesChanged(*cables);
 		deluge::modulation::publishDirtyLanes(true);
-		const deluge::modulation::LaneSnapshot* published = cables->published();
+		const deluge::modulation::LaneSnapshot* published = cables->newest();
 		expect(published).not_().to_be_null();
 		if (published != nullptr) {
 			expect(published->bases().size()).to_equal(std::size_t{1});

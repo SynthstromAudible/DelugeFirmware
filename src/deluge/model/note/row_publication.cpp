@@ -34,6 +34,7 @@
 #include "model/song/song.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
+#include "modulation/params/lane_publication.h"
 #include "modulation/params/param_collection.h"
 #include "processing/engines/audio_engine.h"
 #include "project/row_access.h"
@@ -418,12 +419,16 @@ bool RowPublishing::publish(::Song& song) {
 		batch_.reserve_displaced();
 		batch_.retire_displaced();
 	}
+	if (const RowBatch* played = batch_.current()) {
+		modulation::LanePublication::retireDisplaced(played->lanes);
+	}
 	if (batch_.staged() != nullptr) {
 		++held_back_; // the render has yet to take the last batch: these changes wait for the next pass
 		return false;
 	}
 	// Parts held for a song no longer current are never staged with this one's batch
 	drop_held_topology_not_of(song);
+	modulation::LanePublication::dropHeldNotOf(song);
 	drop_held_tracks_not_of(song);
 	drop_held_settings_not_of(song);
 	if (&song == currentSong) {
@@ -473,7 +478,9 @@ bool RowPublishing::publish(::Song& song) {
 			return false;
 		}
 	}
-	if (changed_.empty() && views_.empty() && !parts) {
+	// The current song's lanes alone: a song not yet current publishes its own at its arm
+	const bool lanes = &song == currentSong && modulation::LanePublication::holding();
+	if (changed_.empty() && views_.empty() && !parts && !lanes) {
 		expects_.clear(); // an edit that changed no row: its clip's events stand
 		return false;
 	}
@@ -518,7 +525,10 @@ bool RowPublishing::publish(::Song& song) {
 			} // else gone, or kept unlisted for an undo: its listing gives it its view (ClipArray::insertClipAt)
 		}
 		batch->seal();
-		if (!batch->entries.empty() || !batch->views.empty() || parts) {
+		if (lanes) {
+			batch->lanes = modulation::LanePublication::handOver(); // what is held stays held if this throws
+		}
+		if (!batch->entries.empty() || !batch->views.empty() || parts || !batch->lanes.empty()) {
 			// Room for all three stages at once: each reserve below asks only for its own room beyond what the list
 			// holds, so on their own they would not add up
 			AudioEngine::reserveRetirements(kBatchRetireRoom);
@@ -538,11 +548,12 @@ bool RowPublishing::publish(::Song& song) {
 		for (const RowBatch::Entry& entry : batch->entries) {
 			entry.clip->newest_rows = nullptr;
 		}
+		modulation::LanePublication::giveBack(std::move(batch->lanes), song); // held for the next pass
 		return false;
 	}
 	changed_.clear();
 	views_.clear();
-	if (batch->entries.empty() && batch->views.empty() && !parts) {
+	if (batch->entries.empty() && batch->views.empty() && !parts && batch->lanes.empty()) {
 		expects_.clear();
 		return false;
 	}
@@ -562,6 +573,7 @@ bool RowPublishing::publish(::Song& song) {
 		batch->settings = stage_held_settings();
 	}
 	const RowBatch* staged = batch.get();
+	modulation::LanePublication::handedOver(batch->lanes); // a going collection withdraws its lanes from it
 	batch_.stage(decltype(batch_)::Owned{batch.release()});
 	published_ = staged->serial;
 #ifdef DELUGE_HOST
@@ -606,6 +618,8 @@ void RowPublishing::gone(Clip& clip) {
 	if (batch_.current() == staged) {
 		return; // taken, its parts with it
 	}
+	// Withdrawn, out of the render's reach, freed only at a later reclaim: its lanes wait for the next pass
+	modulation::LanePublication::giveBack(std::move(const_cast<RowBatch*>(staged)->lanes), *staged->song);
 	// Withdrawn: its parts go too, the render never taking them without their batch
 	if (topology) {
 		discard_staged_topology();

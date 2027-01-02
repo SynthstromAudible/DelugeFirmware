@@ -5,6 +5,7 @@
 #include "model/baselines.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/recording.h"
+#include "model/note/row_publication.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
@@ -187,6 +188,7 @@ describe record_handle("a working copy's handle", ${
 			expect(doc->nodes().capacity()).to_equal(std::size_t{1}, "full, so the next insert grows it");
 			deluge::modulation::markLanesChanged(collection);
 			deluge::modulation::publishDirtyLanes(true);
+			f.song->live.rows.settle(*f.song); // the render takes the job's batch
 			// The edit's growth fails inside its kernel, with the render live
 			deluge::memory::failNextAllocationOfSize(2 * sizeof(deluge::project::RelativeParamNode));
 			bool inserted = true;
@@ -210,6 +212,7 @@ describe record_handle("a working copy's handle", ${
 			}
 			deluge::modulation::markLanesChanged(collection);
 			deluge::modulation::publishDirtyLanes(true);
+			f.song->live.rows.settle(*f.song); // the render takes the job's batch
 			{
 				const deluge::memory::RenderBlock block;
 				played = collection.playedLane(key).size();
@@ -237,6 +240,7 @@ describe record_handle("a working copy's handle", ${
 			}
 			deluge::modulation::markLanesChanged(collection);
 			deluge::modulation::publishDirtyLanes(true);
+			f.song->live.rows.settle(*f.song); // the render takes the job's batch
 			const wc::WorkingCopy made = wc::makeWorkingCopy(*lane, wc::kNodesPerRecordedWrite);
 			expect(made.copy).not_().to_be_null();
 			int32_t before = 0;
@@ -251,6 +255,7 @@ describe record_handle("a working copy's handle", ${
 			}
 			deluge::modulation::markLanesChanged(collection);
 			deluge::modulation::publishDirtyLanes(true);
+			f.song->live.rows.settle(*f.song); // the render takes the job's batch
 			const uint32_t reads = deluge::modulation::renderUnpublishedReads;
 			int32_t after = 0;
 			{

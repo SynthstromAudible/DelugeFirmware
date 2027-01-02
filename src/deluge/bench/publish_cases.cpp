@@ -82,7 +82,7 @@ void PublishCase::block(std::size_t /*n*/) {
 	}
 	const modulation::LaneSnapshot* next = snapshot_of(r);
 	if (next != nullptr) {
-		modulation::discardSnapshot(next, r.published);
+		modulation::discardSnapshot(next);
 	}
 }
 
