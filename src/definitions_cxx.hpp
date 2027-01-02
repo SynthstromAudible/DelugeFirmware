@@ -31,7 +31,6 @@
 #include "project/midi_command.h"
 #include "project/sequence_direction.h"
 #include "project/timeline_limits.h"
-#include "ui/widgets/core/metrics.h"
 #include "util/misc.h"
 
 import std.compat;
@@ -39,6 +38,7 @@ import std.compat;
 import deluge.ui.gfx.oled.metrics;
 import deluge.instruments.classic.types;
 import deluge.instruments.classic.patch;
+import deluge.ui.widgets.core.metrics;
 
 #if ALPHA_OR_BETA_VERSION
 // #define TEST_VECTOR 1

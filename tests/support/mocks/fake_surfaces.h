@@ -1,11 +1,5 @@
 #pragma once
 #include "libdeluge/board.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/surfaces.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/style.h"
-#include "ui/widgets/grid/frame.h"
 #include "unit/ui/gfx/support/pbm.h"
 
 #include <algorithm>
@@ -18,6 +12,12 @@
 #include <vector>
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.surfaces;
 
 /// Test doubles for the shell's hardware seam: a `SurfaceSet` whose sinks record instead of
 /// touching libdeluge, plus the board descriptor and board profile the shell specs run against.
@@ -255,7 +255,7 @@ inline BoardProfile test_profile_input() {
 	static_assert(sizeof(kKinds) / sizeof(kKinds[0]) == static_cast<size_t>(EncoderRole::Count));
 	static constexpr SurfaceRole kRoles[] = {SurfaceRole::Main};
 	static constexpr const deluge::ui::widgets::core::Style* kStyles[] = {&deluge::ui::widgets::core::kDelugeStyle48};
-	// `LedId` values equal `ButtonId` values for the LEDs under buttons (`ui/shell/leds.h`,
+	// `LedId` values equal `ButtonId` values for the LEDs under buttons (`ui/shell/leds.cppm`,
 	// `Shell::flush` rely on it), so this table is indexed by `ButtonId`; -1 = no board LED under
 	// that button. Only `Play` and `Record` are wired -- the two ids the shell specs that exercise
 	// `Shell::flush`'s LED diff need -- everything else stays -1 until a real board profile lands.

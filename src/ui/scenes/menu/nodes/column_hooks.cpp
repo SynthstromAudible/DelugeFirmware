@@ -38,8 +38,6 @@
 #include "ui/scenes/menu/nodes/sound_osc.h"
 #include "ui/scenes/menu/present.h"
 #include "ui/scenes/services/effect_names.h"
-#include "ui/widgets/oled/column_drawings.h"
-#include "ui/widgets/oled/columns.h"
 
 import std.compat;
 import deluge.instruments.classic.types;
@@ -48,6 +46,8 @@ import deluge.ui.l10n;
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
 import deluge.base.text.number_format;
+import deluge.ui.widgets.oled.column_drawings;
+import deluge.ui.widgets.oled.columns;
 
 namespace deluge::ui::scenes::menu::nodes {
 

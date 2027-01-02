@@ -27,16 +27,16 @@
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/present.h"
 #include "ui/scenes/menu/walk.h"
-#include "ui/views/grid/blink.h"
-#include "ui/views/oled/menu.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/grid/shortcut_blink.h"
-#include "ui/widgets/oled/columns.h"
-#include "ui/widgets/oled/list.h"
-#include "ui/widgets/oled/value_steps.h"
-#include "ui/widgets/oled/values.h"
 
 import std.compat;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.grid.shortcut_blink;
+import deluge.ui.widgets.oled.columns;
+import deluge.ui.widgets.oled.list;
+import deluge.ui.widgets.oled.value_steps;
+import deluge.ui.widgets.oled.values;
+import deluge.ui.views.grid.blink;
+import deluge.ui.views.oled.menu;
 
 namespace deluge::ui::scenes::menu {
 

@@ -1,10 +1,10 @@
-#include "ui/widgets/oled/starfield.h"
 
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 
 #include "cppspec.hpp"
+import deluge.ui.widgets.oled.starfield;
 
 using deluge::ui::widgets::oled::Starfield;
 

@@ -57,7 +57,7 @@ extern const Icon submenu_arrow_bold;
 /// @}
 
 /// @{
-/// @name Routing-diagram arrowheads (`ui/widgets/oled/routing.h`)
+/// @name Routing-diagram arrowheads (`ui/widgets/oled/routing.cppm`)
 /// @note Legacy icons `OLED::downArrowIcon` (5 wide) and `OLED::rightArrowIcon` (3 wide).
 extern const Icon arrow_down;
 extern const Icon arrow_right;

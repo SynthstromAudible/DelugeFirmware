@@ -23,10 +23,6 @@
 #include "ui/scenes/menu/shortcut_blink.h"
 #include "ui/scenes/registry.h"
 
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
-
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -42,8 +38,6 @@
 #include "support/printers/shortcut_blink_printer.h"
 #include "support/printers/sound_record_printer.h"
 #include "support/song_fixture.h"
-#include "ui/views/oled/menu.h"
-#include "ui/views/oled/menu_dx.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include <algorithm>
@@ -60,6 +54,11 @@
 
 import deluge.ui.gfx.color;
 import deluge.dsp.fixed.dx7;
+import deluge.ui.views.oled.menu;
+import deluge.ui.views.oled.menu_dx;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using deluge::ui::gfx::Color;
 

@@ -86,10 +86,10 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h" // a device setting's "restart to apply"
 #include "plugin/types/display_mapping.h"
-#include "ui/shell/profile.h"
 
 import std.compat;
 import deluge.ui.l10n;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::menu::bindings {
 

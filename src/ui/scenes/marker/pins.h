@@ -5,9 +5,9 @@
 ///        and a pin's column for comparisons.
 
 #include "project/sample_marker.h"
-#include "ui/views/waveform/view.h"
 
 import std.compat;
+import deluge.ui.views.waveform.view;
 
 namespace deluge::ui::scenes::marker {
 

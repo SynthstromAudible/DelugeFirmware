@@ -1,9 +1,8 @@
-#include "ui/views/oled/performance.h"
-
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/text.h"
+module deluge.ui.views.oled.performance;
 import std.compat;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.text;
 
 namespace deluge::ui::views::oled {
 

@@ -1,14 +1,14 @@
-#include "ui/shell/notices.h"
+module;
 #include "base/notify/notice_queue.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/widgets/core/text_wrap.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/popup.h"
 
+module deluge.ui.shell.notices;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
+import deluge.ui.widgets.core.text_wrap;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.popup;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::shell {
 
@@ -61,7 +61,7 @@ constexpr uint32_t samples_at(uint32_t ms) {
 /// `OLED::displayError` `return`s before ever calling `displayPopup` for
 /// `Error::NONE`/`Error::ABORTED_BY_USER`. `Error` is declared in `src/definitions_cxx.hpp`
 /// -- a file `src/ui/shell` may not include (the same libdeluge-boundary reason
-/// `notices.h`'s `PopupType` mirror documents), so the two codes this case actually tests are
+/// `notices.cppm`'s `PopupType` mirror documents), so the two codes this case actually tests are
 /// reproduced here by their declaration order instead: `NONE` is the enum's first entry = 0;
 /// `ABORTED_BY_USER` is the twentieth (after `NONE` and 18 others) = 19.
 /// @{
@@ -72,7 +72,7 @@ inline constexpr int16_t kErrorAbortedByUser = 19;
 } // namespace
 
 const char* popup_type_name(uint8_t popup_type) {
-	// The eleven values `notices.h`'s "Legacy PopupType, mirrored numerically" block enumerates,
+	// The eleven values `notices.cppm`'s "Legacy PopupType, mirrored numerically" block enumerates,
 	// in their declaration order, so the index *is* the legacy value.
 	static constexpr const char* kNames[] = {
 	    "None",        "General", "Loading", "Probability", "Iterance",

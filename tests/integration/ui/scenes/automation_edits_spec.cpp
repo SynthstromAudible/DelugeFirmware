@@ -82,9 +82,6 @@
 
 #include "definitions_cxx.hpp"
 #include "model/edits/edit.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/widgets/core/input.h"
 
 #include "plugin/types/param.h"
 #include "project/edit_guard.h"
@@ -97,6 +94,9 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace am = deluge::ui::test::automation;
 namespace am_ledger = deluge::ui::test::automation_steps;

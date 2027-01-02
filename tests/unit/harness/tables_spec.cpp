@@ -21,9 +21,6 @@
 /// `host_script_tables.c` exists to catch -- see that file's header comment.
 
 #include "harness/level3/host_script_tables.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/widgets/core/input.h"
 
 #include <array>
 #include <cstddef>
@@ -32,12 +29,15 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
 
 using namespace deluge::ui::shell;
 
 namespace {
 
-/// `EncoderRole` names, in the enum's own declaration order (`ui/widgets/core/input.h`) -- `EncoderRole`
+/// `EncoderRole` names, in the enum's own declaration order (`ui/widgets/core/input.cppm`) -- `EncoderRole`
 /// carries no name table of its own in `src/ui` (nothing on the firmware side ever prints one),
 /// so every harness that names a role (this spec, `tests/unit/ui/shell/support/script_runner.h`)
 /// keeps its own copy of the same table.

@@ -3,12 +3,12 @@
 #include "project/note_probability.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "ui/views/grid/row_composite.h"
-#include "ui/widgets/grid/rows.h"
 
 import std.compat;
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.grid.rows;
+import deluge.ui.views.grid.row_composite;
 
 namespace deluge::ui::scenes::services {
 

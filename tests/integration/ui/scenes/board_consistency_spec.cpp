@@ -3,8 +3,6 @@
 #include "board_layout.hpp"
 #include "host/chains/pages.h"
 #include "ui/scenes/profile.h"
-#include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -12,6 +10,8 @@
 #include <span>
 
 #include <cppspec.hpp>
+import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
 
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;

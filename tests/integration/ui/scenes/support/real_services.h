@@ -19,11 +19,11 @@
 
 #include "model/song/song.h"
 #include "ports/knob_focus.h"
-#include "ui/shell/router.h"
-#include "ui/shell/shell.h"
 
 #include <functional>
 #include <optional>
+import deluge.ui.shell.router;
+import deluge.ui.shell.shell;
 
 namespace deluge::ui::scenes::spec {
 

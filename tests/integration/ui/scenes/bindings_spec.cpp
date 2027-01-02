@@ -23,7 +23,6 @@
 #include "support/song_fixture.h"
 
 #include "support/menu_context.h"
-#include "ui/shell/profile.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -36,6 +35,7 @@
 
 import deluge.ui.l10n;
 import deluge.instruments.classic.params;
+import deluge.ui.shell.profile;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

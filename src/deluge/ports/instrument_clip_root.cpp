@@ -38,10 +38,10 @@
 #include "storage/load/randomize_drums.h"
 #include "ui/scenes/bind/ports/instrument_clip_root.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
-#include "ui/shell/gesture.h"
 import std.compat;
 
 import deluge.ui.gfx.color;
+import deluge.ui.shell.gesture;
 
 namespace deluge::ports {
 namespace {

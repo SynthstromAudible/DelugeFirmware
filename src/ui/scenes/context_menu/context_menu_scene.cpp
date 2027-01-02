@@ -42,17 +42,6 @@
 #include "ui/scenes/services/write_notices.h"
 #include "ui/scenes/song_load/song_load_scene.h"
 
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/views/oled/context_menu.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/grid/keyboard.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/popup.h"
-
 #include "instruments/classic/state_access.h"
 #include "project/audio_input.h"
 #include "project/setting_group.h"
@@ -65,6 +54,16 @@ import deluge.music.core;
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.oled.geometry;
 import deluge.serialization.value;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.grid.keyboard;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.popup;
+import deluge.ui.views.oled.context_menu;
+import deluge.ui.shell.input_lowering;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::context_menu {
 
@@ -986,8 +985,8 @@ void ContextMenuScene::leds(deluge::ui::widgets::core::LedFrame& f) {
 	// `indicator_leds::blinkLed(IndicatorLED::BACK)` (`origin/main:src/deluge/hid/led/indicator_leds.h`), then the
 	// descriptor's own LEDs (`ContextMenuForSaving::focusRegained` blinks SAVE and turns LOAD off).
 	//
-	// The period is `ui::kFlashTime` (`ui/widgets/core/metrics.h`), imported rather than re-spelled as a literal 110:
-	// `indicator_leds::blinkLed` (`origin/main:src/deluge/hid/led/indicator_leds.h`) runs at exactly that constant
+	// The period is `ui::kFlashTime` (`ui/widgets/core/metrics.cppm`), imported rather than re-spelled as a literal
+	// 110: `indicator_leds::blinkLed` (`origin/main:src/deluge/hid/led/indicator_leds.h`) runs at exactly that constant
 	// (`ledBlinkTimeout` in `origin/main:src/deluge/hid/led/indicator_leds.cpp`, `kFlashTime` in
 	// `definitions_cxx.hpp`), and `rename_scene.cpp` imports it the same way. `blinkLed`'s default blink on the phase
 	// every normal blink shares, restarted at the open (`ContextMenu::focusRegained` in
@@ -1095,7 +1094,7 @@ Result ContextMenuScene::handle(const UiEvent& event, const UiContext& ctx) {
 			return r;
 		}
 
-	// The MIDI kinds (the transport in `ui/shell/scene.h`) are declined here for the reason
+	// The MIDI kinds (the transport in `ui/shell/scene.cppm`) are declined here for the reason
 	// every scene declines them: claiming one means answering `learnable_at(pad)`,
 	// which is the timeline scenes' work. Declining lets `Router::run_chain` carry the
 	// message on to `services::MidiLearn`, which is where legacy's `view.` fallback puts it.
@@ -1171,7 +1170,7 @@ Result ContextMenuScene::close() {
 	// `ContextMenu::close()`. `Remove` naming this scene's own kind, not `Pop`: the accept hooks
 	// raise notices (`FlashStorage::factoryReset` and friends all `notify::notice(...)`), so an
 	// overlay can legitimately be pushed above this scene between the decision and the router
-	// applying it -- and `Pop` would take that down too (`ui/shell/scene.h`'s note on
+	// applying it -- and `Pop` would take that down too (`ui/shell/scene.cppm`'s note on
 	// `Action::Kind::Pop`).
 	Result r;
 	r.handled = true;

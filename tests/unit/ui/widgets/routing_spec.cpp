@@ -1,8 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/oled/routing.h"
-#include "ui/widgets/oled/values.h"
 
 #include <algorithm>
 #include <array>
@@ -19,6 +15,10 @@
 
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.oled.routing;
+import deluge.ui.widgets.oled.values;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;

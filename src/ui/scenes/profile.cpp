@@ -1,8 +1,8 @@
 #include "ui/scenes/profile.h"
 
 #include "ui/scenes/l10n_bridge.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
 
 namespace deluge::ui::scenes {
 

@@ -55,6 +55,27 @@ import deluge.project.clip_places;
 
 namespace deluge::project {
 
+/// @brief The song's key and user scale, as written: each in place in ScaleSettings (Song::write_song_key). The handle
+///        holds the render off while it lives, as ScaleRecord's restore does, so the render never reads a key half
+///        written: take it for one statement's write.
+class SongKeyWrite {
+public:
+	explicit SongKeyWrite(ScaleSettings& scale) noexcept : scale_(&scale) {}
+	SongKeyWrite(const SongKeyWrite&) = delete;
+	SongKeyWrite& operator=(const SongKeyWrite&) = delete;
+	SongKeyWrite(SongKeyWrite&&) = delete;
+	SongKeyWrite& operator=(SongKeyWrite&&) = delete;
+	~SongKeyWrite() = default;
+	/// @return The key, to write.
+	[[nodiscard]] music::Key& key() const noexcept { return scale_->key; }
+	/// @return The user scale, to write.
+	[[nodiscard]] music::PitchClassSet& user_scale() const noexcept { return scale_->user_scale_notes; }
+
+private:
+	EditGuard guard_{ModelEdit::Nodes};
+	ScaleSettings* scale_;
+};
+
 /// @brief The project model: a song's persistent musical state as host data.
 ///
 /// The engine `::Song` holds one as `project`, beside the live engine objects (clips, outputs, the master effect
@@ -158,6 +179,13 @@ public:
 	/// @brief @p clip's fields, to write, noted first (note_clip_fields); nullptr where the clip is gone.
 	/// It is noted by @p by.
 	[[nodiscard]] DocClipFields* write_clip_fields(ClipId clip, Recorder by);
+
+	/// @brief A copy of the song's key and user scale: what an undo step holds (ScaleRecord).
+	[[nodiscard]] Shared<SongKey> song_key_version() const;
+	/// @brief The song's key and user scale, to write, noted first (ScaleRecord). With no transaction, a write under
+	///        LaneWrite::Unrecorded clears the history and any other recorded write is an unheld edit.
+	/// It is noted by @p by.
+	[[nodiscard]] SongKeyWrite write_song_key(Recorder by);
 
 	/// @brief The slot @p address names (a synth track's or a sound kit row's instrument), to read, or nullptr when
 	/// its owner has no record or no slot. Valid until the owner's record is next written.

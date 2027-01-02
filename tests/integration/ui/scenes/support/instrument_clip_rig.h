@@ -33,7 +33,6 @@
 #include "ports/instrument_clip_view.h"
 #include "ports/shell_guest_services.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
-#include "ui/shell/shell.h"
 
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
@@ -51,6 +50,7 @@
 #include <string>
 #include <tuple>
 #include <vector>
+import deluge.ui.shell.shell;
 
 namespace deluge::ui::test::instrument_clip {
 

@@ -15,15 +15,15 @@
 #include <vector>
 
 #include "ui/scenes/bind/ports/clip_notes.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/widgets/core/input.h"
 
 import deluge.music.core;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace {
 

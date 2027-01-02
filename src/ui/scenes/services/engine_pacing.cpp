@@ -1,9 +1,9 @@
 #include "ui/scenes/services/engine_pacing.h"
 
 #include "ui/scenes/bind/ports/engine_view.h"
-#include "ui/widgets/core/repaint_gate.h"
 
 import std.compat;
+import deluge.ui.widgets.core.repaint_gate;
 
 namespace deluge::ui::scenes::services {
 

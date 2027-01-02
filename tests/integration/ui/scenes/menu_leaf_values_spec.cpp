@@ -54,21 +54,8 @@
 #include "ui/scenes/menu/walk.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/views/grid/blink.h"
-#include "ui/views/oled/menu.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/grid/shortcut_blink.h"
-#include "ui/widgets/oled/columns.h"
-#include "ui/widgets/oled/list.h"
-#include "ui/widgets/oled/value_steps.h"
-#include "ui/widgets/oled/values.h"
 
 #include "base/notify/dirty_set.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/shell.h"
 
 #include "model/project_bridge/patch_cable_words.h"
 #include "modulation/params/param.h"
@@ -100,6 +87,19 @@
 
 import deluge.ui.l10n;
 import deluge.instruments.classic.patch;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.grid.shortcut_blink;
+import deluge.ui.widgets.oled.columns;
+import deluge.ui.widgets.oled.list;
+import deluge.ui.widgets.oled.value_steps;
+import deluge.ui.widgets.oled.values;
+import deluge.ui.views.grid.blink;
+import deluge.ui.views.oled.menu;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::l10n::TextId;

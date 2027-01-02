@@ -24,13 +24,13 @@
 
 #include "support/scene_steps.h"
 #include "ui/scenes/services/clip_transition.h"
-#include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
 
 using deluge::ui::gfx::Color;
 

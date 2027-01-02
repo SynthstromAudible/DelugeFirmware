@@ -22,9 +22,6 @@
 #include "support/scene_steps.h"
 #include "support/shell_frame.h"
 
-#include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
-
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -35,6 +32,8 @@
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
 
 namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;

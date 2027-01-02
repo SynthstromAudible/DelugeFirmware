@@ -10,14 +10,14 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/shortcut_blink.h"
-#include "ui/shell/scene.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/oled/value_steps.h"
 
 import std.compat;
 import deluge.midi.device_id;
 import deluge.base.numeric.int_limits;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.oled.value_steps;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::menu {
 
@@ -392,8 +392,8 @@ struct MenuState {
 	/// One per menu depth, so walking back up restores the level's own cursor -- legacy's
 	/// `Submenu::current_item_` being a member of each submenu (`origin/main:src/deluge/gui/menu_item/submenu.h`).
 	///
-	/// @note `list[depth].editing` IS the editing flag (`ListState::editing` in `ui/widgets/core/state.h`): a reserved
-	/// bool no
+	/// @note `list[depth].editing` IS the editing flag (`ListState::editing` in `ui/widgets/core/state.cppm`): a
+	/// reserved bool no
 	///       widget reads, which is exactly what a scene-owned "the leaf is being edited" bit
 	///       wants to be.
 	deluge::ui::widgets::core::ListState list[kMenuDepth]{};
@@ -428,7 +428,7 @@ struct MenuState {
 	deluge::ui::widgets::oled::RangeEdge edit_edge = deluge::ui::widgets::oled::RangeEdge::Off;
 	/// The decimal's edit place: moved by the scene on the horizontal encoder, drawn by `show_decimal`.
 	int8_t decimal_pos = 0;
-	/// `show_decimal`'s OLED cursor blink ONLY (`ui::Blink` in `ui/widgets/core/state.h`; `until_ms` is a phase
+	/// `show_decimal`'s OLED cursor blink ONLY (`ui::Blink` in `ui/widgets/core/state.cppm`; `until_ms` is a phase
 	/// anchor, not a deadline).
 	deluge::ui::widgets::core::Blink cursor_blink{};
 	/// `render_grid`: when the current shortcut-blink cycle started, legacy's

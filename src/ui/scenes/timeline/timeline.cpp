@@ -45,7 +45,6 @@
 #include "base/notify/notice_queue.h"
 #include "project/timeline_limits.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
-#include "ui/widgets/grid/slides.h"
 
 import std.compat;
 
@@ -54,6 +53,7 @@ import deluge.music.note_length;
 import deluge.ui.gfx.grid.tween;
 import deluge.base.numeric.divide;
 import deluge.base.text.number_format;
+import deluge.ui.widgets.grid.slides;
 
 namespace deluge::ui::scenes::timeline {
 

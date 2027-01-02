@@ -7,12 +7,12 @@
 #include "ui/scenes/services/knob_presentation.h"
 
 #include "ui/scenes/services/mod_target.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/scene_stack.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
 import deluge.instruments.classic.patch;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.scene_stack;
 
 namespace deluge::ui::scenes::services {
 

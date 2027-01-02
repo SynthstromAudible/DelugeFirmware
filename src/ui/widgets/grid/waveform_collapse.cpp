@@ -1,12 +1,9 @@
-#include "ui/widgets/grid/waveform_collapse.h"
-
-#include "ui/widgets/grid/waveform.h"
-
+module deluge.ui.widgets.grid.waveform_collapse;
 import std.compat;
-
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.grid.waveform;
 
 namespace deluge::ui::widgets::grid {
 

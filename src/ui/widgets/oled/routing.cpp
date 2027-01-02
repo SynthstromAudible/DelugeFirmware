@@ -1,19 +1,16 @@
-#include "ui/widgets/oled/routing.h"
-
-#include "ui/widgets/core/blink.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/text.h"
-#include "ui/widgets/oled/values.h"
-
+module deluge.ui.widgets.oled.routing;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.gfx.oled.icons;
 import deluge.base.text.number_format;
+import deluge.ui.widgets.core.blink;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.text;
+import deluge.ui.widgets.oled.values;
 
 namespace deluge::ui::widgets::oled {
 
@@ -137,7 +134,7 @@ void segmented_switch(OledFrame& f, Rect area, std::span<const std::string_view>
 
 	// The labels: `drawStringCentered(label, x, startY, kTextSpacingX, kTextSpacingY, width)`,
 	// which is what `TextStyle::truncate` ports. Note the `+ 1` on every slot but the first: see
-	// the header's note on the label/inversion offset.
+	// `routing.cppm`'s note on the label/inversion offset.
 	int32_t x = start_x;
 	for (size_t i = 0; i < n; i++) {
 		text(f, Rect{x + (i == 0 ? 0 : 1), start_y, widths[i], area.h}, labels[i],

@@ -1,13 +1,11 @@
-#include "ui/views/grid/session_grid.h"
-
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/grid_cell.h"
-#include "ui/widgets/grid/mode_column.h"
-#include "ui/widgets/grid/section_pad.h"
+module deluge.ui.views.grid.session_grid;
 import std.compat;
-
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.grid_cell;
+import deluge.ui.widgets.grid.mode_column;
+import deluge.ui.widgets.grid.section_pad;
 
 namespace deluge::ui::views::grid {
 

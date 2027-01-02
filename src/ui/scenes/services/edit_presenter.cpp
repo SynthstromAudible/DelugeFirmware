@@ -4,12 +4,12 @@
 #include "base/notify/outcome.h"
 #include "project/midi_channels.h"
 #include "ui/scenes/bind/ports/session_edits.h"
-#include "ui/shell/notices.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
 
 import deluge.base.text.number_format;
+import deluge.ui.shell.notices;
 
 namespace deluge::ui::scenes::services {
 namespace {

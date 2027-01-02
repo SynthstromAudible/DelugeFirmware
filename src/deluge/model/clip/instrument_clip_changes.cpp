@@ -78,10 +78,8 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/edit_keep_alive.h"
 #include "project/lane_write_scope.h"
-#include "project/topology/ids.h"
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
-#include "util/exceptions.h"
 import std.compat;
 import deluge.base.text.number_format;
 import deluge.base.text.ascii;
@@ -100,8 +98,7 @@ import deluge.note_devices.arp.params;
 using namespace deluge::site::literals;
 
 bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType type,
-                                          ModelStackWithTimelineCounter* modelStack,
-                                          std::vector<DetachedRow>* detached) {
+                                          ModelStackWithTimelineCounter* modelStack) {
 	// This method transposes every note row by up to an octave per call, currently
 	// used by the "hold and turn vertical encoder" and "shift + hold and turn
 	// vertical encoder" shortcuts. Returns false, changing nothing, if the clip holds no
@@ -218,15 +215,6 @@ bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType t
 	// A scale clip nudged by scale degrees moves its notes one at a time, so the nudge stays reversible. Otherwise
 	// every row moves by the fixed amount.
 	const bool perNote = isScaleModeClip() && std::abs(change) != numModeNotes;
-	if (detached != nullptr) {
-		// Room for every row this may take out, before anything moves
-		try {
-			detached->reserve(detached->size() + noteRows.size());
-		} catch (deluge::exception&) {
-			return false;
-		}
-	}
-
 	for (int32_t i = 0; i < std::ssize(noteRows);) {
 		NoteRow* thisNoteRow = &noteRows[i];
 		int32_t newYNote = thisNoteRow->y() + shiftFor(thisNoteRow);
@@ -235,11 +223,7 @@ bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType t
 		// again, whatever the output type, so drop it rather than let it drift further
 		// out. That's what drains the stale rows described above.
 		if (thisNoteRow->hasNoNotes() && (newYNote < 0 || newYNote > kMaxMIDIValue)) {
-			const std::optional<deluge::project::NoteRowId> id = thisNoteRow->row_id();
-			NoteRow taken = detachNoteRowAtIndex(i);
-			if (detached != nullptr) {
-				detached->push_back(DetachedRow{.row = std::move(taken), .id = id}); // undo brings it back, as it was
-			}
+			(void)detachNoteRowAtIndex(i); // its pair brings it back on undo
 			continue;
 		}
 
@@ -256,8 +240,7 @@ bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType t
 		for (int32_t degree = 0; degree < numModeNotes; degree++) {
 			nudge.set_offset(static_cast<uint8_t>(degree), static_cast<int8_t>(shiftForInterval[key.mode.at(degree)]));
 		}
-		if (!NoteRegrouper{*this, modelStack}.regroup(nudge, deluge::music::AccidentalHandling::FollowAnchor, 0,
-		                                              detached)) {
+		if (!NoteRegrouper{*this, modelStack}.regroup(nudge, deluge::music::AccidentalHandling::FollowAnchor, 0)) {
 			return false;
 		}
 	}

@@ -11,10 +11,10 @@
 #include "libdeluge/control_surface.h"
 #include "support/shell_drive.h"
 #include "ui/scenes/root_kinds.h"
-#include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
 
 #include <cstdint>
+import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::test::root_input {
 

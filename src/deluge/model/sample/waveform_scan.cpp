@@ -25,9 +25,9 @@
 #include "model/sample/sample_reader_bridge.h"
 #include "model/sample/sample_recorder.h"
 #include "processing/engines/audio_engine.h"
-#include "ui/views/waveform/peaks.h"
 import std.compat;
 import deluge.base.numeric.int_limits;
+import deluge.ui.views.waveform.peaks;
 
 namespace deluge::sample {
 
@@ -219,7 +219,8 @@ PLACE_SDRAM_TEXT bool advance_peak_scan(Sample& sample) {
 		return false;
 	}
 	sample.peaksScanFrom = from;
-	for (SampleRecorder* recorder = AudioEngine::firstRecorder; recorder != nullptr; recorder = recorder->next) {
+	for (SampleRecorder* recorder = AudioEngine::recorders.roster(); recorder != nullptr;
+	     recorder = recorder->links.rosterNext) {
 		if (recorder->sample == &sample) {
 			return false; // its recorder fills its index; a take's clusters are not readable yet
 		}

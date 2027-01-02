@@ -400,7 +400,7 @@ RULES = [
         "2026-08-26-ui-notifications-design.md",
     ),
     (
-        # The input-consumption contract (ui/widgets/core/frame_context.h): a widget reads input only
+        # The input-consumption contract (ui/widgets/core/frame_context.cppm): a widget reads input only
         # through its frame's accessors -- f.turn(), f.edit(0), f.select_pressed() -- so that
         # focus masking and input claims are not something a widget can forget to apply. Reaching
         # into the snapshot behind the frame skips both. The two frame files are excluded because
@@ -411,7 +411,10 @@ RULES = [
         # past it, and a `/* ... */` block comment naming `input.turn` counts (only `//`-prefixed
         # lines are skipped). It is a ratchet against drift, not a proof.
         "ui-widgets-read-input-directly",
-        ("src/ui/widgets/{oled,grid}/**", "src/ui/widgets/{oled,grid}/frame.{h,cpp}"),
+        (
+            "src/ui/widgets/{oled,grid}/**",
+            "src/ui/widgets/{oled,grid}/frame.{cppm,cpp}",
+        ),
         "symbol",
         r"\binput\.(turn|edit|horizontal|vertical|select_pressed|back_pressed|shift|now_ms)\b",
         "2026-08-26-ui-toolkit-design.md",
@@ -823,7 +826,7 @@ RULES = [
     (
         # Menus draw only through widgets: no direct OledFrame primitive calls from the scene
         # layer. The real risk is `f.<primitive>`, not `canvas.` -- OledFrame exposes
-        # pixel/hline/rect/glyphs directly (`ui/widgets/oled/frame.h`).
+        # pixel/hline/rect/glyphs directly (`ui/widgets/oled/frame.cppm`).
         #
         # A ratchet against drift, not a proof: this only sees the two local names it lists, so a
         # primitive reached through some other local (`region.pixel(...)`, say) slips past. Same
@@ -992,7 +995,7 @@ RULES = [
     ),
     (
         # No scene raises `Action::Kind::LockInput`. It is the shell's own
-        # word (`ui/shell/scene.h`'s `Action` enum carries the warning), and the scenes library has
+        # word (`ui/shell/scene.cppm`'s `Action` enum carries the warning), and the scenes library has
         # @warnings saying "must not, and does not" (`browser/browser_scene.h`,
         # `marker/marker_scene.h`, `recorder/recorder_scene.h`); this
         # row is the mechanism behind them.
@@ -1018,19 +1021,19 @@ RULES = [
         # unconditional claim is a 50-100 Hz two-panel blit -- and its only other machine check is
         # one leg of `tests/unit/ui/shell/flush_spec.cpp`.
         #
-        # `Service::timer_repaints`'s doc (`src/ui/shell/service.h`) says all of that and says "claim
+        # `Service::timer_repaints`'s doc (`src/ui/shell/service.cppm`) says all of that and says "claim
         # `oled` only for a timer whose deadline really does change OLED content" -- but nothing
         # made the next service author read it, which is exactly the gap this row closes. It is a
         # RATCHET, not a ban: a service that genuinely needs an OLED repaint gets one, by an agreed
         # `--update` with the argument in the commit message and a `flush_spec` leg to match. What
         # it stops is the claim arriving as a habit.
         #
-        # SCOPE. It is `src/ui/shell/**` AND `src/ui/scenes/services/**`, less `src/ui/shell/scene.h`:
+        # SCOPE. It is `src/ui/shell/**` AND `src/ui/scenes/services/**`, less `src/ui/shell/scene.cppm`:
         #
         # * `src/ui/shell/**` because `shell::Notices` and `shell::Screensaver` are live `Service`
         #   implementations too. `audit_service_scope()` below fails the build for a `Service`
         #   declared outside this scope.
-        # * `src/ui/shell/scene.h` is excluded because it DEFINES `RepaintSurfaces` and is where
+        # * `src/ui/shell/scene.cppm` is excluded because it DEFINES `RepaintSurfaces` and is where
         #   `Scene::timer_repaints()`'s `{true, true}` base body lives. It declares no `Service`.
         #
         # Still NOT `src/ui/scenes/**`: three SCENES (`ParamPopupScene`, `ScreensaverScene`, and
@@ -1038,7 +1041,7 @@ RULES = [
         # `oled_paintable` standing behind them.
         #
         # REGEX. `return {.grid = true};` and `return {};` are SAFE (`RepaintSurfaces`' members
-        # default to `false`; `ui/shell/scene.h`'s `static_assert`s pin it), so this row does not
+        # default to `false`; `ui/shell/scene.cppm`'s `static_assert`s pin it), so this row does not
         # have to catch them. What it must catch is every remaining way to arm the OLED:
         #
         # * `.oled = <anything not literally false>` -- the designated initializer, and the
@@ -1051,7 +1054,7 @@ RULES = [
         # (`return my_claim;`). That is the residual, and it is why the type change is the fix and
         # this row is the tripwire rather than the other way round.
         "services-no-oled-timer-claim",
-        ("src/{ui/shell,ui/scenes/services}/**", "src/ui/shell/scene.h"),
+        ("src/{ui/shell,ui/scenes/services}/**", "src/ui/shell/scene.cppm"),
         "symbol",
         r"\.oled\s*=\s*(?!\s*false\b)|RepaintSurfaces\s*\{\s*true\b|return\s*\{\s*true\b",
         "2026-08-26-ui-shell-design.md",

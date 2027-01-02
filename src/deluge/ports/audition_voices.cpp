@@ -42,8 +42,6 @@
 #include "ui/scenes/menu/nodes/sound_actions.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/auditions.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
 #include "util/sound_menu_open.h"
 
 #include "board_layout.hpp"
@@ -54,6 +52,8 @@
 import std.compat;
 
 import deluge.music.western;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
 
 namespace deluge::ports {
 

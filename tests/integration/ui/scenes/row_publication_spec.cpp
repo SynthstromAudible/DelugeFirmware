@@ -37,8 +37,6 @@
 #include "support/instrument_clip_rig.h"
 #include "support/row_playing.h"
 #include "support/song_fixture.h"
-#include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
 #include "util/render_model_writes.h"
 #include "util/structural_edit_probe.h"
 
@@ -52,6 +50,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
 
 namespace {
 

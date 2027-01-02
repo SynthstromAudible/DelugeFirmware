@@ -25,25 +25,25 @@
 #include "ui/scenes/services/clip_launch.h"
 #include "ui/scenes/services/playback_edges.h"
 #include "ui/scenes/services/track_ops.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/views/grid/arrangement.h"
-#include "ui/views/grid/track_sidebar.h"
-#include "ui/views/oled/session_main.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/effects.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/instance_row.h"
-#include "ui/widgets/grid/slides.h"
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.base.containers.fixed_vector;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.effects;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.instance_row;
+import deluge.ui.widgets.grid.slides;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.grid.arrangement;
+import deluge.ui.views.grid.track_sidebar;
+import deluge.ui.views.oled.session_main;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::project {
 class Song;

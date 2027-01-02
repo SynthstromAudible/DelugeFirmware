@@ -1,6 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/oled/misc.h"
 
 #include <array>
 #include <cstdint>
@@ -14,6 +12,8 @@
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.icons;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.oled.misc;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;
@@ -53,7 +53,7 @@ namespace uitest = deluge::ui::test;
 //    that reproduces legacy exactly; on a flush 64-row panel the digits sit at legacy's rows
 //    with a topmost pixel of 0, which is the same routine.
 //  - `vu` has no legacy at all -- there is no OLED VU anywhere under `hid/display` (the VU meter is
-//    `View::renderVUMeter`, RGB pads). Golden-only, per the widget docs in misc.h.
+//    `View::renderVUMeter`, RGB pads). Golden-only, per the widget docs in misc.cppm.
 
 namespace {
 

@@ -15,14 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "ui/widgets/oled/rainfall.h"
-
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/oled/frame.h"
-
+module deluge.ui.widgets.oled.rainfall;
 import std.compat;
-
 import deluge.ui.gfx.oled.geometry;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::widgets::oled {
 

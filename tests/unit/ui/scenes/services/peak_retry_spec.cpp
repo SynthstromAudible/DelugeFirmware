@@ -3,12 +3,11 @@
 // reads another window. A view with no give-up asks again for as long as a column is pending.
 #include "ui/scenes/services/peak_retry.h"
 
-#include "ui/views/waveform/peaks.h"
-
 #include <cstdint>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.views.waveform.peaks;
 
 using namespace deluge::ui::scenes::services;
 using deluge::ui::views::waveform::ColumnRead;

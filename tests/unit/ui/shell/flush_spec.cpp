@@ -1,10 +1,5 @@
 #include "base/notify/dirty_set.h"
 #include "support/mocks/fake_surfaces.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/service.h"
-#include "ui/shell/shell.h"
 
 #include <array>
 #include <cstddef>
@@ -16,17 +11,22 @@
 
 #include "support/printers/color_printer.h"
 #include "support/printers/pad_flash_printer.h"
-#include "ui/shell/surfaces.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/style.h"
-#include "ui/widgets/grid/effects.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/oled/frame.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.grid.tween;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.grid.effects;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.service;
+import deluge.ui.shell.shell;
+import deluge.ui.shell.surfaces;
 
 using deluge::ui::gfx::Color;
 using namespace deluge::ui::shell;
@@ -37,7 +37,7 @@ namespace {
 /// The kind the one test scene registers under.
 constexpr SceneKind kBase = SceneKind::FirstApp;
 
-/// `LedId`'s values equal `ButtonId`'s for the LEDs under buttons (the rule `ui/shell/leds.h` states), and
+/// `LedId`'s values equal `ButtonId`'s for the LEDs under buttons (the rule `ui/shell/leds.cppm` states), and
 /// the extended `uitest::test_profile_input`'s `led_by_button` (`tests/support/mocks/fake_surfaces.h`) wires `Play` to
 /// board LED 9 -- exactly the id/board-index pair this file's LED-diff spec needs.
 constexpr deluge::ui::widgets::core::LedId kPlayLed =
@@ -46,7 +46,7 @@ constexpr uint8_t kPlayBoardLed = 9;
 /// The board signal the test profile's `signal_by_led` gives the battery LED.
 constexpr uint8_t kBatterySignal = 1;
 
-/// Legacy's byte budget for one main-grid column-pair send, independently of `surfaces.h`'s
+/// Legacy's byte budget for one main-grid column-pair send, independently of `surfaces.cppm`'s
 /// `kBytesPerColumnPair`: `kNumBytesInColUpdateMessage = 49` and `kNumBytesInMainPadRedraw =
 /// kNumBytesInColUpdateMessage * 8` (`src/definitions_cxx.hpp`) for the whole 8-pair main
 /// grid, so one pair is that figure divided by 8.

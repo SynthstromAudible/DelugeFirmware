@@ -63,6 +63,15 @@ inline std::ostream& operator<<(std::ostream& os, const ScaleSettings& s) {
 	          << "}";
 }
 
+/// @brief Prints the song's key record, e.g. `{key {root 0, mode PitchClassSet(C, D, E, F, G, A, B)}, user_scale
+///        PitchClassSet()}`.
+/// @param os The stream to print to.
+/// @param k The key.
+/// @return @p os.
+inline std::ostream& operator<<(std::ostream& os, const SongKey& k) {
+	return os << "{key " << k.key << ", user_scale " << k.user_scale << "}";
+}
+
 /// @brief Prints the song's reverb field by field, an enum as its number, e.g. `{room_size 0.5, hpf 0, lpf 0,
 ///        damping 0.5, width 1, pan 0, sidechain_volume 0, …, sidechain_sync 0, model 0}`.
 /// @param os The stream to print to.

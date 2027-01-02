@@ -6,9 +6,10 @@ clock, and it formats nothing. The scene that will call it fills the struct from
 
 | target | holds | links |
 |---|---|---|
-| `deluge_ui_views_oled` (namespace `deluge::ui::views::oled`) | the views, one header per family, and their shared row layout (`detail/`) | `deluge_ui_widgets_oled` |
+| `deluge_ui_views_oled` (namespace `deluge::ui::views::oled`) | the views, one module per family, and their shared row layout (`detail/`) | `deluge_ui_widgets_oled` |
 
-A `STATIC` library built as C++26. The parity views (the "parity" column below) are drawn by their scene; the rest are
+A `STATIC` library built as C++26; each `.cppm` is its own module, imported as `deluge.ui.views.oled.<name>` (the
+row layout as `deluge.ui.views.oled.detail.layout`). The parity views (the "parity" column below) are drawn by their scene; the rest are
 not called yet. The pad pictures are the grid views' (`src/ui/views/grid/README.md`), whose rules are these.
 
 ## Rules

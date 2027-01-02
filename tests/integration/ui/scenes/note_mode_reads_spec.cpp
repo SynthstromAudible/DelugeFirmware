@@ -74,9 +74,6 @@
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/note_edit_session.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 #include "support/feature_setting.h"
 #include "support/global_guest_menu.h"
@@ -105,6 +102,9 @@
 #include "support/spec_main.h"
 import deluge.base.containers.fixed_vector;
 import deluge.serialization.value;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 using deluge::project::Iterance;
 

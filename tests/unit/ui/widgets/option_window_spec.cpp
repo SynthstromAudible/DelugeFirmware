@@ -1,9 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/core/style.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/popup.h"
 
 #include <array>
 #include <cstddef>
@@ -18,6 +13,11 @@
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.ui.gfx.oled.canvas;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.popup;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;
@@ -398,7 +398,7 @@ describe option_window_w("ui::widgets::oled::option_window", $ {
 		// **This does not pin the draw order, and does not claim to.** The glyph blit is `|=`
 		// (`ui/gfx/oled/canvas.cpp`'s glyph blit), so the union is the same whichever runs first: moving
 		// the footer draw before the rows and re-running this example passes. The widget draws it last
-		// anyway because legacy does (see popup.h). What this example
+		// anyway because legacy does (see popup.cppm). What this example
 		// *does* pin is that the overlapping case renders identically to legacy at all.
 		uitest::Rig48 r;
 		widgets::core::ScrollText sc;

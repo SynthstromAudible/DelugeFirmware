@@ -10,11 +10,11 @@
 /// `--logo` forces a logo emission immediately. Without it you would wait out the real interval,
 /// which is minutes long by design, so the feature would be effectively uninspectable here.
 
-#include "ui/widgets/oled/rainfall.h"
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+import deluge.ui.widgets.oled.rainfall;
 
 using deluge::ui::widgets::oled::Rainfall;
 

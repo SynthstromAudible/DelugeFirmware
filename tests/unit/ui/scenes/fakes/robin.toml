@@ -28,6 +28,13 @@ deps = [
     "instruments_classic_public",
     "note_devices_arp",
     "serialization",
+    "widgets_core",
+    "widgets_grid",
+    "widgets_oled",
+    "views_grid",
+    "views_oled",
+    "views_waveform",
+    "shell",
     "project",
 ]
 link_whole = ["scenes"]

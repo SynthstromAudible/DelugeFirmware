@@ -26,12 +26,12 @@
 #include "ui/scenes/bind/ports/clip_notes.h"
 #include "ui/scenes/bind/ports/note_holds.h"
 #include "ui/scenes/services/auditions.h"
-#include "ui/shell/profile.h"
 #include "util/sound_menu_open.h"
 
 #include "project/clip_address.h"
 #include "ui/scenes/bind/ports/note_holds.h"
 import std.compat;
+import deluge.ui.shell.profile;
 
 namespace deluge::ports {
 

@@ -28,7 +28,7 @@
 
 #include "base/notify/dirty_set.h"
 #include "ui/scenes/menu/bindings.h"
-#include "ui/widgets/oled/value_steps.h"
+import deluge.ui.widgets.oled.value_steps;
 
 namespace deluge::ui::scenes::menu {
 

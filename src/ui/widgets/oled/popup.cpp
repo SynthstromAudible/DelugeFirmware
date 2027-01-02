@@ -1,17 +1,14 @@
-#include "ui/widgets/oled/popup.h"
-
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/core/style.h"
-#include "ui/widgets/core/text_wrap.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/scroll_text.h"
-#include "ui/widgets/oled/text.h"
-
+module deluge.ui.widgets.oled.popup;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.core.text_wrap;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.scroll_text;
+import deluge.ui.widgets.oled.text;
 
 namespace deluge::ui::widgets::oled {
 
@@ -104,7 +101,7 @@ WorkingPhase working_phase(uint32_t elapsed) {
 /// `OLED_MAIN_HEIGHT_PIXELS` -- the *panel*, hidden bezel rows included -- so all of the
 /// arithmetic below is done in this rectangle and lands in frame coordinates for free. The same
 /// canvas-absolute conversion is needed elsewhere in this layer for other panel-height-dependent
-/// layout, hoisted into one place because five call sites want it. See popup.h.
+/// layout, hoisted into one place because five call sites want it. See popup.cppm.
 Rect panel_of(const OledFrame& f) {
 	const gfx::oled::Geometry g = f.canvas.geometry();
 	return Rect{-f.origin.x, -f.origin.y, g.width, g.height};
@@ -326,7 +323,7 @@ void option_window(OledFrame& f, std::string_view heading, std::span<const std::
 void working(OledFrame& f, Rect rect, std::string_view word, core::Blink& blink) {
 	const uint32_t now = f.now_ms();
 
-	// period_ms doubles as "armed", as in show_decimal: a Blink still holding state.h's 500 ms
+	// period_ms doubles as "armed", as in show_decimal: a Blink still holding state.cppm's 500 ms
 	// default (or any other period) is anchored here, restarting the animation from its first step.
 	if (blink.period_ms != static_cast<uint16_t>(core::kWorkingStepMs)) {
 		blink.period_ms = static_cast<uint16_t>(core::kWorkingStepMs);
@@ -445,7 +442,7 @@ void count_window(OledFrame& f, std::string_view heading, std::string_view value
 
 	// `drawHorizontalLine(windowMinY + 15, 26, OLED_MAIN_WIDTH_PIXELS - 22)`. Note that neither
 	// endpoint is derived from the window: the rule is inset 6 from the box on the left and 14 on
-	// the right, because `horizontalShift` moved the box and not this line. See the header.
+	// the right, because `horizontalShift` moved the box and not this line. See `popup.cppm`.
 	f.hline(p.y + min_y + kCountRuleDy, p.x + kCountRuleX, p.x + p.w - kCountRuleRightInset);
 
 	// `drawString("Num. slices", 30, windowMinY + 6, kTextSpacingX, kTextSpacingY)` -- left-aligned

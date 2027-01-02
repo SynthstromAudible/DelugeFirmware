@@ -29,9 +29,6 @@
 #include "ui/scenes/menu/relevance.h"
 #include "ui/scenes/profile.h"
 
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
-
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "model/clip/instrument_clip.h"
@@ -61,6 +58,8 @@
 
 import deluge.midi.device;
 import deluge.midi.device_id;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
 
 namespace deluge::ui::scenes::spec::tables3 {
 

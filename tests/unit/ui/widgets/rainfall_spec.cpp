@@ -1,4 +1,3 @@
-#include "ui/widgets/oled/rainfall.h"
 
 #include <array>
 #include <cmath>
@@ -9,6 +8,7 @@
 #include <vector>
 
 #include "cppspec.hpp"
+import deluge.ui.widgets.oled.rainfall;
 
 using deluge::ui::widgets::oled::Rainfall;
 

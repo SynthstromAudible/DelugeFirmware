@@ -68,11 +68,6 @@
 #include "model/edits/sample_writes.h"
 #include "model/model_stack.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/grid/scroll_transition.h"
-#include "ui/widgets/grid/zoom_transition.h"
 #include "util/menu_entry.h"
 
 #include <algorithm>
@@ -92,6 +87,11 @@
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
 import deluge.project.transaction;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.grid.scroll_transition;
+import deluge.ui.widgets.grid.zoom_transition;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 using deluge::ui::gfx::Color;
 
@@ -327,7 +327,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 
 	it("claims the grid and NOT the OLED, because nothing time-driven reaches the OLED page", _ {
 		// The mask is a claim about surfaces, and an over-claimed OLED is a permanent
-		// unconditional blit (`ui/shell/scene.h`'s `timer_repaints`). Both halves asserted, and the
+		// unconditional blit (`ui/shell/scene.cppm`'s `timer_repaints`). Both halves asserted, and the
 		// second half is checked against what the page actually draws in the OLED group below --
 		// the output's name, which no timer here can change.
 		expect(audio_clip_scene().timer_repaints().grid).to_be_true();

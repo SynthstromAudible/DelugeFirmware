@@ -28,7 +28,6 @@
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/setting_names.h"
 
-#include "ui/widgets/grid/effects.h"
 #include "util/menu_entry.h"
 
 #include "definitions_cxx.hpp"
@@ -56,6 +55,7 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.grid.effects;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

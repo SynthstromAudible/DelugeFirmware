@@ -1,13 +1,12 @@
 /// @file
-/// @brief The value editors' turn arithmetic (`ui/widgets/oled/value_steps.h`), from the editors' own turn cases:
+/// @brief The value editors' turn arithmetic (`ui/widgets/oled/value_steps.cppm`), from the editors' own turn cases:
 ///        what a select turn (and the decimal's and range's horizontal tick) does to a value with no frame at all.
-
-#include "ui/widgets/oled/value_steps.h"
 
 #include <cstdint>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.oled.value_steps;
 
 using namespace deluge::ui::widgets::oled;
 

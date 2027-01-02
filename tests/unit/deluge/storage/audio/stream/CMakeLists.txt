@@ -11,7 +11,8 @@ deluge_specs_driver(audio_stream_specs TREES host NEON ONLY_ARM convert_simd_neo
     # convert_spec.cpp exercises the real convert_word, and stitch_spec.cpp the real stitch_boundaries (which calls
     # convert_word): the app's kernels, as tests/support/cmake/libs.cmake builds them.
     deluge_storage_audio_stream_kernels
-    deluge_ui_gfx_oled # definitions_cxx.hpp imports deluge.ui.gfx.oled.font (ui/widgets/core/metrics.h)
+    deluge_ui_gfx_oled # definitions_cxx.hpp imports deluge.ui.gfx.oled.metrics,
+    deluge_ui_widgets_core # deluge.ui.widgets.core.metrics
     deluge_instruments_classic_public # and deluge.instruments.classic.types
   INCLUDES
     ${DELUGE_REPO_ROOT}/include  # libdeluge/types.h

@@ -85,10 +85,7 @@
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
-
-namespace deluge::ui::widgets::grid {
-class Slides;
-} // namespace deluge::ui::widgets::grid
+import deluge.ui.widgets.grid.slides;
 
 namespace deluge::ui::scenes::timeline {
 

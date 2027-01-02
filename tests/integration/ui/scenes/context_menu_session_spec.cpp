@@ -28,11 +28,6 @@
 #include "ui/scenes/registry.h"
 #include "ui/scenes/rename/rename_scene.h"
 #include "ui/scenes/root_kinds.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 
 #include "support/mocks/fake_surfaces.h"
 
@@ -59,6 +54,11 @@
 #include "support/spec_main.h"
 
 import deluge.ui.l10n.id;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 namespace ss = deluge::ui::test::session;
 namespace cm = deluge::ui::scenes::context_menu;

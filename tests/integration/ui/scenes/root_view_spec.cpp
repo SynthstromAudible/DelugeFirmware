@@ -103,12 +103,6 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/scenes/slicing/slicer_scene.h"
-#include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/mode_column.h"
 #include "unit/ui/widgets/support/frames.h"
 #include "util/menu_entry.h"
 
@@ -141,6 +135,12 @@ import deluge.music.core;
 #include "cppspec.hpp"
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.mode_column;
+import deluge.ui.shell.gesture;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 using deluge::ui::gfx::Color;
 

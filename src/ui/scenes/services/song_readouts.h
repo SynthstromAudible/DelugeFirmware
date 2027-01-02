@@ -5,9 +5,8 @@
 ///        popup. The engines raise `TempoShown` and `ScaleShown`; the host asks this, and keeps what a transposing
 ///        note last showed.
 
-#include "ui/shell/scene.h"
-
 import std.compat;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::services {
 

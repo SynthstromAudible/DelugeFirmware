@@ -9,10 +9,10 @@
 /// turns, a button it hands on) reaches the root scene alone.
 
 #include "ui/scenes/root_scene.h"
-#include "ui/shell/scene.h"
-#include "ui/widgets/core/input.h"
 
 import std.compat;
+import deluge.ui.widgets.core.input;
+import deluge.ui.shell.scene;
 
 namespace deluge::app {
 

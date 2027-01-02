@@ -25,8 +25,8 @@
 ///
 /// The read and the navigation are not widgets: the read goes through the context's waveforms port
 /// (`ui/scenes/bind/ports/waveforms.h`), which answers each column as a peak, pending or past the end, and the
-/// navigation is `views::waveform::WaveformView` (`ui/views/waveform/view.h`). The scene keeps no columns: a frame with
-/// pending ones asks for another (`services::PeakRetry`).
+/// navigation is `views::waveform::WaveformView` (`ui/views/waveform/view.cppm`). The scene keeps no columns: a frame
+/// with pending ones asks for another (`services::PeakRetry`).
 ///
 /// @par Where the markers come from
 ///
@@ -78,7 +78,7 @@
 /// the port's render depend on *why* it was called, which the shell does not tell it.
 ///
 /// @warning **This scene must not raise `Action::Kind::LockInput`**, and does not. See the warning on `Action` in
-///          `ui/shell/scene.h`: it is one bare global bool, it *drops* events rather than deferring them, and
+///          `ui/shell/scene.cppm`: it is one bare global bool, it *drops* events rather than deferring them, and
 ///          `on_exit()` cannot give it back. Legacy's own gate here is `sdRoutineLock` ->
 ///          `REMIND_ME_OUTSIDE_CARD_ROUTINE`
 ///          (`SampleMarkerEditor::padAction`, `SampleMarkerEditor::horizontalEncoderAction`), which defers and retries;
@@ -90,27 +90,27 @@
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/services/view_state.h"
 #include "ui/scenes/services/waveform_paint.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/views/grid/marker.h"
-#include "ui/views/grid/playhead.h"
-#include "ui/views/oled/marker.h"
-#include "ui/views/waveform/peaks.h"
-#include "ui/views/waveform/view.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/grid/effects.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/waveform.h"
-#include "ui/widgets/grid/zoom_transition.h"
 
 #include "project/device_settings.h"
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.grid.tween;
 import deluge.instruments.classic.state;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.grid.effects;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.waveform;
+import deluge.ui.widgets.grid.zoom_transition;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.views.grid.marker;
+import deluge.ui.views.grid.playhead;
+import deluge.ui.views.waveform.peaks;
+import deluge.ui.views.waveform.view;
+import deluge.ui.views.oled.marker;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::instruments::classic {
 struct SoundState;

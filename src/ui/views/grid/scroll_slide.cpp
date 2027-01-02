@@ -1,6 +1,6 @@
-#include "ui/views/grid/scroll_slide.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/scroll_transition.h"
+module deluge.ui.views.grid.scroll_slide;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.scroll_transition;
 
 namespace deluge::ui::views::grid {
 

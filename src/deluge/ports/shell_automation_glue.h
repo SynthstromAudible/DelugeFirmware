@@ -31,10 +31,10 @@
 #include "definitions_cxx.hpp" // ActionResult
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
-#include "ui/shell/profile.h"
 
 import std.compat;
 import deluge.instruments.classic.types;
+import deluge.ui.shell.profile;
 
 namespace deluge::gui::ui {
 

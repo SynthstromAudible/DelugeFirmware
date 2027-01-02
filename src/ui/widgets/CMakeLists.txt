@@ -8,6 +8,22 @@ add_library(deluge_ui_widgets_core STATIC
   core/knob_indicator.cpp
   core/text_wrap.cpp
 )
+target_sources(deluge_ui_widgets_core PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
+    core/blink.cppm
+    core/encoder_acceleration.cppm
+    core/frame_context.cppm
+    core/input.cppm
+    core/knob_indicator.cppm
+    core/led_frame.cppm
+    core/metrics.cppm
+    core/peaks.cppm
+    core/repaint_gate.cppm
+    core/response.cppm
+    core/state.cppm
+    core/style.cppm
+    core/text_wrap.cppm
+)
+target_compile_features(deluge_ui_widgets_core PUBLIC cxx_std_23)
 target_include_directories(deluge_ui_widgets_core PUBLIC ${SHARED_INCLUDE})
 # See src/ui/gfx/CMakeLists.txt for what DELUGE_COMMON_COMPILE_OPTIONS carries and why it is PRIVATE.
 target_compile_options(deluge_ui_widgets_core PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})
@@ -46,6 +62,38 @@ add_library(deluge_ui_widgets_oled STATIC
   oled/rainfall.cpp
   oled/starfield.cpp
 )
+target_sources(deluge_ui_widgets_oled PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
+    oled/column_drawings.cppm
+    oled/columns.cppm
+    oled/counters.cppm
+    oled/cycles.cppm
+    oled/fields.cppm
+    oled/frame.cppm
+    oled/fx_graphs.cppm
+    oled/graphs.cppm
+    oled/keys.cppm
+    oled/list.cppm
+    oled/marks.cppm
+    oled/meters.cppm
+    oled/misc.cppm
+    oled/objects.cppm
+    oled/page_drawing.cppm
+    oled/popup.cppm
+    oled/rainfall.cppm
+    oled/routing.cppm
+    oled/sample_position.cppm
+    oled/scope.cppm
+    oled/scroll_text.cppm
+    oled/starfield.cppm
+    oled/text.cppm
+    oled/text_edit.cppm
+    oled/threshold_meter.cppm
+    oled/timeline_strips.cppm
+    oled/value_steps.cppm
+    oled/values.cppm
+    oled/waveform.cppm
+)
+target_compile_features(deluge_ui_widgets_oled PUBLIC cxx_std_23)
 target_include_directories(deluge_ui_widgets_oled PUBLIC ${SHARED_INCLUDE})
 target_compile_options(deluge_ui_widgets_oled PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})
 target_link_libraries(deluge_ui_widgets_oled PUBLIC deluge_ui_widgets_core deluge_ui_gfx_oled deluge_base_text)
@@ -75,6 +123,35 @@ add_library(deluge_ui_widgets_grid STATIC
   grid/waveform_collapse.cpp
   grid/zoom_transition.cpp
 )
+target_sources(deluge_ui_widgets_grid PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
+    grid/accidental_rows.cppm
+    grid/columns.cppm
+    grid/effects.cppm
+    grid/favourites.cppm
+    grid/frame.cppm
+    grid/grid_cell.cppm
+    grid/instance_row.cppm
+    grid/keyboard.cppm
+    grid/launch_countdown.cppm
+    grid/markers.cppm
+    grid/mode_column.cppm
+    grid/param_shortcut_overview.cppm
+    grid/row_blink.cppm
+    grid/row_collapse.cppm
+    grid/row_colour.cppm
+    grid/rows.cppm
+    grid/scroll_transition.cppm
+    grid/section_pad.cppm
+    grid/selection_pulse.cppm
+    grid/shortcut_blink.cppm
+    grid/sidebar.cppm
+    grid/slides.cppm
+    grid/vertical_transition.cppm
+    grid/waveform.cppm
+    grid/waveform_collapse.cppm
+    grid/zoom_transition.cppm
+)
+target_compile_features(deluge_ui_widgets_grid PUBLIC cxx_std_23)
 target_include_directories(deluge_ui_widgets_grid PUBLIC ${SHARED_INCLUDE})
 target_compile_options(deluge_ui_widgets_grid PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})
 target_link_libraries(deluge_ui_widgets_grid PUBLIC deluge_ui_widgets_core deluge_ui_gfx_grid)

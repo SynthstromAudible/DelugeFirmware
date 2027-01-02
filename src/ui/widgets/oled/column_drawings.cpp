@@ -1,18 +1,16 @@
-#include "ui/widgets/oled/column_drawings.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/core/style.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/list.h"
-#include "ui/widgets/oled/meters.h"
-#include "ui/widgets/oled/page_drawing.h"
-#include "ui/widgets/oled/waveform.h"
-
+module deluge.ui.widgets.oled.column_drawings;
 import std.compat;
-
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.list;
+import deluge.ui.widgets.oled.meters;
+import deluge.ui.widgets.oled.page_drawing;
+import deluge.ui.widgets.oled.waveform;
 
 namespace deluge::ui::widgets::oled {
 

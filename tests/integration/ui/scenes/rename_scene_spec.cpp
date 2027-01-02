@@ -31,20 +31,9 @@
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/rename/rename_scene.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/views/grid/keyboard.h"
-#include "ui/views/oled/rename.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/style.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "base/notify/notice_queue.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/shell.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/grid/keyboard.h"
 
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -89,6 +78,17 @@
 import deluge.base.containers.fixed_vector;
 import deluge.ui.l10n;
 import deluge.serialization.value;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.grid.keyboard;
+import deluge.ui.views.grid.keyboard;
+import deluge.ui.views.oled.rename;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.profiles.deluge;
+import deluge.ui.shell.router;
+import deluge.ui.shell.scene;
+import deluge.ui.shell.shell;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::l10n::TextId;
@@ -191,7 +191,7 @@ struct Rig {
 
 	/// @brief Tear the stack down, so every scene's `on_exit` always runs.
 	///
-	/// `RenameScene` is a process singleton (`ui/shell/scene.h`'s `SceneState` cache): an example that
+	/// `RenameScene` is a process singleton (`ui/shell/scene.cppm`'s `SceneState` cache): an example that
 	/// left it -- or anything pushed above it -- on the stack would make the NEXT example's
 	/// `on_enter` see stale state instead of a fresh one, the cross-contamination
 	/// `support/recorder_scene_fixtures.h`'s `~Rig` was written to stop (a leaked recorder there makes the next
@@ -976,7 +976,7 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 		// `s.gate.needs_frame(now, had_input_, false)`, the shell-wide widgets gate, or
 		// `router_.repaint_requested(role)` says so (`Shell::tick`). On a tick with no
 		// input none of those fire on their own here: nothing in this scene arms the widgets gate
-		// (`text_edit` is render-only and owns no clock, `ui/widgets/oled/text_edit.h`), and no `Repaint`
+		// (`text_edit` is render-only and owns no clock, `ui/widgets/oled/text_edit.cppm`), and no `Repaint`
 		// action is in flight. So the scene's own `request_repaint_after` is the *only* thing that
 		// brings the panel back -- and a spec that supplies input on every tick would pass with it
 		// deleted, which is exactly the shape of the bug it fixes.

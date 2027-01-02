@@ -28,6 +28,7 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "modulation/params/param_set.h"
 #include "ports/clip_edits.h"
 #include "ports/clip_rows.h"
 #include "project/capture_stores.h"
@@ -66,6 +67,17 @@ namespace ne = deluge::ui::test::note_edit;
 namespace project = deluge::project;
 
 namespace {
+
+/// @return The node positions of the first expression lane of @p row; empty for a row with no set.
+std::vector<int32_t> lane_positions(NoteRow& row) {
+	std::vector<int32_t> out;
+	if (ExpressionParamSet* set = row.params().getExpressionParamSet()) {
+		for (const auto& node : set->docForParam(0)->nodes()) {
+			out.push_back(node.pos);
+		}
+	}
+	return out;
+}
 
 constexpr int32_t kPitch = 60;
 
@@ -382,12 +394,26 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 		spec::add_note(f.clip, 66, 24, 12);
 		const project::NoteRowId low = address_at(*f.clip, 65).row;
 		const project::NoteRowId high = address_at(*f.clip, 66).row;
-		// The rows' expression sets: the one a merge takes away comes back, the same set
-		std::array<const void*, 2> sets{};
+		// The rows' expression sets, each with an automated lane: the one a merge takes away comes back, made again
+		// from its lanes' pairs (a set holds nothing but its lanes)
+		std::array<std::vector<int32_t>, 2> lanes{};
 		for (std::size_t i = 0; i < 2; i++) {
 			NoteRow* row = f.clip->find_row(i == 0 ? low : high);
-			sets[i] = row != nullptr ? row->params().getOrCreateExpressionParamSet() : nullptr;
-			expect(sets[i]).not_().to_be_null();
+			ExpressionParamSet* set = row != nullptr ? row->params().getOrCreateExpressionParamSet() : nullptr;
+			expect(set).not_().to_be_null();
+			if (set != nullptr) {
+				{
+					const project::LaneWriteScope fresh{project::LaneWrite::Fresh};
+					auto& nodes = set->docForParam(0)->write_nodes();
+					const int32_t pos = static_cast<int32_t>(i + 1) * 12;
+					if (const auto at = nodes.insertSorted(pos)) {
+						nodes[*at].pos = pos;
+						nodes[*at].set_offset(int64_t{1} << 24);
+					}
+				}
+				set->refreshAutomationFlags(*row->params().getExpressionParamSetSummary()); // as a write flags it
+				lanes[i] = lane_positions(*row);
+			}
 		}
 		const auto row_state = [&](project::NoteRowId id) {
 			const NoteRow* row = f.clip->find_row(id);
@@ -415,8 +441,7 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 				NoteRow* row = f.clip->find_row(i == 0 ? low : high);
 				expect(row).not_().to_be_null();
 				if (row != nullptr) {
-					expect(static_cast<const void*>(row->params().getExpressionParamSetSummary()->paramCollection))
-					    .to_equal(sets[i]);
+					expect(lane_positions(*row)).to_equal(lanes[i]);
 				}
 			}
 			expect(redo()).to_be_true();

@@ -15,10 +15,9 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "ui/widgets/grid/shortcut_blink.h"
-#include "ui/widgets/grid/frame.h"
-
+module deluge.ui.widgets.grid.shortcut_blink;
 import std.compat;
+import deluge.ui.widgets.grid.frame;
 
 namespace deluge::ui::widgets::grid {
 

@@ -1,11 +1,11 @@
 /// @file
-/// @brief The song's scale mode undoes through the scale change's own record (`edits::ChangeScale`, whose snapshot
-///        holds the key before and after), not through the undo step: a step carries no scale mode.
+/// @brief The song's scale mode undoes through the scale change's own records (`edits::ChangeScale`, whose step's pairs
+///        hold the key before and after, `ScaleRecord`), not through the undo step: a step carries no scale mode.
 ///
 /// Main's step kept the mode as it was when the step opened and as it was at the step's last update, and its
 /// navigation wrote one of them back before the step's records reverted (`origin/main:src/deluge/model/action/
 /// action_logger.cpp` `revertAction`). Every writer of the mode outside a song's load or setup is a `change_scale`,
-/// whose record restores the key whole, so the step's copy only ever wrote what the record then wrote again. Each
+/// whose records restore the key whole, so the step's copy only ever wrote what the record then wrote again. Each
 /// example here compares the whole song (rows, notes, scroll, key) at each point of the history with the same point
 /// before, for the paths whose rows depend on the mode: a scale change, a note made in the scale, a key (root)
 /// change, and an in-key transpose, which rotates the mode.
@@ -26,10 +26,9 @@
 #include <regex>
 #include <string>
 
-#include "ui/shell/profile.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.shell.profile;
 
 namespace {
 
@@ -83,7 +82,8 @@ describe scale_mode_undo("the scale mode undoes through the scale change's own r
 		expect(kStepHoldsScaleMode<Action>).to_equal(false);
 	});
 
-	// No navigation: what brings the mode back is the change's record alone.
+	// No navigation: what brings the mode back is the change's records alone, and the scroll the change moved with its
+	// rows comes back with them.
 	it("comes back with a scale change undone and redone without navigation", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();

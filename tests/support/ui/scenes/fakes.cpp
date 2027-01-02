@@ -32,7 +32,6 @@
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
-#include "ui/views/waveform/peaks.h"
 
 #include <algorithm>
 #include <array>
@@ -50,6 +49,7 @@
 import deluge.midi.device_id;
 import deluge.instruments.classic.state;
 import deluge.serialization.value;
+import deluge.ui.views.waveform.peaks;
 
 namespace deluge::ui::scenes::bind::test {
 

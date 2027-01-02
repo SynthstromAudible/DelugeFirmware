@@ -1,13 +1,13 @@
 #include "ui/scenes/services/drum_alert.h"
 
 #include "project/drum_type.h"
-#include "ui/shell/profile.h"
-#include "ui/widgets/core/led_frame.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
 import std.compat;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.shell.profile;
 
 using deluge::project::DrumType;
 using deluge::ui::scenes::services::DrumAlert;

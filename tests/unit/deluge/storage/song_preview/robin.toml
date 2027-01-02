@@ -22,4 +22,4 @@ include_dirs = [
     "../../../../../include",
     "../../../../../tests/support/mocks",
 ]
-deps = ["serialization", "base", "gfx_grid", "gfx_oled", "music", "midi", "dsp_fp", "argon", "neon", "synth_voice", "note_devices_arp", "instruments_classic_public", "instruments_classic_audio"]
+deps = ["serialization", "base", "gfx_grid", "gfx_oled", "music", "midi", "dsp_fp", "argon", "neon", "synth_voice", "note_devices_arp", "instruments_classic_public", "widgets_core", "instruments_classic_audio"]

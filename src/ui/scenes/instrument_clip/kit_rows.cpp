@@ -45,11 +45,11 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_code_notice.h"
 #include "ui/scenes/services/note_edit_session.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::scenes::instrument_clip {
 

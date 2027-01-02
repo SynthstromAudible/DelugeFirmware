@@ -15,13 +15,13 @@
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/services/global_controls.h"
-#include "ui/shell/profile.h"
 
 #include <cstdint>
 #include <optional>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.shell.profile;
 
 namespace ar = deluge::ui::test::arranger;
 namespace bind = deluge::ui::scenes::bind;

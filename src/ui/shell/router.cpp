@@ -1,8 +1,8 @@
-#include "ui/shell/router.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/scene.h"
-#include "ui/widgets/core/input.h"
+module deluge.ui.shell.router;
 import std.compat;
+import deluge.ui.widgets.core.input;
+import deluge.ui.shell.profile;
+import deluge.ui.shell.scene;
 
 namespace deluge::ui::shell {
 
@@ -170,7 +170,7 @@ void Router::apply(const Result& result) {
 			popup_if_free_ = action.popup_if_free;
 			break;
 		case Action::Kind::Repaint: {
-			// SurfaceRole::None keeps its "no surface, never matches" meaning (surfaces.h): it is
+			// SurfaceRole::None keeps its "no surface, never matches" meaning (surfaces.cppm): it is
 			// a no-op here, not an "all surfaces" sentinel -- RepaintAll is that.
 			const size_t i = static_cast<size_t>(action.surface);
 			if (i < kSurfaceCount) {

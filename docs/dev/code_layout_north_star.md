@@ -80,11 +80,12 @@ src/                      directories and CMakeLists.txt only
   ui/                     deluge::ui
     gfx/                  oled/, grid/, seg7/: pure drawing
     widgets/              core/, oled/, grid/: the immediate-mode toolkit, namespaces
-                          deluge::ui::widgets::{core,oled,grid}
-    views/                pure view models, e.g. waveform/ (scroll, zoom, columns, peaks, marker pins)
+                          deluge::ui::widgets::{core,oled,grid}; a module per file
+    views/                pure views: oled/ and grid/ (screens and pad pictures), waveform/ (scroll, zoom,
+                          columns, peaks, marker pins); a module per file
     controls/             gold-knob pages, takeover, follow, learned bindings
     l10n/                 string tables
-    shell/                the UI runtime: scene stack, input lowering, tick, flush
+    shell/                the UI runtime: scene stack, input lowering, tick, flush; a module per file
     scenes/               scenes, services and the menu; bind/ is their read and write ports
   app/                    deluge::app        the composition root
     ports/                the host's implementations of the scenes' ports
@@ -131,7 +132,9 @@ Rules inside the layers:
   External `.clap` instruments and effects attach in `host/clap/`.
 - **The UI's order:** `gfx` < `widgets` < `views` < `controls` < `shell` < `scenes`. `gfx/oled` and `gfx/grid`, and
   `widgets/oled` and `widgets/grid`, never include each other. `shell` knows no model; `scenes` reads and writes
-  the model only through `scenes/bind`'s ports, which `app/ports/` implements.
+  the model only through `scenes/bind`'s ports, which `app/ports/` implements. `gfx`, `widgets`, `views` and `shell`
+  are modules, one per file; `ui/scenes/*` and `ui/controls` become modules per directory when they include no
+  legacy header.
 - **Consumer-owned interfaces break upward arrows.** A lower library declares the narrow interface it needs and a
   higher one implements it (`dsp`'s `SampleSource`, the scenes' ports); `app` wires them.
 

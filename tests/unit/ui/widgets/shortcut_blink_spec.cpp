@@ -1,11 +1,11 @@
 #include "support/frames.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/shortcut_blink.h"
 
 #include <cstddef>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.shortcut_blink;
 
 using namespace deluge::ui::widgets::grid;
 namespace uitest = deluge::ui::test;

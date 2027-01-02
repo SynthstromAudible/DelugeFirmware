@@ -29,6 +29,36 @@ add_library(deluge_ui_views_oled STATIC
   engines.cpp
   engine_turns.cpp
 )
+target_sources(deluge_ui_views_oled PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
+    arranger.cppm
+    detail/layout.cppm
+    browser.cppm
+    clip.cppm
+    clip_name.cppm
+    context_menu.cppm
+    editing.cppm
+    engine_turns.cppm
+    engines.cppm
+    keyboard.cppm
+    marker.cppm
+    master.cppm
+    menu.cppm
+    menu_cables.cppm
+    menu_dx.cppm
+    menu_midi.cppm
+    menu_output_source.cppm
+    menu_readout.cppm
+    performance.cppm
+    playing.cppm
+    recorder.cppm
+    recording.cppm
+    rename.cppm
+    session.cppm
+    session_main.cppm
+    slicer_count.cppm
+    value_editor.cppm
+)
+target_compile_features(deluge_ui_views_oled PUBLIC cxx_std_23)
 target_include_directories(deluge_ui_views_oled PUBLIC ${SHARED_INCLUDE})
 # See src/ui/gfx/CMakeLists.txt for what DELUGE_COMMON_COMPILE_OPTIONS carries and why it is PRIVATE.
 target_compile_options(deluge_ui_views_oled PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})

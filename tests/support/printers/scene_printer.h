@@ -17,11 +17,10 @@
 
 #pragma once
 
-#include "ui/shell/scene.h"
-
 #include <format>
 #include <ostream>
 #include <utility>
+import deluge.ui.shell.scene;
 
 /// @file
 /// @brief Prints a scene id in a failed CppSpec comparison, alone or as a container element.

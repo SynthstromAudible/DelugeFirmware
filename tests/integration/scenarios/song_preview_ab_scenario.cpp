@@ -109,9 +109,8 @@
 #include "ui/scenes/menu/menu_scene.h" // the cartridge page the read lands on
 #include "ui/scenes/menu/nodes/dx.h"
 #include "ui/scenes/registry.h" // menu_scene()
-#include "ui/shell/profile.h"
-#include "util/functions.h"  // getInstrumentFolder, to pin kAcqDir against drift
-#include "util/menu_entry.h" // openMenu, the DX stage's door to the menu
+#include "util/functions.h"     // getInstrumentFolder, to pin kAcqDir against drift
+#include "util/menu_entry.h"    // openMenu, the DX stage's door to the menu
 
 #include "board_layout.hpp"
 #include "instruments/classic/words.h"
@@ -135,6 +134,7 @@
 #include <vector>
 
 import deluge.ui.gfx.color;
+import deluge.ui.shell.profile;
 
 using deluge::ui::gfx::Color;
 

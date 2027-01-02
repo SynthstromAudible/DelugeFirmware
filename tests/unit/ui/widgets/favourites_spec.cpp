@@ -1,4 +1,3 @@
-#include "ui/widgets/grid/favourites.h"
 
 #include "support/printers/color_printer.h"
 #include <array>
@@ -10,6 +9,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.grid.favourites;
 
 using deluge::ui::gfx::Color;
 
