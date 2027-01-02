@@ -105,9 +105,9 @@ def needs_configure(
 ) -> bool:
     """Whether the CMake tree at `tree` must be configured from `source` (with the C++ compiler `cxx`, a path or a name
     on PATH, if given): it has no finished configure, or one from another source directory (the source moved), with
-    another compiler, or without one of the cache `entries` its product configures with. CMake refuses the first and
-    keeps the old compiler for the second, so such a tree must be cleared first (configure_tree.py does, holding the
-    tree's build lock)."""
+    another compiler, or without one of the cache `entries` its product configures with, or with another value. CMake
+    refuses the first and keeps the old compiler for the second, so such a tree must be cleared first
+    (configure_tree.py does, holding the tree's build lock)."""
     cache = tree / "CMakeCache.txt"
     if not cache.exists():
         return True

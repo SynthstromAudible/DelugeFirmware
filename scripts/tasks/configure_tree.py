@@ -46,6 +46,9 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--cxx")
     parser.add_argument("--entry", action="append", default=[])
     args = parser.parse_args(argv[:split])
+    if bad := [e for e in args.entry if "=" not in e]:
+        parser.error(f"--entry takes NAME=VALUE: {', '.join(bad)}")
+    entries = dict(e.split("=", 1) for e in args.entry)
     command = argv[split + 1 :]
     build: list[str] = []
     if "--then" in command:
@@ -56,7 +59,6 @@ def main(argv: list[str]) -> int:
     args.tree.mkdir(parents=True, exist_ok=True)
     with tb.holding(args.tree, fcntl.LOCK_EX):
         cxx = tb.tree_cxx(args.tree, args.cxx, os.environ)
-        entries = dict(e.split("=", 1) for e in args.entry)
         if tb.needs_configure(args.tree, args.source, cxx, entries):
             tb.clear_tree(args.tree)
             result = subprocess.run(command, check=False).returncode
