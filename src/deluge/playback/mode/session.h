@@ -116,7 +116,8 @@ private:
 	bool willAnyClipKeepPlaybackGoing(bool rearmAllToStop, bool loopSongSelfWrap) const;
 	bool willClipBeActiveAfterLaunch(Clip* clip) const;
 
-	bool giveClipOpportunityToBeginLinearRecording(Clip* clip, int32_t clipIndex, int32_t buttonPressLatency);
+	bool giveClipOpportunityToBeginLinearRecording(Clip* clip, int32_t clipIndex, int32_t buttonPressLatency,
+	                                               bool armedForInPlaceOverdub = false);
 	void armClipToStopAction(Clip* clip);
 	void cancelArmingForClip(Clip* clip, int32_t* clipIndex);
 	void armSectionWhenNeitherClockActive(ModelStack* modelStack, int32_t section, bool stopAllOtherClips);

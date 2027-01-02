@@ -161,4 +161,4 @@ The first turn shows the song's threshold recording mode; turning again changes 
 press(AUDITION)
 ```
 
-Enables the Loop and Layering Loop grid sidebar pads so you can trigger LOOP and LAYERING LOOP without a MIDI controller.
+Enables the Loop and Layering Loop grid sidebar pads so you can trigger LOOP and LAYERING LOOP without a MIDI controller. Hold Shift and they turn orange and cyan and trigger LOOP TAKE and LAYERING LOOP TAKE.

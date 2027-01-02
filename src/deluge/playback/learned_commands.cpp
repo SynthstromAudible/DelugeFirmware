@@ -76,6 +76,8 @@ bool PlaybackHandler::tryGlobalMIDICommands(MIDICable& cable, int32_t channel, i
 
 			case GlobalMIDICommand::LOOP:
 			case GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING:
+			case GlobalMIDICommand::LOOP_TAKE:
+			case GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING_TAKE:
 				tryLoopCommand(command);
 				break;
 

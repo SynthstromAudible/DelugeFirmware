@@ -799,10 +799,6 @@ holdingRecord:
 								playbackHandler.finishTempolessRecording(true, kInternalButtonPressLatency, false);
 							}
 						}
-						else if (currentSong->anyClipsSoloing) {
-							display->displayPopup(deluge::l10n::get(
-							    deluge::l10n::String::STRING_FOR_CANT_CREATE_OVERDUB_WHILE_CLIPS_SOLOING));
-						}
 					}
 				}
 
@@ -3421,6 +3417,17 @@ bool SessionView::gridRenderSidebar(uint32_t whichRows, RGB image[][kDisplayWidt
 	return true;
 }
 
+// The grid view's loop pads show the take commands while shift is held, so they're redrawn as it changes, however it
+// changes: the button, sticky shift or the SHIFT global MIDI command.
+void SessionView::shiftChanged() {
+	if (getCurrentUI() == this && currentSong != nullptr
+	    && currentSong->sessionLayout == SessionLayoutType::SessionLayoutTypeGrid
+	    && runtimeFeatureSettings.get(RuntimeFeatureSettingType::EnableGridViewLoopPads)
+	           == RuntimeFeatureStateToggle::On) {
+		uiNeedsRendering(this, 0, (1 << GridMode::RED) | (1 << GridMode::MAGENTA));
+	}
+}
+
 void SessionView::gridRenderActionModes(int32_t y, RGB image[][kDisplayWidth + kSideBarWidth],
                                         uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) {
 	// Action modes column
@@ -3443,17 +3450,18 @@ void SessionView::gridRenderActionModes(int32_t y, RGB image[][kDisplayWidth + k
 		modeColour = colours::blue; // Blue
 		break;
 	}
+	// With shift held, the loop pads trigger the take commands instead (gridHandlePads()).
 	case GridMode::RED: {
 		if (enableLoopPads) {
 			modeActive = matrixDriver.isPadPressed(kDisplayWidth + 1, RED);
-			modeColour = colours::red; // Red
+			modeColour = Buttons::isShiftButtonPressed() ? colours::orange : colours::red;
 		}
 		break;
 	}
 	case GridMode::MAGENTA: {
 		if (enableLoopPads) {
 			modeActive = matrixDriver.isPadPressed(kDisplayWidth + 1, MAGENTA);
-			modeColour = colours::magenta; // Magenta
+			modeColour = Buttons::isShiftButtonPressed() ? colours::cyan : colours::magenta;
 		}
 		break;
 	}
@@ -4177,13 +4185,16 @@ ActionResult SessionView::gridHandlePads(int32_t x, int32_t y, int32_t on) {
 			}
 			case GridMode::RED: {
 				if (enableLoopPads) {
-					playbackHandler.tryLoopCommand(GlobalMIDICommand::LOOP);
+					playbackHandler.tryLoopCommand(Buttons::isShiftButtonPressed() ? GlobalMIDICommand::LOOP_TAKE
+					                                                               : GlobalMIDICommand::LOOP);
 				}
 				break;
 			}
 			case GridMode::MAGENTA: {
 				if (enableLoopPads) {
-					playbackHandler.tryLoopCommand(GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING);
+					playbackHandler.tryLoopCommand(Buttons::isShiftButtonPressed()
+					                                   ? GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING_TAKE
+					                                   : GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING);
 				}
 				break;
 			}

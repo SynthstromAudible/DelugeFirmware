@@ -25,6 +25,7 @@ instrument tests, by file:
 | `arp_freeze_tests.cpp` | The arp freeze: freezing a clip's arpeggiator into its notes from the arp pattern menu's FREEZE, what it writes, what it refuses, and undo and redo |
 | `menu_hierarchy_tests.cpp` | The menus the sound editor shows in each context, which the website's menu hierarchies page is checked against (`website/scripts/verify-menu-hierarchies.mjs`) |
 | `midi_follow_tests.cpp` | MIDI Follow's default mappings |
+| `global_midi_command_tests.cpp` | The loop commands learned as global MIDI commands, sent from a controller while the song plays: the takes LOOP TAKE and LAYERING LOOP TAKE record into a track's free sections, and what every loop command does when it can't create a clip |
 
 The routing tests check which parameter a message reaches. They don't check the value it renders at: that's what the
 value tests are for.
@@ -336,6 +337,31 @@ Its CCs reaching the current clip, its track channels and its echo filter are wi
 | --- | --- |
 | `MidiFollowsDefaultMappingsAgreeEachWay` | Each CC's parameter has that CC, and each parameter's CC maps back to it, for the sound's parameters and the global ones |
 | `ASharedParametersGlobalTwinHasItsCCByDefault` | A global parameter with a sound parameter's name in the mapping file has that parameter's CC by default, as reading the file gives it: the arp's parameters, the compressor's threshold, and swap and glide probability among them, so their CCs reach a kit's and an audio clip's own parameters without `MIDIFollow.XML` |
+
+## Global MIDI commands
+
+`global_midi_command_tests.cpp` learns the four loop commands to notes and sends them from the tests' controller as
+the MIDI engine hands notes over (`PlaybackHandler::noteMessageReceived()`), with a clip selected in the song view and
+the song playing on the internal clock, moved on tick by tick (`clock.h`); and presses the grid view's loop pads,
+which trigger the same commands. What's checked is the clips the commands
+create, where they go and when they launch and record.
+
+| Test | Shows |
+| --- | --- |
+| `ALoopTakeRecordsANewClipOfTheTrackInItsLowestFreeSection` | LOOP TAKE creates a clip of the selected synth clip's synth in the synth's lowest free section and turns record on; at the selected clip's loop end the take launches in its place and records, a note played into the synth going into the take; LOOP TAKE sent again ends the take at its loop end and creates no other |
+| `ALoopTakeGoesInTheLowestSectionItsTrackLeavesFreeAndALoopInItsSourcesSection` | A take goes in the lowest section its own track leaves free, whatever sections other tracks use; LOOP's clip goes in the selected clip's section |
+| `ALayeringLoopTakeRecordsTakesIntoFreeSectionsUntilSentAgain` | LAYERING LOOP TAKE records take after take of the selected clip's length, each in the next free section, launching in place of the last; sent again it cancels the waiting take, turns record off, and the take recording ends at its loop end |
+| `ATakeOnATrackWithEverySectionUsedCreatesNothing` | With every section of the track used, LOOP TAKE and LAYERING LOOP TAKE create nothing, say there are no free sections for takes and leave record off; LOOP still creates its clip |
+| `ALoopCommandCreatesNothingWhileAClipIsSoloing` | While a clip solos, each of the four loop commands creates nothing, says it can't create an overdub while clips solo, and leaves record off |
+| `AnAudioTracksTakeStaysOnTheTrack` | An audio track's take stays on the track, in its lowest free section, where LOOP's overdub would launch on a copy of the track |
+| `ALooperTracksTakeIsANewClip` | On an audio looper track, LOOP overdubs the selected clip itself and a take is still a new clip, in the track's lowest free section |
+| `ATakeLaunchedByHandWithRecordOnStartsNoMoreTakes` | A take left by LAYERING LOOP TAKE, launched by hand with record on, records without starting a new chain of takes |
+| `ShiftTurnsTheGridViewLoopPadsToTheTakeCommands` | In grid view with the loop pads on, the red and magenta pads trigger LOOP and LAYERING LOOP; with shift held they turn orange and cyan and trigger LOOP TAKE and LAYERING LOOP TAKE |
+
+The audio tests stop at the clip the command creates: no audio can be recorded (`../firmware/unbuilt_audio.cpp`), so an
+audio take never launches. Nor does any test record tempolessly, as the first audio clip of a new song does, where
+`PlaybackHandler::finishTempolessRecording()` hands the track to the waiting take; or check the commands' learned
+notes saved to flash, whose writing isn't built (`../firmware/unbuilt_drivers.cpp`).
 
 ## How it's built
 

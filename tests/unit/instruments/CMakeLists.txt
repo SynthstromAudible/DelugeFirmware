@@ -12,6 +12,7 @@ add_executable(InstrumentTests
   dx7_patch_limits_tests.cpp
   dx7_vibrato_tests.cpp
   menu_hierarchy_tests.cpp
+  global_midi_command_tests.cpp
   midi_follow_tests.cpp
   mod_fx_level_tests.cpp
   instrument_input_tests.cpp
